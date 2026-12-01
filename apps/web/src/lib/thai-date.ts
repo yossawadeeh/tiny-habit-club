@@ -1,0 +1,80 @@
+/**
+ * Thai date/time formatting per PRD Section 7.3, always in the server timezone
+ * (Asia/Bangkok, BR-T) regardless of the viewer's device timezone.
+ *   formatThaiDate → "พ. 25 พ.ย. 2569"
+ *   formatThaiTime → "06:58 น."
+ */
+export const APP_TIME_ZONE = "Asia/Bangkok";
+
+const WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."] as const;
+const MONTHS = [
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+] as const;
+
+const BUDDHIST_ERA_OFFSET = 543;
+
+interface ZonedParts {
+  year: number;
+  month: number; // 1-12
+  day: number;
+  weekday: number; // 0 = Sunday
+  hour: number;
+  minute: number;
+}
+
+const partsFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: APP_TIME_ZONE,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  hourCycle: "h23",
+  weekday: "short",
+});
+
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function zonedParts(date: Date): ZonedParts {
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    partsFormatter.formatToParts(date).find((p) => p.type === type)?.value ?? "";
+  return {
+    year: Number(get("year")),
+    month: Number(get("month")),
+    day: Number(get("day")),
+    weekday: WEEKDAY_INDEX[get("weekday")] ?? 0,
+    hour: Number(get("hour")),
+    minute: Number(get("minute")),
+  };
+}
+
+/** "พ. 25 พ.ย. 2569" */
+export function formatThaiDate(date: Date): string {
+  const p = zonedParts(date);
+  return `${WEEKDAYS[p.weekday]} ${String(p.day)} ${MONTHS[p.month - 1]} ${String(p.year + BUDDHIST_ERA_OFFSET)}`;
+}
+
+/** "06:58 น." */
+export function formatThaiTime(date: Date): string {
+  const p = zonedParts(date);
+  return `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")} น.`;
+}

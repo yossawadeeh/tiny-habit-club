@@ -2,18 +2,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { type ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
-  "inline-flex min-h-touch min-w-touch items-center justify-center rounded font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50",
+export const buttonVariants = cva(
+  "inline-flex min-h-touch items-center justify-center gap-2 rounded-full font-bold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       intent: {
-        primary: "bg-brand text-brand-foreground",
-        ghost: "bg-transparent text-brand",
+        primary: "bg-brand text-white hover:text-white",
+        secondary: "border border-line bg-card text-ink hover:bg-subtle hover:text-ink",
+        dark: "bg-ink-strong text-white hover:text-white",
+        danger: "bg-danger text-white hover:text-white",
+        ghost: "bg-transparent text-ink hover:bg-subtle hover:text-ink",
       },
       size: {
-        sm: "px-3 py-2 text-sm",
-        md: "px-4 py-2 text-base",
+        sm: "px-4 text-sm",
+        md: "min-h-12 px-6 text-[15px]",
+        lg: "min-h-14 px-7 text-[17px] font-extrabold",
       },
+      block: { true: "w-full" },
     },
     defaultVariants: { intent: "primary", size: "md" },
   },
@@ -22,8 +27,12 @@ const buttonVariants = cva(
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof buttonVariants>;
 
-export function Button({ className, intent, size, type = "button", ...props }: ButtonProps) {
+export function Button({ className, intent, size, block, type = "button", ...props }: ButtonProps) {
   return (
-    <button type={type} className={cn(buttonVariants({ intent, size }), className)} {...props} />
+    <button
+      type={type}
+      className={cn(buttonVariants({ intent, size, block }), className)}
+      {...props}
+    />
   );
 }

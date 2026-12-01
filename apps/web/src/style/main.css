@@ -1,8 +1,79 @@
 @import "tailwindcss";
 
-/* design tokens — colors/spacing come from tokens, no hardcoded hex in components */
+/*
+ * Design tokens — Look D "Daily" (docs/design/look-d/*.dc.html).
+ * Components use these tokens only; no hardcoded hex in components.
+ */
 @theme {
-  --color-brand: oklch(0.55 0.2 260);
-  --color-brand-foreground: oklch(0.99 0 0);
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Thai", system-ui, sans-serif;
+
+  /* surfaces */
+  --color-canvas: #ededeb; /* page background behind the app frame */
+  --color-surface: #f7f6f3; /* app frame */
+  --color-card: #ffffff;
+  --color-subtle: #f4f3f0; /* inputs, chips, secondary fills */
+  --color-line: #e2dfd9; /* borders, dashed card borders */
+  --color-line-soft: #efede9; /* dividers, progress track */
+
+  /* text */
+  --color-ink: #1e1b18;
+  --color-ink-strong: #2b2622; /* dark buttons/panels */
+  --color-muted: #6e6a64;
+  --color-muted-strong: #5e5a54;
+
+  /* brand (orange) */
+  --color-brand: #d9701f;
+  --color-brand-soft: #fdf1e6; /* active nav item */
+  --color-brand-link: #b4561a;
+  --color-brand-deep: #7a3a0e;
+
+  /* accents */
+  --color-sun: #fae7a5; /* highlight cards, logo tile */
+  --color-sun-strong: #f3d77e;
+  --color-sun-soft: #fff6d6;
+  --color-peach: #fde6d2;
+  --color-sage: #5f7f55;
+
+  /* status */
+  --color-success: #5fa352;
+  --color-success-soft: #e6f0dd;
+  --color-success-ink: #2f5a22;
+  --color-danger: #c2413c;
+  --color-danger-soft: #fdf1f0;
+  --color-danger-ink: #b42318;
+  --color-danger-deep: #8a1c12;
+  --color-warn-soft: #fdf6ec;
+  --color-warn-ink: #6b4a12;
+  --color-info-soft: #e3ecf8;
+  --color-info-ink: #23407e;
+
+  /* shape */
+  --radius-input: 16px;
+  --radius-panel: 22px;
+  --radius-card: 24px;
+  --radius-frame: 28px;
+
+  --shadow-frame: 0 24px 60px rgb(30 25 20 / 0.08);
+  --shadow-pop: 0 20px 40px rgb(30 25 20 / 0.14);
+
   --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  a {
+    @apply text-brand-link hover:text-brand-deep;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
