@@ -43,6 +43,8 @@ async function refreshSession(): Promise<boolean> {
 }
 
 const PUBLIC_PATHS = ["/", "/login", "/register"];
+// A 401 from these means "wrong credentials" or "no session", not "access token expired".
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 
 function onSessionExpired(): void {
   // Session is dead (refresh failed): go to login and come back afterwards (US-1.2 AC5).
@@ -58,10 +60,8 @@ api.interceptors.response.use(
       throw error;
     }
     // Wrong credentials on the login form are a 401 too, but not an expired session.
-    if (
-      error.config.url?.startsWith("/auth/login") ||
-      error.config.url?.startsWith("/auth/register")
-    ) {
+    const url = error.config.url ?? "";
+    if (NO_REFRESH_PATHS.some((p) => url.startsWith(p))) {
       throw error;
     }
     // 401 = session cookie expired (403 is authorization): refresh once,

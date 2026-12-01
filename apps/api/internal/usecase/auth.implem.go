@@ -13,6 +13,7 @@ import (
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/constants"
 	apperror "tiny-habit-club/api/shared/error"
+	"tiny-habit-club/api/shared/events"
 	"tiny-habit-club/api/shared/utils"
 )
 
@@ -44,6 +45,7 @@ type authUsecase struct {
 	sessions repository.SessionRepository
 	attempts repository.LoginAttemptRepository
 	clock    utils.Clock
+	revoked  *events.SessionRevocations
 	secret   []byte
 	// dummyHash is verified against when the email doesn't exist, so a wrong
 	// email takes as long as a wrong password (no account enumeration by timing).
@@ -57,12 +59,13 @@ func NewAuthUsecase(
 	sessions repository.SessionRepository,
 	attempts repository.LoginAttemptRepository,
 	clock utils.Clock,
+	revoked *events.SessionRevocations,
 ) (AuthUsecase, error) {
 	dummy, err := utils.HashPassword("dummy-password-for-timing")
 	if err != nil {
 		return nil, err
 	}
-	return &authUsecase{users: users, sessions: sessions, attempts: attempts, clock: clock, secret: cfg.JWTSecret, dummyHash: dummy}, nil
+	return &authUsecase{users: users, sessions: sessions, attempts: attempts, clock: clock, revoked: revoked, secret: cfg.JWTSecret, dummyHash: dummy}, nil
 }
 
 // ValidatePassword enforces US-1.1 AC3 length (counted in characters).
@@ -259,4 +262,78 @@ func truncate(s string, max int) string {
 		return s
 	}
 	return s[:max]
+}
+
+// Refresh does not rotate the refresh token: with rotation, two tabs
+// refreshing at the same moment would sign each other out. The token is
+// httpOnly and only sent to /api/auth, which limits theft for the MVP.
+func (u *authUsecase) Refresh(ctx context.Context, refreshToken string) (*AuthResult, error) {
+	if refreshToken == "" {
+		return nil, ErrUnauthenticated
+	}
+	now := u.clock.Now()
+	s, err := u.sessions.FindByRefreshHash(ctx, utils.HashToken(refreshToken))
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrUnauthenticated
+		}
+		return nil, apperror.Internal(err)
+	}
+	if !sessionActive(s, now) {
+		return nil, ErrUnauthenticated
+	}
+	user, err := u.users.FindByID(ctx, s.UserID)
+	if err != nil {
+		return nil, ErrUnauthenticated
+	}
+	if err := u.sessions.Touch(ctx, s.ID, now); err != nil {
+		return nil, apperror.Internal(err)
+	}
+	access, err := utils.SignAccessToken(u.secret, user.PublicID, s.PublicID, now, constants.AccessTokenTTL)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return &AuthResult{User: user, AccessToken: access, RefreshToken: refreshToken}, nil
+}
+
+func (u *authUsecase) Logout(ctx context.Context, accessToken, refreshToken string) error {
+	s, err := u.sessionFromTokens(ctx, accessToken, refreshToken)
+	if err != nil || s == nil || s.RevokedAt != nil {
+		return err // nothing to revoke: logout stays idempotent
+	}
+	if err := u.sessions.Revoke(ctx, s.ID, u.clock.Now()); err != nil {
+		return apperror.Internal(err)
+	}
+	userPublicID := ""
+	if user, err := u.users.FindByID(ctx, s.UserID); err == nil {
+		userPublicID = user.PublicID
+	}
+	u.revoked.Publish(events.SessionsRevoked{UserPublicID: userPublicID, SessionPublicIDs: []string{s.PublicID}})
+	return nil
+}
+
+// sessionFromTokens finds the session from the access token (even if expired,
+// as long as the signature is ours) or else from the refresh token.
+func (u *authUsecase) sessionFromTokens(ctx context.Context, accessToken, refreshToken string) (*models.Session, error) {
+	if accessToken != "" {
+		if claims, err := utils.ParseAccessTokenIgnoringExpiry(u.secret, accessToken); err == nil {
+			s, err := u.sessions.FindByPublicID(ctx, claims.SessionID)
+			if err == nil {
+				return s, nil
+			}
+			if !errors.Is(err, repository.ErrNotFound) {
+				return nil, apperror.Internal(err)
+			}
+		}
+	}
+	if refreshToken != "" {
+		s, err := u.sessions.FindByRefreshHash(ctx, utils.HashToken(refreshToken))
+		if err == nil {
+			return s, nil
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return nil, apperror.Internal(err)
+		}
+	}
+	return nil, nil
 }

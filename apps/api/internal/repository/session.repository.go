@@ -14,8 +14,6 @@ type SessionRepository interface {
 	FindByRefreshHash(ctx context.Context, hash string) (*models.Session, error)
 	// Touch sets last_used_at = at for an active session.
 	Touch(ctx context.Context, id uint, at time.Time) error
-	// RotateRefresh replaces the refresh token hash and sets last_used_at.
-	RotateRefresh(ctx context.Context, id uint, newHash string, at time.Time) error
 	// Revoke marks one session revoked. Revoking an already revoked session is a no-op.
 	Revoke(ctx context.Context, id uint, at time.Time) error
 	// RevokeAllExcept revokes every active session of the user except keepID

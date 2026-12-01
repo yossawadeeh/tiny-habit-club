@@ -103,6 +103,52 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	response.Success(c, http.StatusOK, "", ToUserResponse(user))
 }
 
+// Refresh godoc
+// @Summary      Refresh access token
+// @Description  Uses the refresh cookie to issue a new access cookie and extends the 7-day idle window. US-1.2 AC3
+// @Tags         auth
+// @Produce      json
+// @Success      200  {object}  response.Envelope{data=responseForm.UserResponse}
+// @Failure      401  {object}  response.Envelope  "UNAUTHENTICATED (cookies cleared)"
+// @Router       /api/auth/refresh [post]
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	refresh, _ := c.Cookie(constants.RefreshCookie)
+	res, err := h.uc.Refresh(c.Request.Context(), refresh)
+	if err != nil {
+		h.clearAuthCookies(c)
+		response.Error(c, err)
+		return
+	}
+	h.setAuthCookies(c, res)
+	response.Success(c, http.StatusOK, "", ToUserResponse(res.User))
+}
+
+// Logout godoc
+// @Summary      Log out this device
+// @Description  Revokes the current session (API and real-time stop working right away) and clears cookies. Idempotent. US-1.2 AC4
+// @Tags         auth
+// @Produce      json
+// @Success      200  {object}  response.Envelope
+// @Router       /api/auth/logout [post]
+func (h *AuthHandler) Logout(c *gin.Context) {
+	access, _ := c.Cookie(constants.AccessCookie)
+	refresh, _ := c.Cookie(constants.RefreshCookie)
+	err := h.uc.Logout(c.Request.Context(), access, refresh)
+	h.clearAuthCookies(c)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "ออกจากระบบแล้ว", nil)
+}
+
+// clearAuthCookies expires both auth cookies.
+func (h *AuthHandler) clearAuthCookies(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(constants.AccessCookie, "", -1, "/", "", h.cfg.CookieSecure, true)
+	c.SetCookie(constants.RefreshCookie, "", -1, constants.RefreshCookiePath, "", h.cfg.CookieSecure, true)
+}
+
 // setAuthCookies sets httpOnly, SameSite=Lax cookies. Tokens never reach JS
 // (frontend-module fetching-decision: Vite SPA → backend-set httpOnly cookie).
 func (h *AuthHandler) setAuthCookies(c *gin.Context, res *usecase.AuthResult) {

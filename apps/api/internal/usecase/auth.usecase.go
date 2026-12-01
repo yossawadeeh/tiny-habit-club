@@ -38,4 +38,9 @@ type AuthUsecase interface {
 	// not idle for more than 7 days).
 	Authenticate(ctx context.Context, accessToken string) (utils.Principal, error)
 	Me(ctx context.Context, userID uint) (*models.User, error)
+	// Refresh issues a new access token for a valid refresh token and extends
+	// the session's 7-day idle window (US-1.2 AC3).
+	Refresh(ctx context.Context, refreshToken string) (*AuthResult, error)
+	// Logout revokes the session identified by either token. Idempotent.
+	Logout(ctx context.Context, accessToken, refreshToken string) error
 }

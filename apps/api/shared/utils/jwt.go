@@ -53,3 +53,22 @@ func ParseAccessToken(secret []byte, token string, now time.Time) (*AccessClaims
 	}
 	return claims, nil
 }
+
+// ParseAccessTokenIgnoringExpiry verifies signature and algorithm only. Used to
+// identify which session to revoke on logout after the token has expired.
+func ParseAccessTokenIgnoringExpiry(secret []byte, token string) (*AccessClaims, error) {
+	claims := &AccessClaims{}
+	_, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
+		return secret, nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithoutClaimsValidation(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if claims.SessionID == "" {
+		return nil, errors.New("invalid access token")
+	}
+	return claims, nil
+}

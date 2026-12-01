@@ -1,5 +1,29 @@
 basePath: /
 definitions:
+  requestForm.LoginRequest:
+    properties:
+      email:
+        example: mind@example.com
+        type: string
+      password:
+        example: secret-pass
+        type: string
+    type: object
+  requestForm.RegisterRequest:
+    properties:
+      displayName:
+        example: มายด์
+        type: string
+      email:
+        example: mind@example.com
+        type: string
+      password:
+        example: secret-pass
+        type: string
+      passwordConfirm:
+        example: secret-pass
+        type: string
+    type: object
   response.Envelope:
     properties:
       data: {}
@@ -26,12 +50,155 @@ definitions:
         example: ok
         type: string
     type: object
+  responseForm.UserResponse:
+    properties:
+      avatarUrl:
+        type: string
+      displayName:
+        example: มายด์
+        type: string
+      email:
+        example: mind@example.com
+        type: string
+      id:
+        example: 01JDXYZ...
+        type: string
+    type: object
 info:
   contact: {}
   description: Backend for Tiny Habit Club (MVP).
   title: Tiny Habit Club API
   version: 0.1.0
 paths:
+  /api/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Signs in with email + password (sets auth cookies). 5 failures
+        in 15 minutes lock the email for 15 minutes. US-1.2
+      parameters:
+      - description: credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "401":
+          description: INVALID_CREDENTIALS
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "429":
+          description: LOGIN_LOCKED
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Log in
+      tags:
+      - auth
+  /api/auth/logout:
+    post:
+      description: Revokes the current session (API and real-time stop working right
+        away) and clears cookies. Idempotent. US-1.2 AC4
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Log out this device
+      tags:
+      - auth
+  /api/auth/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "401":
+          description: UNAUTHENTICATED
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Current user
+      tags:
+      - auth
+  /api/auth/refresh:
+    post:
+      description: Uses the refresh cookie to issue a new access cookie and extends
+        the 7-day idle window. US-1.2 AC3
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "401":
+          description: UNAUTHENTICATED (cookies cleared)
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Refresh access token
+      tags:
+      - auth
+  /api/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Creates an account and signs in (sets auth cookies). US-1.1
+      parameters:
+      - description: sign-up data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "409":
+          description: EMAIL_TAKEN
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Sign up
+      tags:
+      - auth
   /health:
     get:
       description: Reports whether the API and its database are reachable.

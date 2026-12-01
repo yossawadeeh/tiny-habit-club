@@ -43,12 +43,6 @@ func (r *sessionRepository) Touch(ctx context.Context, id uint, at time.Time) er
 		Update("last_used_at", at).Error
 }
 
-func (r *sessionRepository) RotateRefresh(ctx context.Context, id uint, newHash string, at time.Time) error {
-	return mapErr(r.db.WithContext(ctx).Model(&models.Session{}).
-		Where("id = ? AND revoked_at IS NULL", id).
-		Updates(map[string]any{"refresh_token_hash": newHash, "last_used_at": at}).Error)
-}
-
 func (r *sessionRepository) Revoke(ctx context.Context, id uint, at time.Time) error {
 	return r.db.WithContext(ctx).Model(&models.Session{}).
 		Where("id = ? AND revoked_at IS NULL", id).

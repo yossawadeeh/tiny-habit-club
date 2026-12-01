@@ -117,16 +117,6 @@ func (f *fakeSessions) Touch(_ context.Context, id uint, at time.Time) error {
 	return nil
 }
 
-func (f *fakeSessions) RotateRefresh(_ context.Context, id uint, h string, at time.Time) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if s, ok := f.byID[id]; ok && s.RevokedAt == nil {
-		s.RefreshTokenHash = h
-		s.LastUsedAt = at
-	}
-	return nil
-}
-
 func (f *fakeSessions) Revoke(_ context.Context, id uint, at time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

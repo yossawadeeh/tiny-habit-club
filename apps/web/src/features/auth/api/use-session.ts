@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isUnauthorizedError } from "@/service/api-error";
-import { fetchMe, login, register, type CurrentUser } from "./auth-api";
+import { fetchMe, login, logout, register, type CurrentUser } from "./auth-api";
 
 export const authKeys = {
   all: ["auth"] as const,
@@ -43,6 +43,18 @@ export function useRegister() {
     mutationFn: register,
     onSuccess: (user) => {
       qc.setQueryData(authKeys.me(), user);
+    },
+  });
+}
+
+/** Logs out this device. Clears all cached data so nothing from the old session shows. */
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: logout,
+    onSettled: () => {
+      qc.clear();
+      qc.setQueryData(authKeys.me(), null);
     },
   });
 }
