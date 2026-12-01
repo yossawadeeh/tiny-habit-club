@@ -16,7 +16,7 @@ import (
 
 func newClub(ownerID uint, day time.Time) (*models.Club, *models.ClubGoal) {
 	now := time.Now()
-	return &models.Club{PublicID: utils.NewPublicID(), Name: "c", Emoji: "🌱", OwnerID: ownerID, StartDate: day, CreatedAt: now, UpdatedAt: now},
+	return &models.Club{PublicID: utils.NewPublicID(), Name: "c", Emoji: "🌱", OwnerID: ownerID, InviteToken: utils.NewPublicID(), StartDate: day, CreatedAt: now, UpdatedAt: now},
 		&models.ClubGoal{GoalType: models.GoalWeekly, Target: 3, EffectiveFrom: day, CreatedAt: now}
 }
 
@@ -145,5 +145,99 @@ func TestReplacePendingGoalKeepsHistoryAndOnlyOnePending(t *testing.T) {
 	db.Model(&models.ClubGoal{}).Where("club_id = ?", c.ID).Count(&n)
 	if n != 1 {
 		t.Fatalf("after cancel %d goals, want 1 (history kept, pending removed)", n)
+	}
+}
+
+func TestConcurrentJoinsNeverExceedTheMemberLimit(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	ctx := context.Background()
+	mk := func(prefix string) *models.User {
+		u := newUser(prefix + utils.NewPublicID() + "@x.com")
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	owner := mk("own-")
+	var joiners []*models.User
+	for i := 0; i < 6; i++ {
+		joiners = append(joiners, mk("join-"))
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", owner.ID)
+		db.Delete(&models.User{}, owner.ID)
+		for _, u := range joiners {
+			db.Delete(&models.User{}, u.ID)
+		}
+	})
+	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	c, g := newClub(owner.ID, day)
+	c.InviteToken = utils.NewPublicID()
+	if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+		t.Fatal(err)
+	}
+
+	const maxMembers = 2 // owner + exactly 1 slot left
+	var wg sync.WaitGroup
+	errs := make(chan error, len(joiners))
+	for _, u := range joiners {
+		wg.Add(1)
+		go func(id uint) {
+			defer wg.Done()
+			errs <- clubs.Join(ctx, c.ID, id, time.Now(), maxMembers, 20)
+		}(u.ID)
+	}
+	wg.Wait()
+	close(errs)
+	ok, full := 0, 0
+	for err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case errors.Is(err, repository.ErrClubFull):
+			full++
+		default:
+			t.Fatalf("unexpected: %v", err)
+		}
+	}
+	if ok != 1 || full != len(joiners)-1 {
+		t.Fatalf("ok=%d full=%d: only one may take the last slot (US-4.3 AC8)", ok, full)
+	}
+	var n int64
+	db.Model(&models.ClubMember{}).Where("club_id = ? AND left_at IS NULL", c.ID).Count(&n)
+	if n != maxMembers {
+		t.Fatalf("members = %d, want %d", n, maxMembers)
+	}
+}
+
+func TestInviteTokenLookupAndReset(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	ctx := context.Background()
+	u := newUser("inv-" + utils.NewPublicID() + "@x.com")
+	if err := users.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", u.ID)
+		db.Delete(&models.User{}, u.ID)
+	})
+	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	c, g := newClub(u.ID, day)
+	c.InviteToken = "tok-" + utils.NewPublicID()
+	if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := clubs.FindByInviteToken(ctx, c.InviteToken, day); err != nil || s.Club.ID != c.ID || s.MemberCount != 1 {
+		t.Fatalf("lookup: %+v %v", s, err)
+	}
+	if err := clubs.SetInviteToken(ctx, c.ID, "new-"+c.InviteToken, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := clubs.FindByInviteToken(ctx, c.InviteToken, day); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("old token still works: %v", err)
 	}
 }

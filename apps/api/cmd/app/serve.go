@@ -48,6 +48,7 @@ func newServeCmd() *cobra.Command {
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
 					middlewares.NewRequireAuth,
+					middlewares.NewOptionalAuth,
 					// handlers
 					handler.NewHealthHandler,
 					handler.NewAuthHandler,

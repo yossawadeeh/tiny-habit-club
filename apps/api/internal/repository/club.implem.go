@@ -137,3 +137,65 @@ func (r *clubRepository) ReplacePendingGoal(ctx context.Context, clubID uint, to
 		return mapErr(tx.Create(g).Error)
 	})
 }
+
+func (r *clubRepository) FindByInviteToken(ctx context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {
+	var c models.Club
+	if err := r.db.WithContext(ctx).Where("invite_token = ?", token).Take(&c).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	s, err := r.summarize(ctx, c, "", today)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+func (r *clubRepository) IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&models.ClubMember{}).
+		Where("club_id = ? AND user_id = ? AND left_at IS NULL", clubID, userID).Count(&n).Error
+	return n > 0, err
+}
+
+// Join locks the club row, then the user row. Club creation only locks the
+// user row, so the order (club → user) can't deadlock with it.
+func (r *clubRepository) Join(ctx context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var c models.Club
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&c, clubID).Error; err != nil {
+			return mapErr(err)
+		}
+		var u models.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&u, userID).Error; err != nil {
+			return mapErr(err)
+		}
+		var already int64
+		if err := tx.Model(&models.ClubMember{}).
+			Where("club_id = ? AND user_id = ? AND left_at IS NULL", clubID, userID).Count(&already).Error; err != nil {
+			return err
+		}
+		if already > 0 {
+			return ErrAlreadyMember
+		}
+		var members int64
+		if err := tx.Model(&models.ClubMember{}).Where("club_id = ? AND left_at IS NULL", clubID).Count(&members).Error; err != nil {
+			return err
+		}
+		if members >= int64(maxMembers) {
+			return ErrClubFull
+		}
+		var clubs int64
+		if err := tx.Model(&models.ClubMember{}).Where("user_id = ? AND left_at IS NULL", userID).Count(&clubs).Error; err != nil {
+			return err
+		}
+		if clubs >= int64(maxClubs) {
+			return ErrMembershipLimit
+		}
+		return mapErr(tx.Create(&models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: at}).Error)
+	})
+}
+
+func (r *clubRepository) SetInviteToken(ctx context.Context, clubID uint, token string, at time.Time) error {
+	return mapErr(r.db.WithContext(ctx).Model(&models.Club{}).Where("id = ?", clubID).
+		Updates(map[string]any{"invite_token": token, "updated_at": at}).Error)
+}

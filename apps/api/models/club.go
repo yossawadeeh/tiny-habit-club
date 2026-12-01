@@ -10,6 +10,7 @@ type Club struct {
 	Description *string
 	Emoji       string
 	OwnerID     uint
+	InviteToken string
 	StartDate   time.Time `gorm:"type:date"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time

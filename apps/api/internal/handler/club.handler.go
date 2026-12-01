@@ -145,12 +145,84 @@ func (h *ClubHandler) ChangeGoal(c *gin.Context) {
 	response.Success(c, http.StatusOK, "บันทึกเป้าใหม่แล้ว", ToClubResponse(club))
 }
 
+// ResetInvite godoc
+// @Summary      Reset the invite link (owner only)
+// @Description  The old link stops working at once; members already in are not affected. US-4.2
+// @Tags         invites
+// @Produce      json
+// @Param        clubId  path      string  true  "club public ID"
+// @Success      200     {object}  response.Envelope{data=responseForm.ClubResponse}
+// @Failure      403     {object}  response.Envelope  "CLUB_OWNER_ONLY"
+// @Router       /api/clubs/{clubId}/invite/reset [post]
+func (h *ClubHandler) ResetInvite(c *gin.Context) {
+	p, _ := middlewares.PrincipalFrom(c)
+	club, err := h.uc.ResetInvite(c.Request.Context(), p.UserID, c.Param("clubId"))
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "รีเซ็ตลิงก์แล้ว", ToClubResponse(club))
+}
+
+// PreviewInvite godoc
+// @Summary      Preview a club from an invite link (no login needed)
+// @Description  Shows emoji, name, goal and member count only. Reset, unknown and deleted-club links all return INVITE_INVALID. US-4.3 AC1, AC6
+// @Tags         invites
+// @Produce      json
+// @Param        token  path      string  true  "invite token"
+// @Success      200    {object}  response.Envelope{data=responseForm.InvitePreviewResponse}
+// @Failure      404    {object}  response.Envelope  "INVITE_INVALID"
+// @Router       /api/invites/{token} [get]
+func (h *ClubHandler) PreviewInvite(c *gin.Context) {
+	var userID uint
+	if p, ok := middlewares.PrincipalFrom(c); ok {
+		userID = p.UserID
+	}
+	prev, err := h.uc.PreviewInvite(c.Request.Context(), c.Param("token"), userID)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	s := prev.Club
+	out := responseForm.InvitePreviewResponse{
+		Name: s.Club.Name, Emoji: s.Club.Emoji, Goal: toGoalResponse(s.Goal),
+		MemberCount: s.MemberCount, MaxMembers: constants.MaxMembersPerClub,
+		IsFull: s.MemberCount >= constants.MaxMembersPerClub, IsMember: prev.IsMember,
+	}
+	if prev.IsMember {
+		id := s.Club.PublicID
+		out.ClubID = &id
+	}
+	response.Success(c, http.StatusOK, "", out)
+}
+
+// Join godoc
+// @Summary      Join a club with an invite link
+// @Description  Joins right away (no approval). Already a member → returns the club. US-4.3
+// @Tags         invites
+// @Produce      json
+// @Param        token  path      string  true  "invite token"
+// @Success      200    {object}  response.Envelope{data=responseForm.ClubResponse}
+// @Failure      404    {object}  response.Envelope  "INVITE_INVALID"
+// @Failure      409    {object}  response.Envelope  "CLUB_FULL / CLUB_LIMIT"
+// @Router       /api/invites/{token}/join [post]
+func (h *ClubHandler) Join(c *gin.Context) {
+	p, _ := middlewares.PrincipalFrom(c)
+	club, err := h.uc.Join(c.Request.Context(), p.UserID, c.Param("token"))
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "เข้าร่วม Club แล้ว", ToClubResponse(club))
+}
+
 // ToClubResponse maps a club summary to its public shape.
 func ToClubResponse(s *composeModel.ClubSummary) responseForm.ClubResponse {
 	out := responseForm.ClubResponse{
 		ID: s.Club.PublicID, Name: s.Club.Name, Description: s.Club.Description, Emoji: s.Club.Emoji,
 		Role: s.Role, MemberCount: s.MemberCount, MaxMembers: constants.MaxMembersPerClub,
 		StartDate: s.Club.StartDate.Format(dateLayout), Goal: toGoalResponse(s.Goal),
+		InviteToken: s.Club.InviteToken,
 	}
 	if s.PendingGoal != nil {
 		g := toGoalResponse(*s.PendingGoal)

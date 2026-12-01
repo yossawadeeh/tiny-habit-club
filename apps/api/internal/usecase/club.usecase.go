@@ -22,6 +22,12 @@ type UpdateClubInput struct {
 	Emoji       string
 }
 
+// InvitePreview is what someone with an invite link sees before joining (US-4.3 AC1).
+type InvitePreview struct {
+	Club     composeModel.ClubSummary // only name, emoji, goal, member count are shown
+	IsMember bool                     // the viewer (if signed in) is already a member
+}
+
 // ClubUsecase creates and reads clubs.
 type ClubUsecase interface {
 	Create(ctx context.Context, userID uint, in CreateClubInput) (*composeModel.ClubSummary, error)
@@ -34,4 +40,11 @@ type ClubUsecase interface {
 	// ChangeGoal sets the goal for the next period of the current goal type
 	// (US-3.2 AC2). Owner only.
 	ChangeGoal(ctx context.Context, userID uint, clubPublicID, goalType string, target int) (*composeModel.ClubSummary, error)
+	// PreviewInvite: userID 0 = not signed in.
+	PreviewInvite(ctx context.Context, token string, userID uint) (*InvitePreview, error)
+	// Join makes the user a member right away (US-4.3 AC2); joining a club you
+	// are already in just returns it (AC4).
+	Join(ctx context.Context, userID uint, token string) (*composeModel.ClubSummary, error)
+	// ResetInvite issues a new link; the old one stops working (US-4.2). Owner only.
+	ResetInvite(ctx context.Context, userID uint, clubPublicID string) (*composeModel.ClubSummary, error)
 }

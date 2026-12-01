@@ -11,6 +11,7 @@ import { clubInfoSchema, type ClubInfoForm } from "../utils/club-schema";
 import { goalLabelWithIcon, type GoalType } from "../utils/goal";
 import { EmojiPicker } from "./emoji-picker";
 import { GoalPicker } from "./goal-picker";
+import { InviteLinkCard } from "./invite-link-card";
 import { PendingGoalBanner } from "./pending-goal-banner";
 
 export interface ClubSettingsProps {
@@ -26,6 +27,7 @@ export function ClubSettings({ club }: ClubSettingsProps) {
     <div className="flex max-w-[720px] flex-col gap-5">
       <ClubInfoSection club={club} />
       <ClubGoalSection club={club} />
+      <InviteLinkCard club={club} />
     </div>
   );
 }

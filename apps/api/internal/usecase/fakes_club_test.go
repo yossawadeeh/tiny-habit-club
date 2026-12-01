@@ -132,3 +132,58 @@ func (f *fakeClubs) addMember(clubID, userID uint) {
 	defer f.mu.Unlock()
 	f.members = append(f.members, &models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: time.Now()})
 }
+
+func (f *fakeClubs) FindByInviteToken(_ context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.clubs {
+		if c.InviteToken == token && token != "" {
+			s := f.summary(c, &models.ClubMember{}, today)
+			return &s, nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+
+func (f *fakeClubs) IsActiveMember(_ context.Context, clubID, userID uint) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.members {
+		if m.ClubID == clubID && m.UserID == userID && m.LeftAt == nil {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeClubs) Join(_ context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.clubs[clubID]; !ok {
+		return repository.ErrNotFound
+	}
+	count := 0
+	for _, m := range f.members {
+		if m.ClubID == clubID && m.LeftAt == nil {
+			if m.UserID == userID {
+				return repository.ErrAlreadyMember
+			}
+			count++
+		}
+	}
+	if count >= maxMembers {
+		return repository.ErrClubFull
+	}
+	if f.activeCount(userID) >= maxClubs {
+		return repository.ErrMembershipLimit
+	}
+	f.members = append(f.members, &models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: at})
+	return nil
+}
+
+func (f *fakeClubs) SetInviteToken(_ context.Context, clubID uint, token string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clubs[clubID].InviteToken = token
+	return nil
+}
