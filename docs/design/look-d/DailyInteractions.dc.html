@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Interactions (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+.c{background:#FFFFFF;border:1.5px dashed #E2DFD9;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.tag{align-self:flex-start;font-size:11px;font-weight:800;letter-spacing:0.06em;color:#6E6A64;background:#F4F3F0;border-radius:999px;padding:4px 10px}
+.t{margin:0;font-size:18px;font-weight:800}
+.mut{color:#6E6A64}
+.sk{background:#EFEDE9;border-radius:10px}
+.pill{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:999px;padding:4px 12px;min-height:34px}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 960px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
+  <h1 style="margin: 0; font-size: 30px; font-weight: 800">🧩 Interactions</h1>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start">
+
+    <!-- Reaction picker -->
+    <div class="c">
+      <span class="tag">REACTION</span>
+      <h2 class="t">เลือก Reaction</h2>
+      <div style="position: relative; padding-top: 70px">
+        <div role="menu" aria-label="เลือก Reaction" style="position: absolute; top: 0; left: 70px; display: flex; gap: 4px; background: #FFFFFF; border-radius: 999px; padding: 6px; box-shadow: 0 12px 28px rgba(30, 25, 20, 0.16)">
+          <button role="menuitem" aria-label="ไฟ" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #FAE7A5; font-size: 24px; transform: scale(1.12)">🔥</button>
+          <button role="menuitem" aria-label="ปรบมือ" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 24px">👏</button>
+          <button role="menuitem" aria-label="กล้าม" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 24px">💪</button>
+          <button role="menuitem" aria-label="หัวใจ" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 24px">❤️</button>
+          <button role="menuitem" aria-label="ฉลอง" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 24px">🎉</button>
+        </div>
+        <div style="display: flex; gap: 6px">
+          <button class="pill" style="background: #2B2622; color: #FFFFFF">🔥 2</button>
+          <button class="pill" style="background: #F4F3F0; color: #1E1B18">👏 1</button>
+          <button class="pill" aria-label="เพิ่ม Reaction" aria-expanded="true" style="background: #FFFFFF; border: 1.5px solid #2B2622; color: #1E1B18">＋</button>
+        </div>
+      </div>
+      <span class="mut" style="font-size: 13px">1 คนกดได้ 1 Reaction ต่อ 1 Check-in · กดซ้ำเพื่อเอาออก · กดให้ตัวเองได้ · กดให้ Check-in เก่าได้ตลอด</span>
+    </div>
+
+    <!-- Photo viewer -->
+    <div class="c" style="grid-row: span 2; padding: 0; overflow: hidden; border: 0; background: #1E1B18; color: #FFFFFF">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 18px">
+        <span class="tag" style="background: #3A3430; color: #E6DED6">ดูรูป Check-in</span>
+        <button aria-label="ปิด" style="width: 40px; height: 40px; border-radius: 50%; border: 0; background: #3A3430; color: #FFFFFF; font-size: 16px">✕</button>
+      </div>
+      <div style="height: 300px; margin: 0 18px; border-radius: 18px; background: #3A3430; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px"><span style="font-size: 56px">🌅</span><span style="font-size: 13px; color: #B8AFA6">[รูป Check-in เต็มจอ]</span></div>
+      <div style="padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 11px; background: #E6F0DD; color: #2F5A22; display: flex; align-items: center; justify-content: center; font-weight: 800">ฟ</span><div style="display: flex; flex-direction: column"><b>แฟน</b><span style="font-size: 12px; color: #B8AFA6">🏃 วิ่งเช้า 3 กม. · พ. 25 พ.ย. 2569 06:58</span></div></div>
+        <span style="font-size: 15px">“5 กม. วันนี้ ลมเย็นมาก 🌬️”</span>
+        <div style="display: flex; gap: 6px"><span class="pill" style="background: #FFFFFF; color: #1E1B18; display: inline-flex; align-items: center">🔥 2</span><span class="pill" style="background: #3A3430; color: #FFFFFF; display: inline-flex; align-items: center">👏 1</span></div>
+        <span style="font-size: 12px; color: #B8AFA6">ปิดด้วย ✕ หรือปุ่ม Esc · กดพื้นหลังเพื่อปิด</span>
+      </div>
+    </div>
+
+    <!-- Toasts -->
+    <div class="c">
+      <span class="tag">TOAST</span>
+      <h2 class="t">แจ้งผลสั้น ๆ (3 วินาที)</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+        <span style="background: #2B2622; color: #FFFFFF; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700">🔗 คัดลอกลิงก์แล้ว</span>
+        <span style="background: #2B2622; color: #FFFFFF; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700">✅ Check-in สำเร็จ · สัปดาห์นี้ 2/3</span>
+        <span style="background: #2B2622; color: #FFFFFF; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700">💾 บันทึกแล้ว</span>
+        <span style="background: #C2413C; color: #FFFFFF; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700">⚠️ ทำรายการไม่สำเร็จ · ลองใหม่</span>
+      </div>
+    </div>
+
+    <!-- Empty club -->
+    <div class="c" style="background: #FAE7A5; border: 0">
+      <span class="tag" style="background: #FFFFFF">EMPTY · Club ใหม่</span>
+      <span style="font-size: 44px; line-height: 1">👟</span>
+      <h2 class="t">ยังไม่มีใคร Check-in</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #4A3E1A">เริ่มเป็นคนแรกเลย แล้วชวนเพื่อนมาทำด้วยกัน</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><button style="font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; background: #D9701F; border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px">✓ Check-in</button><button style="font: inherit; font-size: 14px; font-weight: 700; color: #1E1B18; background: #FFFFFF; border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px">🔗 ชวนเพื่อน</button></div>
+      <span style="font-size: 12px; color: #5A4A1A">Chat ว่าง: "ทักทายเพื่อนใน Club เป็นคนแรก 👋"</span>
+    </div>
+
+    <!-- Skeleton -->
+    <div class="c">
+      <span class="tag">LOADING</span>
+      <h2 class="t">กำลังโหลด (Skeleton)</h2>
+      <div style="display: flex; align-items: center; gap: 12px"><span class="sk" style="width: 48px; height: 48px; border-radius: 14px"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span class="sk" style="height: 14px; width: 70%"></span><span class="sk" style="height: 12px; width: 45%"></span></div></div>
+      <span class="sk" style="height: 10px; width: 100%; border-radius: 999px"></span>
+      <div style="display: flex; gap: 8px"><span class="sk" style="height: 28px; width: 110px; border-radius: 999px"></span><span class="sk" style="height: 28px; width: 130px; border-radius: 999px"></span></div>
+      <span class="sk" style="height: 46px; width: 100%; border-radius: 999px"></span>
+      <span class="mut" style="font-size: 12px">แสดงโครงร่างแทนหน้าว่าง · กะพริบเบา ๆ (ตัดออกเมื่อเปิดลดการเคลื่อนไหว)</span>
+    </div>
+
+    <!-- Reconnecting in context -->
+    <div class="c">
+      <span class="tag">REAL-TIME</span>
+      <h2 class="t">หลุดการเชื่อมต่อ (ในหน้าจริง)</h2>
+      <div style="display: flex; align-items: center; gap: 10px; background: #FDF6EC; color: #6B4A12; border-radius: 14px; padding: 10px 14px; font-size: 13px; font-weight: 700">📡 กำลังเชื่อมต่อใหม่… ข้อมูลอาจไม่ล่าสุด</div>
+      <span class="mut" style="font-size: 13px; line-height: 1.6">แถบนี้แสดงบนสุดของเนื้อหาหน้า Club (ใต้หัวข้อ) ไม่บังปุ่ม Check-in · เชื่อมต่อได้แล้วจะแสดง "✅ เชื่อมต่อแล้ว" 2 วินาทีแล้วหายไป</span>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

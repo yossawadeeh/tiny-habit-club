@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Home (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+a{color:#B4561A}a:hover{color:#7A3A0E}
+.mut{color:#6E6A64}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;border-radius:14px;color:#2B2622;text-decoration:none;font-size:15px}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 860px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 14px; display: flex; flex-wrap: wrap; gap: 20px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
+
+  <nav aria-label="เมนูหลัก" style="flex: 1 1 200px; max-width: 230px; background: #FFFFFF; border-radius: 20px; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <span style="width: 34px; height: 34px; border-radius: 11px; background: #FAE7A5; display: flex; align-items: center; justify-content: center; font-size: 18px">🌱</span>
+      <span style="font-size: 18px; font-weight: 800">Tiny Habit</span>
+    </div>
+    <a class="nav" href="#home" aria-current="page" style="justify-content: flex-start; background: #FDF1E6; font-weight: 700">🏠 หน้าแรก</a>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; letter-spacing: 0.06em; color: #6E6A64; padding: 0 12px">CLUB ของฉัน</span>
+      <div style="max-height: 236px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px">
+      <a class="nav" href="DailyClub.dc.html">🏃 วิ่งเช้า 3 กม.<span style="width: 8px; height: 8px; border-radius: 50%; background: #D9701F"></span></a>
+      <a class="nav" href="#c2">📚 อ่านหนังสือ<span style="color: #5FA352; font-weight: 800">✓</span></a>
+      <a class="nav" href="#c3">🏋️ ยิมแก๊งออฟฟิศ<span class="mut" style="font-size: 12px">⚠️</span></a>
+        <a class="nav" href="#c4">💧 ดื่มน้ำ 2 ลิตร</a>
+        <a class="nav" href="#c5">🧘 นั่งสมาธิ 10 นาที</a>
+        <a class="nav" href="#c6">🗣️ ฝึกภาษาญี่ปุ่น</a>
+      </div>
+    </div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px; border-top: 1.5px dashed #E2DFD9; padding-top: 14px">
+      <a href="DailyCreateClub.dc.html" style="font-size: 15px; font-weight: 700; color: #FFFFFF; background: #D9701F; border-radius: 999px; min-height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none">＋ สร้าง Club ใหม่</a>
+      <a href="DailyAccountMenu.dc.html" aria-label="เมนูบัญชี" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: #F4F3F0; color: #1E1B18; text-decoration: none; min-height: 52px; box-sizing: border-box"><span style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; background: #FDE6D2; color: #7A3A0E; display: flex; align-items: center; justify-content: center; font-weight: 800">ม</span><span style="flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0"><b style="font-size: 14px">มายด์</b><span style="font-size: 12px; color: #6E6A64; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">mind@gmail.com</span></span><span aria-hidden="true" style="color: #6E6A64">▴</span></a>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 640px; min-width: 0; padding: 18px 10px 10px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span class="mut" style="font-size: 15px">พ. 25 พ.ย. 2569</span>
+        <h1 style="margin: 0; font-size: 38px; font-weight: 800; letter-spacing: -0.02em">สวัสดีวันพุธ มายด์ 👋</h1>
+        <span class="mut" style="font-size: 15px">วันนี้เหลืออีก 1 Club ที่ยังไม่ได้ Check-in</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px">
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px">
+      <sc-for list="{{clubs}}" as="c" hint-placeholder-count="3">
+        <section style="background: {{c.bg}}; border: {{c.bd}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+          <!-- Header: emoji tile + name/goal, status under -->
+          <div style="display: flex; align-items: center; gap: 14px">
+            <span style="width: 52px; height: 52px; flex: 0 0 auto; border-radius: 16px; background: {{c.tile}}; display: flex; align-items: center; justify-content: center; font-size: 26px">{{c.emoji}}</span>
+            <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <a href="{{c.href}}" style="font-size: 18px; font-weight: 800; color: #1E1B18; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</a>
+              <span style="font-size: 13px; color: #5E5A54">🎯 {{c.days}}</span>
+            </div>
+          </div>
+
+          <!-- Progress -->
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline">
+              <span style="font-size: 13px; font-weight: 600; color: #5E5A54">{{c.periodLabel}}</span>
+              <span style="font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: {{c.chipBg}}; color: {{c.chipFg}}">{{c.status}}</span>
+            </div>
+            <span style="font-size: 34px; font-weight: 800; line-height: 1">{{c.mine}} <span style="font-size: 15px; font-weight: 600; color: #5E5A54">ครั้ง</span></span>
+            <div style="height: 10px; border-radius: 999px; background: {{c.track}}; overflow: hidden"><div style="width: {{c.pct}}; height: 10px; border-radius: 999px; background: {{c.fill}}"></div></div>
+          </div>
+
+          <!-- Meta row -->
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600">
+            <span style="background: {{c.metaBg}}; border-radius: 999px; padding: 5px 10px">🔥 Streak {{c.streak}} {{c.su}}</span>
+            <span style="background: {{c.metaBg}}; border-radius: 999px; padding: 5px 10px">👥 วันนี้ทำแล้ว {{c.ratio}} คน</span>
+          </div>
+
+          <a href="{{c.href}}" style="margin-top: auto; font-size: 15px; font-weight: 700; border-radius: 999px; min-height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none; background: {{c.btnBg}}; color: {{c.btnFg}}; border: {{c.btnBd}}">{{c.cta}}</a>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      clubs: [
+        { emoji: '🏃', name: 'วิ่งเช้า 3 กม.', href: 'DailyClub.dc.html', days: 'อย่างน้อย 3 ครั้ง/สัปดาห์', status: 'วันนี้ยังไม่ทำ', chipBg: '#FFFFFF', chipFg: '#A33A12', streak: 5, su: 'สัปดาห์', periodLabel: 'สัปดาห์นี้ของฉัน', mine: '1/3', pct: '33%', ratio: '3/5', bg: '#FAE7A5', bd: '0', tile: '#FFFFFF', track: '#F3D77E', fill: '#D9701F', metaBg: '#FFF6D6', cta: '✓ Check-in วันนี้', btnBg: '#D9701F', btnFg: '#FFFFFF', btnBd: '0' },
+        { emoji: '📚', name: 'อ่านหนังสือ 20 หน้า', href: '#c2', days: 'ทุกวัน', status: '✓ ทำแล้ว เมื่อ 07:42 น.', chipBg: '#E6F0DD', chipFg: '#2F5A22', streak: 31, su: 'วัน', periodLabel: 'วันนี้ของฉัน', mine: '1/1', pct: '100%', ratio: '1/2', bg: '#FFFFFF', bd: '1.5px dashed #E2DFD9', tile: '#F4F3F0', track: '#EFEDE9', fill: '#7FA86E', metaBg: '#F4F3F0', cta: 'ดู Club', btnBg: '#FFFFFF', btnFg: '#1E1B18', btnBd: '1px solid #E2DFD9' },
+        { emoji: '🏋️', name: 'ยิมกับแก๊งออฟฟิศ', href: '#c3', days: 'อย่างน้อย 8 ครั้ง/เดือน', status: '⚠️ เสี่ยง · เหลือ 6 วัน', chipBg: '#FDF1F0', chipFg: '#B42318', streak: 3, su: 'เดือน', periodLabel: 'เดือนนี้ของฉัน', mine: '2/8', pct: '25%', ratio: '6/14', bg: '#FFFFFF', bd: '1.5px dashed #E2DFD9', tile: '#F4F3F0', track: '#EFEDE9', fill: '#C2413C', metaBg: '#F4F3F0', cta: 'Check-in วันนี้', btnBg: '#2B2622', btnFg: '#FFFFFF', btnBd: '0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

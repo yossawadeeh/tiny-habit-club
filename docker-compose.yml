@@ -1,0 +1,26 @@
+name: tiny-habit-club
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-thc}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-thc_dev_password}
+      POSTGRES_DB: ${DB_NAME:-tiny_habit_club}
+      TZ: Asia/Bangkok
+      PGTZ: Asia/Bangkok
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-compatible storage for dev is pending: MinIO images are no longer
+  # publicly pullable. Replacement (e.g. SeaweedFS) awaits approval; see issue 001.
+
+volumes:
+  postgres-data:
