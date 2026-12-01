@@ -37,12 +37,14 @@ func newServeCmd() *cobra.Command {
 					repository.NewSessionRepository,
 					repository.NewLoginAttemptRepository,
 					repository.NewRateLimitRepository,
+					repository.NewClubRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
 					usecase.NewHealthUsecase,
 					usecase.NewAuthUsecase,
 					usecase.NewProfileUsecase,
+					usecase.NewClubUsecase,
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
 					middlewares.NewRequireAuth,
@@ -50,12 +52,14 @@ func newServeCmd() *cobra.Command {
 					handler.NewHealthHandler,
 					handler.NewAuthHandler,
 					handler.NewProfileHandler,
+					handler.NewClubHandler,
 				),
 				fx.Invoke(
 					apidocs.Register,
 					routers.RegisterHealthRoutes,
 					routers.RegisterAuthRoutes,
 					routers.RegisterProfileRoutes,
+					routers.RegisterClubRoutes,
 					httpserver.Start,
 				),
 			).Run()

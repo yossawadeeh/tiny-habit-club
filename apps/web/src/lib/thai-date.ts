@@ -78,3 +78,10 @@ export function formatThaiTime(date: Date): string {
   const p = zonedParts(date);
   return `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")} น.`;
 }
+
+const WEEKDAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"] as const;
+
+/** Full Thai weekday name in Bangkok time, e.g. "พุธ" (Home greeting "สวัสดีวันพุธ"). */
+export function thaiWeekdayName(date: Date): string {
+  return WEEKDAY_NAMES[zonedParts(date).weekday];
+}

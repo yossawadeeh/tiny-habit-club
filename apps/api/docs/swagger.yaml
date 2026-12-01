@@ -9,6 +9,28 @@ definitions:
       newPasswordConfirm:
         type: string
     type: object
+  requestForm.CreateClubRequest:
+    properties:
+      description:
+        example: วิ่งรอบสวนก่อนไปทำงาน
+        type: string
+      emoji:
+        example: "\U0001F3C3"
+        type: string
+      goalTarget:
+        example: 3
+        type: integer
+      goalType:
+        enum:
+        - daily
+        - weekly
+        - monthly
+        example: weekly
+        type: string
+      name:
+        example: วิ่งเช้า 3 กม.
+        type: string
+    type: object
   requestForm.LoginRequest:
     properties:
       email:
@@ -54,6 +76,60 @@ definitions:
       code:
         type: string
       message:
+        type: string
+    type: object
+  responseForm.ClubListResponse:
+    properties:
+      clubs:
+        items:
+          $ref: '#/definitions/responseForm.ClubResponse'
+        type: array
+      maxClubs:
+        example: 20
+        type: integer
+    type: object
+  responseForm.ClubResponse:
+    properties:
+      description:
+        type: string
+      emoji:
+        type: string
+      goal:
+        $ref: '#/definitions/responseForm.GoalResponse'
+      id:
+        type: string
+      maxMembers:
+        example: 30
+        type: integer
+      memberCount:
+        type: integer
+      name:
+        type: string
+      pendingGoal:
+        $ref: '#/definitions/responseForm.GoalResponse'
+      role:
+        enum:
+        - owner
+        - member
+        type: string
+      startDate:
+        example: "2026-11-25"
+        type: string
+    type: object
+  responseForm.GoalResponse:
+    properties:
+      effectiveFrom:
+        example: "2026-11-25"
+        type: string
+      target:
+        example: 3
+        type: integer
+      type:
+        enum:
+        - daily
+        - weekly
+        - monthly
+        example: weekly
         type: string
     type: object
   responseForm.HealthResponse:
@@ -245,6 +321,90 @@ paths:
       summary: Sign up
       tags:
       - auth
+  /api/clubs:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.ClubListResponse'
+              type: object
+      summary: My clubs
+      tags:
+      - clubs
+    post:
+      consumes:
+      - application/json
+      description: Creator becomes owner and first member. Max 20 clubs per user,
+        10 creations per day. US-3.1
+      parameters:
+      - description: club
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.CreateClubRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.ClubResponse'
+              type: object
+        "400":
+          description: CLUB_NAME_LENGTH / CLUB_DESCRIPTION_LENGTH / CLUB_EMOJI_INVALID
+            / GOAL_INVALID
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "409":
+          description: CLUB_LIMIT
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "429":
+          description: CLUB_CREATE_LIMIT
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Create a club
+      tags:
+      - clubs
+  /api/clubs/{clubId}:
+    get:
+      parameters:
+      - description: club public ID
+        in: path
+        name: clubId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.ClubResponse'
+              type: object
+        "404":
+          description: CLUB_NOT_FOUND (also for non-members)
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: One club (members only)
+      tags:
+      - clubs
   /api/profile:
     patch:
       consumes:

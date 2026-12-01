@@ -3,7 +3,10 @@ import { AppLayout } from "@/components/app-layout";
 import { PagePlaceholder } from "@/components/page-placeholder";
 import { ToastProvider } from "@/components/toast";
 import { AccountMenu, RequireAuth } from "@/features/auth";
+import { ClubNav } from "@/features/clubs";
 import { AccountPage } from "@/pages/account-page";
+import { CreateClubPage } from "@/pages/create-club-page";
+import { HomePage } from "@/pages/home-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { LoginPage } from "@/pages/login-page";
@@ -39,8 +42,8 @@ export function AppRoutes() {
 
       {/* signed in — RequireAuth sends guests to /login?next=… (US-1.2 AC5) */}
       <Route element={<SignedInShell />}>
-        <Route path="home" element={<PagePlaceholder title="หน้าแรก" issue="008" />} />
-        <Route path="clubs/new" element={<PagePlaceholder title="สร้าง Club" issue="008" />} />
+        <Route path="home" element={<HomePage />} />
+        <Route path="clubs/new" element={<CreateClubPage />} />
         <Route
           path="clubs/:clubId"
           element={<PagePlaceholder title="หน้า Club" issue="สัปดาห์ 2" />}
@@ -72,7 +75,7 @@ function PublicShell() {
 function SignedInShell() {
   return (
     <RequireAuth>
-      <AppLayout accountSlot={<AccountMenu />}>
+      <AppLayout accountSlot={<AccountMenu />} clubNav={<ClubNav />}>
         <Outlet />
       </AppLayout>
     </RequireAuth>

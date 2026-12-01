@@ -1,0 +1,120 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"tiny-habit-club/api/models"
+	"tiny-habit-club/api/models/composeModel"
+)
+
+type clubRepository struct{ db *gorm.DB }
+
+// NewClubRepository returns the Postgres-backed ClubRepository.
+func NewClubRepository(db *gorm.DB) ClubRepository {
+	return &clubRepository{db: db}
+}
+
+func (r *clubRepository) CreateForOwner(ctx context.Context, c *models.Club, g *models.ClubGoal, joinedAt time.Time, maxClubs int) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Serialize this user's membership changes so the limit can't be raced past.
+		var u models.User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&u, c.OwnerID).Error; err != nil {
+			return mapErr(err)
+		}
+		var active int64
+		if err := tx.Model(&models.ClubMember{}).Where("user_id = ? AND left_at IS NULL", c.OwnerID).Count(&active).Error; err != nil {
+			return err
+		}
+		if active >= int64(maxClubs) {
+			return ErrMembershipLimit
+		}
+		if err := tx.Create(c).Error; err != nil {
+			return mapErr(err)
+		}
+		g.ClubID = c.ID
+		if err := tx.Create(g).Error; err != nil {
+			return mapErr(err)
+		}
+		m := &models.ClubMember{ClubID: c.ID, UserID: c.OwnerID, Role: models.RoleOwner, JoinedAt: joinedAt}
+		return mapErr(tx.Create(m).Error)
+	})
+}
+
+func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today time.Time) ([]composeModel.ClubSummary, error) {
+	var rows []struct {
+		models.Club
+		Role string
+	}
+	err := r.db.WithContext(ctx).Table("clubs").
+		Select("clubs.*, club_members.role").
+		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
+		Where("club_members.user_id = ?", userID).
+		Order("clubs.created_at").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make([]composeModel.ClubSummary, 0, len(rows))
+	for _, row := range rows {
+		s, err := r.summarize(ctx, row.Club, row.Role, today)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string, userID uint, today time.Time) (*composeModel.ClubSummary, error) {
+	var row struct {
+		models.Club
+		Role string
+	}
+	err := r.db.WithContext(ctx).Table("clubs").
+		Select("clubs.*, club_members.role").
+		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
+		Where("clubs.public_id = ? AND club_members.user_id = ?", clubPublicID, userID).
+		Take(&row).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	s, err := r.summarize(ctx, row.Club, row.Role, today)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// summarize adds member count, the goal in force on today and any pending goal.
+// Small N (≤ 20 clubs per user), so a few queries per club are fine for MVP.
+func (r *clubRepository) summarize(ctx context.Context, c models.Club, role string, today time.Time) (composeModel.ClubSummary, error) {
+	s := composeModel.ClubSummary{Club: c, Role: role}
+	var members int64
+	if err := r.db.WithContext(ctx).Model(&models.ClubMember{}).
+		Where("club_id = ? AND left_at IS NULL", c.ID).Count(&members).Error; err != nil {
+		return s, err
+	}
+	s.MemberCount = int(members)
+	day := today.Format("2006-01-02")
+	if err := r.db.WithContext(ctx).
+		Where("club_id = ? AND effective_from <= ?", c.ID, day).
+		Order("effective_from DESC").Take(&s.Goal).Error; err != nil {
+		return s, mapErr(err)
+	}
+	var pending models.ClubGoal
+	err := r.db.WithContext(ctx).
+		Where("club_id = ? AND effective_from > ?", c.ID, day).
+		Order("effective_from").Take(&pending).Error
+	switch mapErr(err) {
+	case nil:
+		s.PendingGoal = &pending
+	case ErrNotFound:
+	default:
+		return s, err
+	}
+	return s, nil
+}
