@@ -1,0 +1,146 @@
+package usecase
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"tiny-habit-club/api/infrastructure/config"
+	"tiny-habit-club/api/internal/repository"
+	"tiny-habit-club/api/models"
+	"tiny-habit-club/api/models/composeModel"
+	"tiny-habit-club/api/shared/constants"
+	apperror "tiny-habit-club/api/shared/error"
+	"tiny-habit-club/api/shared/utils"
+)
+
+var (
+	ErrClubNameLength        = apperror.BadRequest("CLUB_NAME_LENGTH", "ชื่อ Club ต้องยาว 1–50 ตัวอักษร")
+	ErrClubDescriptionLength = apperror.BadRequest("CLUB_DESCRIPTION_LENGTH", "คำอธิบายต้องยาวไม่เกิน 300 ตัวอักษร")
+	ErrClubEmojiInvalid      = apperror.BadRequest("CLUB_EMOJI_INVALID", "กรุณาเลือก Emoji จากชุดที่มีให้")
+	ErrGoalInvalid           = apperror.BadRequest("GOAL_INVALID", "เป้าหมายไม่ถูกต้อง: ต่อสัปดาห์ 1–7 ครั้ง หรือต่อเดือน 1–28 ครั้ง")
+	ErrClubLimit             = apperror.Conflict("CLUB_LIMIT", "คุณเป็นสมาชิกครบ 20 Club แล้ว ออกจาก Club เดิมก่อนจึงจะสร้างหรือเข้าร่วม Club ใหม่ได้")
+	ErrClubCreateLimit       = apperror.TooManyRequests("CLUB_CREATE_LIMIT", "วันนี้สร้าง Club ครบ 10 Club แล้ว ลองใหม่พรุ่งนี้")
+	ErrClubNotFound          = apperror.NotFound("CLUB_NOT_FOUND", "ไม่พบ Club นี้ หรือคุณไม่ได้เป็นสมาชิก")
+)
+
+const rateActionClubCreate = "club_create"
+
+type clubUsecase struct {
+	clubs  repository.ClubRepository
+	limits repository.RateLimitRepository
+	clock  utils.Clock
+	cfg    *config.Config
+}
+
+// NewClubUsecase returns the ClubUsecase.
+func NewClubUsecase(cfg *config.Config, clubs repository.ClubRepository, limits repository.RateLimitRepository, clock utils.Clock) ClubUsecase {
+	return &clubUsecase{clubs: clubs, limits: limits, clock: clock, cfg: cfg}
+}
+
+// NormalizeClubText trims and validates name (1–50) and description (≤300, empty → nil).
+func NormalizeClubText(name, description string) (string, *string, error) {
+	name = strings.TrimSpace(name)
+	if n := utils.CharCount(name); n < 1 || n > constants.ClubNameMaxChars {
+		return "", nil, ErrClubNameLength
+	}
+	description = strings.TrimSpace(description)
+	if utils.CharCount(description) > constants.ClubDescriptionMaxChars {
+		return "", nil, ErrClubDescriptionLength
+	}
+	var desc *string
+	if description != "" {
+		desc = &description
+	}
+	return name, desc, nil
+}
+
+// NormalizeClubEmoji returns the default for "" and rejects emoji outside the set.
+func NormalizeClubEmoji(e string) (string, error) {
+	if e == "" {
+		return constants.DefaultClubEmoji, nil
+	}
+	for _, x := range constants.ClubEmojis {
+		if x.Emoji == e {
+			return e, nil
+		}
+	}
+	return "", ErrClubEmojiInvalid
+}
+
+// NormalizeGoal validates BR-G1; a daily goal is always 1 per day.
+func NormalizeGoal(goalType string, target int) (string, int, error) {
+	switch goalType {
+	case models.GoalDaily:
+		return goalType, 1, nil
+	case models.GoalWeekly:
+		if target >= 1 && target <= 7 {
+			return goalType, target, nil
+		}
+	case models.GoalMonthly:
+		if target >= 1 && target <= 28 {
+			return goalType, target, nil
+		}
+	}
+	return "", 0, ErrGoalInvalid
+}
+
+func (u *clubUsecase) Create(ctx context.Context, userID uint, in CreateClubInput) (*composeModel.ClubSummary, error) {
+	name, desc, err := NormalizeClubText(in.Name, in.Description)
+	if err != nil {
+		return nil, err
+	}
+	emoji, err := NormalizeClubEmoji(in.Emoji)
+	if err != nil {
+		return nil, err
+	}
+	goalType, target, err := NormalizeGoal(in.GoalType, in.GoalTarget)
+	if err != nil {
+		return nil, err
+	}
+
+	now := u.clock.Now()
+	today := utils.DateIn(now, u.cfg.Location)
+	created, err := u.limits.CountSince(ctx, userID, rateActionClubCreate, today.Add(-1))
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if created >= constants.MaxClubCreatesPerDay {
+		return nil, ErrClubCreateLimit
+	}
+
+	club := &models.Club{
+		PublicID: utils.NewPublicID(), Name: name, Description: desc, Emoji: emoji,
+		OwnerID: userID, StartDate: today, CreatedAt: now, UpdatedAt: now,
+	}
+	goal := &models.ClubGoal{GoalType: goalType, Target: target, EffectiveFrom: today, CreatedAt: now}
+	if err := u.clubs.CreateForOwner(ctx, club, goal, now, constants.MaxClubsPerUser); err != nil {
+		if errors.Is(err, repository.ErrMembershipLimit) {
+			return nil, ErrClubLimit
+		}
+		return nil, apperror.Internal(err)
+	}
+	if err := u.limits.Record(ctx, userID, rateActionClubCreate, now); err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return u.Get(ctx, userID, club.PublicID)
+}
+
+func (u *clubUsecase) ListMine(ctx context.Context, userID uint) ([]composeModel.ClubSummary, error) {
+	list, err := u.clubs.ListForUser(ctx, userID, utils.Today(u.clock, u.cfg.Location))
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return list, nil
+}
+
+func (u *clubUsecase) Get(ctx context.Context, userID uint, clubPublicID string) (*composeModel.ClubSummary, error) {
+	s, err := u.clubs.FindForMember(ctx, clubPublicID, userID, utils.Today(u.clock, u.cfg.Location))
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrClubNotFound
+		}
+		return nil, apperror.Internal(err)
+	}
+	return s, nil
+}

@@ -265,6 +265,145 @@
                 }
             }
         },
+        "/api/clubs": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "clubs"
+                ],
+                "summary": "My clubs",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubListResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Creator becomes owner and first member. Max 20 clubs per user, 10 creations per day. US-3.1",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "clubs"
+                ],
+                "summary": "Create a club",
+                "parameters": [
+                    {
+                        "description": "club",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requestForm.CreateClubRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "CLUB_NAME_LENGTH / CLUB_DESCRIPTION_LENGTH / CLUB_EMOJI_INVALID / GOAL_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "CLUB_LIMIT",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "429": {
+                        "description": "CLUB_CREATE_LIMIT",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/clubs/{clubId}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "clubs"
+                ],
+                "summary": "One club (members only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "club public ID",
+                        "name": "clubId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "CLUB_NOT_FOUND (also for non-members)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
         "/api/profile": {
             "patch": {
                 "consumes": [
@@ -455,6 +594,36 @@
                 }
             }
         },
+        "requestForm.CreateClubRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "วิ่งรอบสวนก่อนไปทำงาน"
+                },
+                "emoji": {
+                    "type": "string",
+                    "example": "🏃"
+                },
+                "goalTarget": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "goalType": {
+                    "type": "string",
+                    "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly"
+                    ],
+                    "example": "weekly"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "วิ่งเช้า 3 กม."
+                }
+            }
+        },
         "requestForm.LoginRequest": {
             "type": "object",
             "properties": {
@@ -521,6 +690,84 @@
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "responseForm.ClubListResponse": {
+            "type": "object",
+            "properties": {
+                "clubs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/responseForm.ClubResponse"
+                    }
+                },
+                "maxClubs": {
+                    "type": "integer",
+                    "example": 20
+                }
+            }
+        },
+        "responseForm.ClubResponse": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "emoji": {
+                    "type": "string"
+                },
+                "goal": {
+                    "$ref": "#/definitions/responseForm.GoalResponse"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "maxMembers": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "memberCount": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pendingGoal": {
+                    "$ref": "#/definitions/responseForm.GoalResponse"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "member"
+                    ]
+                },
+                "startDate": {
+                    "type": "string",
+                    "example": "2026-11-25"
+                }
+            }
+        },
+        "responseForm.GoalResponse": {
+            "type": "object",
+            "properties": {
+                "effectiveFrom": {
+                    "type": "string",
+                    "example": "2026-11-25"
+                },
+                "target": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly"
+                    ],
+                    "example": "weekly"
                 }
             }
         },

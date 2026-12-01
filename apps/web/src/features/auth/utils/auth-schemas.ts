@@ -1,9 +1,5 @@
 import { z } from "zod";
-
-/** Count user-perceived characters (Thai marks / emoji = 1), same as the API. */
-export function charCount(s: string): number {
-  return Array.from(new Intl.Segmenter("th", { granularity: "grapheme" }).segment(s)).length;
-}
+import { charCount } from "@/lib/text";
 
 /** Password length is counted in code points on the API (8–72, US-1.1 AC3). */
 function codePointCount(s: string): number {

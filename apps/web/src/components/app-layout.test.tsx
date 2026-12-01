@@ -11,7 +11,11 @@ vi.mock("@/service/api", () => ({ api: { get: getMock, post: vi.fn() } }));
 const me = { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null };
 
 beforeEach(() => {
-  getMock.mockResolvedValue({ data: { success: true, data: me } });
+  getMock.mockImplementation((url: string) =>
+    Promise.resolve({
+      data: { success: true, data: url === "/clubs" ? { clubs: [], maxClubs: 20 } : me },
+    }),
+  );
 });
 afterEach(() => {
   cleanup();

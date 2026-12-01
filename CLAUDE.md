@@ -13,12 +13,12 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 
 ## Stack (ADR 0001)
 
-| ส่วน      | ที่อยู่                            | เทคโนโลยี                                                               |
-| -------- | ------------------------------ | ---------------------------------------------------------------------- |
-| Frontend | `apps/web`                     | React + Vite + TanStack Query + Tailwind (ตาม skill `frontend-module`) |
-| Backend  | `apps/api`                     | Go: cobra + fx + gin + gorm (ตาม skill `backend-module`)               |
-| DB       | Docker Compose                 | PostgreSQL                                                             |
-| Storage  | `apps/api/third-party/storage` | S3 API: dev/test ใช้ MinIO, prod ใช้ AWS S3                              |
+| ส่วน      | ที่อยู่                            | เทคโนโลยี                                                                   |
+| -------- | ------------------------------ | -------------------------------------------------------------------------- |
+| Frontend | `apps/web`                     | React + Vite + TanStack Query + Tailwind (ตาม skill `frontend-module`)     |
+| Backend  | `apps/api`                     | Go: cobra + fx + gin + gorm (ตาม skill `backend-module`)                   |
+| DB       | Docker Compose                 | PostgreSQL                                                                 |
+| Storage  | `apps/api/third-party/storage` | S3 API: prod = AWS S3 · test = `gofakes3` · dev server รอตัดสินใจ (ADR 0002) |
 
 ## ข้อบังคับที่ห้ามพลาด
 
@@ -61,7 +61,7 @@ pnpm typecheck:web
 
 ```bash
 cp .env.example .env        # ครั้งแรกครั้งเดียว
-docker compose up -d --wait # Postgres (port 5433) — Storage สำหรับ dev ยังค้างอยู่ ดู issue 001
+docker compose up -d --wait # Postgres (port 5433) — Storage สำหรับ dev ยังค้างอยู่ ดู ADR 0002
 docker compose down -v      # ล้างข้อมูลทั้งหมด
 ```
 
