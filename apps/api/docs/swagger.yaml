@@ -33,6 +33,12 @@ definitions:
         example: secret-pass
         type: string
     type: object
+  requestForm.UpdateProfileRequest:
+    properties:
+      displayName:
+        example: มายด์
+        type: string
+    type: object
   response.Envelope:
     properties:
       data: {}
@@ -239,6 +245,87 @@ paths:
       summary: Sign up
       tags:
       - auth
+  /api/profile:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: new name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.UpdateProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "400":
+          description: DISPLAY_NAME_LENGTH
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Change display name
+      tags:
+      - profile
+  /api/profile/avatar:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+      summary: Remove profile picture
+      tags:
+      - profile
+    put:
+      consumes:
+      - multipart/form-data
+      description: multipart field "file". JPG/PNG/WebP up to 2 MB (type checked from
+        content). Cropped to a square ≤256px; EXIF removed. 10 uploads per hour.
+      parameters:
+      - description: image
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.UserResponse'
+              type: object
+        "400":
+          description: AVATAR_TYPE / AVATAR_TOO_LARGE
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "429":
+          description: AVATAR_RATE_LIMIT
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Upload profile picture
+      tags:
+      - profile
   /health:
     get:
       description: Reports whether the API and its database are reachable.

@@ -7,7 +7,6 @@ import (
 
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/domain/requestForm"
-	"tiny-habit-club/api/internal/domain/responseForm"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/constants"
@@ -20,13 +19,14 @@ var errBadJSON = apperror.BadRequest("INVALID_BODY", "ข้อมูลที�
 
 // AuthHandler serves sign-up, login and the current user.
 type AuthHandler struct {
-	uc  usecase.AuthUsecase
-	cfg *config.Config
+	uc      usecase.AuthUsecase
+	profile usecase.ProfileUsecase
+	cfg     *config.Config
 }
 
 // NewAuthHandler returns the AuthHandler.
-func NewAuthHandler(uc usecase.AuthUsecase, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{uc: uc, cfg: cfg}
+func NewAuthHandler(uc usecase.AuthUsecase, profile usecase.ProfileUsecase, cfg *config.Config) *AuthHandler {
+	return &AuthHandler{uc: uc, profile: profile, cfg: cfg}
 }
 
 // Register godoc
@@ -55,7 +55,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 	h.setAuthCookies(c, res)
-	response.Success(c, http.StatusCreated, "", ToUserResponse(res.User))
+	h.respondUser(c, http.StatusCreated, res.User)
 }
 
 // Login godoc
@@ -83,7 +83,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	h.setAuthCookies(c, res)
-	response.Success(c, http.StatusOK, "", ToUserResponse(res.User))
+	h.respondUser(c, http.StatusOK, res.User)
 }
 
 // Me godoc
@@ -100,7 +100,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 		response.Error(c, err)
 		return
 	}
-	response.Success(c, http.StatusOK, "", ToUserResponse(user))
+	h.respondUser(c, http.StatusOK, user)
 }
 
 // Refresh godoc
@@ -120,7 +120,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		return
 	}
 	h.setAuthCookies(c, res)
-	response.Success(c, http.StatusOK, "", ToUserResponse(res.User))
+	h.respondUser(c, http.StatusOK, res.User)
 }
 
 // Logout godoc
@@ -186,7 +186,11 @@ func (h *AuthHandler) setAuthCookies(c *gin.Context, res *usecase.AuthResult) {
 	c.SetCookie(constants.RefreshCookie, res.RefreshToken, int(constants.SessionIdleTTL.Seconds()), constants.RefreshCookiePath, "", h.cfg.CookieSecure, true)
 }
 
-// ToUserResponse maps a user to its public shape.
-func ToUserResponse(u *models.User) responseForm.UserResponse {
-	return responseForm.UserResponse{ID: u.PublicID, Email: u.Email, DisplayName: u.DisplayName}
+func (h *AuthHandler) respondUser(c *gin.Context, status int, u *models.User) {
+	res, err := UserResponseOf(c.Request.Context(), h.profile, u)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, status, "", res)
 }

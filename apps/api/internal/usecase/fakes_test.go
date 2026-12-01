@@ -17,6 +17,8 @@ type fakeUsers struct {
 	mu     sync.Mutex
 	nextID uint
 	byID   map[uint]*models.User
+
+	failSetAvatar bool // next SetAvatarKey fails (simulated DB error)
 }
 
 func newFakeUsers() *fakeUsers { return &fakeUsers{byID: map[uint]*models.User{}} }

@@ -37,3 +37,20 @@ export async function logout(): Promise<void> {
 export async function changePassword(input: ChangePasswordForm): Promise<void> {
   await api.put("/auth/password", input);
 }
+
+export async function updateProfile(input: { displayName: string }): Promise<CurrentUser> {
+  const res = await api.patch<Envelope<CurrentUser>>("/profile", input);
+  return res.data.data;
+}
+
+export async function uploadAvatar(file: File): Promise<CurrentUser> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await api.put<Envelope<CurrentUser>>("/profile/avatar", form, { timeout: 30_000 });
+  return res.data.data;
+}
+
+export async function removeAvatar(): Promise<CurrentUser> {
+  const res = await api.delete<Envelope<CurrentUser>>("/profile/avatar");
+  return res.data.data;
+}

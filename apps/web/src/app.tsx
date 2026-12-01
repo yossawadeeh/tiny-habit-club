@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/toast";
 import { AccountMenu, RequireAuth } from "@/features/auth";
 import { AccountPage } from "@/pages/account-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
+import { ProfilePage } from "@/pages/profile-page";
 import { LoginPage } from "@/pages/login-page";
 import { RegisterPage } from "@/pages/register-page";
 
@@ -49,10 +50,7 @@ export function AppRoutes() {
           element={<PagePlaceholder title="ตั้งค่า Club" issue="009" />}
         />
         <Route path="account" element={<AccountPage />} />
-        <Route
-          path="account/profile"
-          element={<PagePlaceholder title="โปรไฟล์ของฉัน" issue="007" />}
-        />
+        <Route path="account/profile" element={<ProfilePage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />
       </Route>
 
