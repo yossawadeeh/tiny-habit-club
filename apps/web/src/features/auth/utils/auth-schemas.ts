@@ -51,3 +51,19 @@ export const changePasswordSchema = z
     error: "Password ทั้งสองช่องไม่ตรงกัน",
   });
 export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
+
+export const profileSchema = z.object({ displayName: displayNameSchema });
+export type ProfileForm = z.infer<typeof profileSchema>;
+
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/**
+ * Quick check before uploading (F2 AC5). The server still checks the real
+ * file content, so this only saves a round trip for obvious mistakes.
+ */
+export function validateAvatarFile(file: File): string | null {
+  if (!AVATAR_TYPES.includes(file.type)) return "รับเฉพาะไฟล์ JPG, PNG และ WebP";
+  if (file.size > AVATAR_MAX_BYTES) return "ไฟล์ต้องมีขนาดไม่เกิน 2 MB";
+  return null;
+}

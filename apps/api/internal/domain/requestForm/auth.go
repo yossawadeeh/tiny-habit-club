@@ -20,3 +20,8 @@ type ChangePasswordRequest struct {
 	NewPassword        string `json:"newPassword"`
 	NewPasswordConfirm string `json:"newPasswordConfirm"`
 }
+
+// UpdateProfileRequest is the body of PATCH /api/profile.
+type UpdateProfileRequest struct {
+	DisplayName string `json:"displayName" example:"มายด์"`
+}

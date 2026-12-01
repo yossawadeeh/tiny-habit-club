@@ -20,4 +20,7 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	FindByID(ctx context.Context, id uint) (*models.User, error)
 	UpdatePassword(ctx context.Context, id uint, hash string, at time.Time) error
+	UpdateDisplayName(ctx context.Context, id uint, name string, at time.Time) error
+	// SetAvatarKey sets (or clears, with nil) the stored avatar object key.
+	SetAvatarKey(ctx context.Context, id uint, key *string, at time.Time) error
 }

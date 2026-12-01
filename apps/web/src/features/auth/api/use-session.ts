@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isUnauthorizedError } from "@/service/api-error";
-import { changePassword, fetchMe, login, logout, register, type CurrentUser } from "./auth-api";
+import {
+  changePassword,
+  fetchMe,
+  login,
+  logout,
+  register,
+  removeAvatar,
+  updateProfile,
+  uploadAvatar,
+  type CurrentUser,
+} from "./auth-api";
 
 export const authKeys = {
   all: ["auth"] as const,
@@ -61,4 +71,27 @@ export function useLogout() {
 
 export function useChangePassword() {
   return useMutation({ mutationFn: changePassword });
+}
+
+/** Profile changes return the updated user; put it straight into the session cache. */
+function useUserMutation<TInput>(fn: (input: TInput) => Promise<CurrentUser>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (user) => {
+      qc.setQueryData(authKeys.me(), user);
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  return useUserMutation(updateProfile);
+}
+
+export function useUploadAvatar() {
+  return useUserMutation(uploadAvatar);
+}
+
+export function useRemoveAvatar() {
+  return useUserMutation(removeAvatar);
 }

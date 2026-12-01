@@ -44,6 +44,16 @@ func (r *userRepository) UpdatePassword(ctx context.Context, id uint, hash strin
 		Updates(map[string]any{"password_hash": hash, "password_changed_at": at, "updated_at": at}).Error
 }
 
+func (r *userRepository) UpdateDisplayName(ctx context.Context, id uint, name string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&models.User{}).Where("id = ?", id).
+		Updates(map[string]any{"display_name": name, "updated_at": at}).Error
+}
+
+func (r *userRepository) SetAvatarKey(ctx context.Context, id uint, key *string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&models.User{}).Where("id = ?", id).
+		Updates(map[string]any{"avatar_key": key, "updated_at": at}).Error
+}
+
 // mapErr turns driver errors into repository sentinel errors.
 func mapErr(err error) error {
 	if err == nil {
