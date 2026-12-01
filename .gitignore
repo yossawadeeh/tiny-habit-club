@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+apps/api/bin/
+
+# secrets / local-only
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# editor / OS cruft
+.DS_Store
+*.local
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# logs
+*.log
+
+# pnpm only
+package-lock.json
+yarn.lock
+
+# typescript build cache
+*.tsbuildinfo

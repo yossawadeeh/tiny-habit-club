@@ -1,0 +1,20 @@
+{
+  "name": "tiny-habit-club",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.6.1",
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "prepare": "husky",
+    "dev:web": "pnpm --filter web dev",
+    "test:web": "pnpm --filter web test",
+    "lint:web": "pnpm --filter web lint",
+    "typecheck:web": "pnpm --filter web typecheck"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.1.0",
+    "prettier": "^3.9.5"
+  }
+}
