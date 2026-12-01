@@ -98,3 +98,37 @@ func (f *fakeClubs) FindForMember(_ context.Context, publicID string, userID uin
 	}
 	return nil, repository.ErrNotFound
 }
+
+func (f *fakeClubs) UpdateInfo(_ context.Context, clubID uint, name string, description *string, emoji string, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := f.clubs[clubID]
+	c.Name, c.Description, c.Emoji, c.UpdatedAt = name, description, emoji, at
+	return nil
+}
+
+func (f *fakeClubs) ReplacePendingGoal(_ context.Context, clubID uint, today time.Time, g *models.ClubGoal) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	kept := f.goals[:0]
+	for _, x := range f.goals {
+		if x.ClubID == clubID && x.EffectiveFrom.After(today) {
+			continue
+		}
+		kept = append(kept, x)
+	}
+	f.goals = kept
+	if g != nil {
+		g.ClubID = clubID
+		cp := *g
+		f.goals = append(f.goals, &cp)
+	}
+	return nil
+}
+
+// addMember makes userID an active member (for owner-only tests).
+func (f *fakeClubs) addMember(clubID, userID uint) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.members = append(f.members, &models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: time.Now()})
+}

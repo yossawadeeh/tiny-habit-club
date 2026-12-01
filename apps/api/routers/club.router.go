@@ -13,4 +13,6 @@ func RegisterClubRoutes(r *gin.Engine, h *handler.ClubHandler, requireAuth middl
 	g.POST("", h.Create)
 	g.GET("", h.List)
 	g.GET("/:clubId", h.Get)
+	g.PATCH("/:clubId", h.Update)
+	g.PUT("/:clubId/goal", h.ChangeGoal)
 }

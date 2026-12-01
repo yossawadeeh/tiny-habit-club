@@ -118,3 +118,22 @@ func (r *clubRepository) summarize(ctx context.Context, c models.Club, role stri
 	}
 	return s, nil
 }
+
+func (r *clubRepository) UpdateInfo(ctx context.Context, clubID uint, name string, description *string, emoji string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&models.Club{}).Where("id = ?", clubID).
+		Updates(map[string]any{"name": name, "description": description, "emoji": emoji, "updated_at": at}).Error
+}
+
+func (r *clubRepository) ReplacePendingGoal(ctx context.Context, clubID uint, today time.Time, g *models.ClubGoal) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("club_id = ? AND effective_from > ?", clubID, today.Format("2006-01-02")).
+			Delete(&models.ClubGoal{}).Error; err != nil {
+			return err
+		}
+		if g == nil {
+			return nil
+		}
+		g.ClubID = clubID
+		return mapErr(tx.Create(g).Error)
+	})
+}

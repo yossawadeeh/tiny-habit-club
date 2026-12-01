@@ -39,3 +39,22 @@ export async function createClub(input: ClubForm): Promise<Club> {
   const res = await api.post<Envelope<Club>>("/clubs", input);
   return res.data.data;
 }
+
+export interface ClubInfoInput {
+  name: string;
+  description: string;
+  emoji: string;
+}
+
+export async function updateClub(id: string, input: ClubInfoInput): Promise<Club> {
+  const res = await api.patch<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}`, input);
+  return res.data.data;
+}
+
+export async function changeGoal(
+  id: string,
+  input: { goalType: Goal["type"]; goalTarget: number },
+): Promise<Club> {
+  const res = await api.put<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}/goal`, input);
+  return res.data.data;
+}

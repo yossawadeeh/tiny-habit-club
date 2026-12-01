@@ -24,3 +24,16 @@ export const clubSchema = z
     { path: ["goalTarget"], error: "เป้าหมาย: ต่อสัปดาห์ 1–7 ครั้ง หรือต่อเดือน 1–28 ครั้ง" },
   );
 export type ClubForm = z.infer<typeof clubSchema>;
+
+export const clubInfoSchema = z.object({
+  emoji: z.enum(emojis),
+  name: z
+    .string()
+    .trim()
+    .refine((v) => charCount(v) >= 1 && charCount(v) <= 50, "ชื่อ Club ต้องยาว 1–50 ตัวอักษร"),
+  description: z
+    .string()
+    .trim()
+    .refine((v) => charCount(v) <= 300, "คำอธิบายต้องยาวไม่เกิน 300 ตัวอักษร"),
+});
+export type ClubInfoForm = z.infer<typeof clubInfoSchema>;

@@ -15,6 +15,13 @@ export const GOAL_RANGE: Record<GoalType, { min: number; max: number }> = {
 
 const UNIT: Record<GoalType, string> = { daily: "วัน", weekly: "สัปดาห์", monthly: "เดือน" };
 
+const ICON: Record<GoalType, string> = { daily: "☀️", weekly: "📆", monthly: "🗓️" };
+
+/** "☀️ ทุกวัน" — label with the goal type's icon (PRD 6.2 pending-goal bar). */
+export function goalLabelWithIcon(goal: Pick<Goal, "type" | "target">): string {
+  return `${ICON[goal.type]} ${goalLabel(goal)}`;
+}
+
 /** "ทุกวัน", "อย่างน้อย 3 ครั้ง/สัปดาห์", "อย่างน้อย 8 ครั้ง/เดือน" (US-3.1 AC3). */
 export function goalLabel(goal: Pick<Goal, "type" | "target">): string {
   if (goal.type === "daily") return "ทุกวัน";

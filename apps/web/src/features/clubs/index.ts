@@ -4,3 +4,7 @@ export { CreateClubForm } from "./components/create-club-form";
 export { useClub, useMyClubs, clubKeys } from "./api/use-clubs";
 export type { Club } from "./api/clubs-api";
 export { goalLabel, periodUnit } from "./utils/goal";
+export { ClubHeader } from "./components/club-header";
+export { ClubLoader } from "./components/club-loader";
+export { ClubSettings } from "./components/club-settings";
+export { PendingGoalBanner } from "./components/pending-goal-banner";

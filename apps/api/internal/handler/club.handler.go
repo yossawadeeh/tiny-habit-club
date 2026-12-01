@@ -90,6 +90,61 @@ func (h *ClubHandler) Get(c *gin.Context) {
 	response.Success(c, http.StatusOK, "", ToClubResponse(club))
 }
 
+// Update godoc
+// @Summary      Edit club name, description and emoji (owner only)
+// @Description  Applies immediately. US-3.2 AC1
+// @Tags         clubs
+// @Accept       json
+// @Produce      json
+// @Param        clubId  path      string                         true  "club public ID"
+// @Param        body    body      requestForm.UpdateClubRequest  true  "club info"
+// @Success      200     {object}  response.Envelope{data=responseForm.ClubResponse}
+// @Failure      403     {object}  response.Envelope  "CLUB_OWNER_ONLY"
+// @Failure      404     {object}  response.Envelope  "CLUB_NOT_FOUND"
+// @Router       /api/clubs/{clubId} [patch]
+func (h *ClubHandler) Update(c *gin.Context) {
+	var req requestForm.UpdateClubRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, errBadJSON)
+		return
+	}
+	p, _ := middlewares.PrincipalFrom(c)
+	club, err := h.uc.UpdateInfo(c.Request.Context(), p.UserID, c.Param("clubId"),
+		usecase.UpdateClubInput{Name: req.Name, Description: req.Description, Emoji: req.Emoji})
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "บันทึกแล้ว", ToClubResponse(club))
+}
+
+// ChangeGoal godoc
+// @Summary      Change the goal from the next period (owner only)
+// @Description  The new goal starts when the current period ends; the response's pendingGoal shows when. Changing back to the current goal cancels the pending one. US-3.2 AC2
+// @Tags         clubs
+// @Accept       json
+// @Produce      json
+// @Param        clubId  path      string                         true  "club public ID"
+// @Param        body    body      requestForm.ChangeGoalRequest  true  "new goal"
+// @Success      200     {object}  response.Envelope{data=responseForm.ClubResponse}
+// @Failure      400     {object}  response.Envelope  "GOAL_INVALID"
+// @Failure      403     {object}  response.Envelope  "CLUB_OWNER_ONLY"
+// @Router       /api/clubs/{clubId}/goal [put]
+func (h *ClubHandler) ChangeGoal(c *gin.Context) {
+	var req requestForm.ChangeGoalRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, errBadJSON)
+		return
+	}
+	p, _ := middlewares.PrincipalFrom(c)
+	club, err := h.uc.ChangeGoal(c.Request.Context(), p.UserID, c.Param("clubId"), req.GoalType, req.GoalTarget)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "บันทึกเป้าใหม่แล้ว", ToClubResponse(club))
+}
+
 // ToClubResponse maps a club summary to its public shape.
 func ToClubResponse(s *composeModel.ClubSummary) responseForm.ClubResponse {
 	out := responseForm.ClubResponse{
