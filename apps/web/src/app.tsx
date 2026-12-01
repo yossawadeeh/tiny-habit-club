@@ -1,30 +1,78 @@
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { CartProvider } from "@/features/cart";
-import { CartPage } from "@/pages/cart-page";
-import { ProductsPage } from "@/pages/products-page";
+import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
+import { AppLayout } from "@/components/app-layout";
+import { PagePlaceholder } from "@/components/page-placeholder";
+import { ToastProvider } from "@/components/toast";
 
 /**
- * Multi-page app on plain Vite (no framework) → react-router per
- * routing-decision.md case 3. CartProvider is mounted at app level so both
- * pages can compose the cart feature without cross-feature imports.
+ * Multi-page app on plain Vite → react-router (routing-decision.md case 3).
+ * Every screen from PRD Section 6 has a route; screens are filled in by later issues.
  */
 export function App() {
   return (
-    <BrowserRouter>
-      <CartProvider>
-        <nav aria-label="เมนูหลัก" className="mx-auto flex max-w-xl gap-4 p-4">
-          <Link to="/" className="flex min-h-touch items-center underline">
-            สินค้า
-          </Link>
-          <Link to="/cart" className="flex min-h-touch items-center underline">
-            ตะกร้า
-          </Link>
-        </nav>
-        <Routes>
-          <Route path="/" element={<ProductsPage />} />
-          <Route path="/cart" element={<CartPage />} />
-        </Routes>
-      </CartProvider>
-    </BrowserRouter>
+    <ToastProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </ToastProvider>
+  );
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      {/* public */}
+      <Route path="/" element={<PublicShell />}>
+        <Route
+          index
+          element={<PagePlaceholder title="Tiny Habit Club" issue="Landing (สัปดาห์ 5–6)" />}
+        />
+        <Route path="login" element={<PagePlaceholder title="เข้าสู่ระบบ" issue="004" />} />
+        <Route path="register" element={<PagePlaceholder title="สมัครสมาชิก" issue="004" />} />
+        <Route path="join/:token" element={<PagePlaceholder title="เข้าร่วม Club" issue="010" />} />
+      </Route>
+
+      {/* signed in — the auth guard is added in issue 004 */}
+      <Route element={<SignedInShell />}>
+        <Route path="home" element={<PagePlaceholder title="หน้าแรก" issue="008" />} />
+        <Route path="clubs/new" element={<PagePlaceholder title="สร้าง Club" issue="008" />} />
+        <Route
+          path="clubs/:clubId"
+          element={<PagePlaceholder title="หน้า Club" issue="สัปดาห์ 2" />}
+        />
+        <Route
+          path="clubs/:clubId/settings"
+          element={<PagePlaceholder title="ตั้งค่า Club" issue="009" />}
+        />
+        <Route path="account" element={<PagePlaceholder title="บัญชี" issue="006" />} />
+        <Route
+          path="account/profile"
+          element={<PagePlaceholder title="โปรไฟล์ของฉัน" issue="007" />}
+        />
+        <Route
+          path="account/password"
+          element={<PagePlaceholder title="เปลี่ยนรหัสผ่าน" issue="006" />}
+        />
+      </Route>
+
+      <Route path="*" element={<PagePlaceholder title="ไม่พบหน้านี้" issue="—" />} />
+    </Routes>
+  );
+}
+
+function PublicShell() {
+  return (
+    <div className="min-h-dvh bg-canvas px-4 py-6 md:px-6 md:py-9">
+      <div className="mx-auto max-w-[1100px]">
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+
+function SignedInShell() {
+  return (
+    <AppLayout>
+      <Outlet />
+    </AppLayout>
   );
 }
