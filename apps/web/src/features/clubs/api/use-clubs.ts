@@ -3,7 +3,10 @@ import {
   changeGoal,
   createClub,
   getClub,
+  joinClub,
   listClubs,
+  previewInvite,
+  resetInvite,
   updateClub,
   type Club,
   type ClubInfoInput,
@@ -14,6 +17,7 @@ export const clubKeys = {
   all: ["clubs"] as const,
   list: () => [...clubKeys.all, "list"] as const,
   detail: (id: string) => [...clubKeys.all, "detail", id] as const,
+  invite: (token: string) => [...clubKeys.all, "invite", token] as const,
 };
 
 export function useMyClubs() {
@@ -53,4 +57,27 @@ export function useUpdateClub(id: string) {
 
 export function useChangeGoal(id: string) {
   return useClubMutation<{ goalType: GoalType; goalTarget: number }>(id, changeGoal);
+}
+
+export function useInvitePreview(token: string) {
+  return useQuery({
+    queryKey: clubKeys.invite(token),
+    queryFn: () => previewInvite(token),
+    retry: false,
+  });
+}
+
+export function useJoinClub() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: joinClub,
+    onSuccess: (club) => {
+      qc.setQueryData(clubKeys.detail(club.id), club);
+      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+  });
+}
+
+export function useResetInvite(id: string) {
+  return useClubMutation<undefined>(id, (clubId) => resetInvite(clubId));
 }

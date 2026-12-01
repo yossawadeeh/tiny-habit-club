@@ -19,6 +19,22 @@ type ClubResponse struct {
 	StartDate   string        `json:"startDate" example:"2026-11-25"`
 	Goal        GoalResponse  `json:"goal"`
 	PendingGoal *GoalResponse `json:"pendingGoal"`
+	// InviteToken is only sent to members; every member may copy the link (US-4.1 AC2).
+	InviteToken string `json:"inviteToken"`
+}
+
+// InvitePreviewResponse is what an invite link shows before joining (US-4.3 AC1):
+// no chat, no member data.
+type InvitePreviewResponse struct {
+	Name        string       `json:"name"`
+	Emoji       string       `json:"emoji"`
+	Goal        GoalResponse `json:"goal"`
+	MemberCount int          `json:"memberCount"`
+	MaxMembers  int          `json:"maxMembers"`
+	IsFull      bool         `json:"isFull"`
+	// IsMember is true when the signed-in viewer is already in the club; then ClubID is set.
+	IsMember bool    `json:"isMember"`
+	ClubID   *string `json:"clubId"`
 }
 
 // ClubListResponse is GET /api/clubs.

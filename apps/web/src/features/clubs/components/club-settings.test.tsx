@@ -23,6 +23,7 @@ const club: Club = {
   startDate: "2026-11-01",
   goal: { type: "weekly", target: 3, effectiveFrom: "2026-11-01" },
   pendingGoal: null,
+  inviteToken: "tok123",
 };
 
 afterEach(() => {

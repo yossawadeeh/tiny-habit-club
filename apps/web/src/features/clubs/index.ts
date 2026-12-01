@@ -8,3 +8,5 @@ export { ClubHeader } from "./components/club-header";
 export { ClubLoader } from "./components/club-loader";
 export { ClubSettings } from "./components/club-settings";
 export { PendingGoalBanner } from "./components/pending-goal-banner";
+export { InviteLinkCard } from "./components/invite-link-card";
+export { JoinClub } from "./components/join-club";

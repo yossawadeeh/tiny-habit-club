@@ -9,6 +9,7 @@ import { CreateClubPage } from "@/pages/create-club-page";
 import { ClubPage } from "@/pages/club-page";
 import { ClubSettingsPage } from "@/pages/club-settings-page";
 import { HomePage } from "@/pages/home-page";
+import { JoinPage } from "@/pages/join-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { LoginPage } from "@/pages/login-page";
@@ -39,7 +40,7 @@ export function AppRoutes() {
         />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="join/:token" element={<PagePlaceholder title="เข้าร่วม Club" issue="010" />} />
+        <Route path="join/:token" element={<JoinPage />} />
       </Route>
 
       {/* signed in — RequireAuth sends guests to /login?next=… (US-1.2 AC5) */}

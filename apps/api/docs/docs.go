@@ -539,6 +539,153 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/clubs/{clubId}/invite/reset": {
+            "post": {
+                "description": "The old link stops working at once; members already in are not affected. US-4.2",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "invites"
+                ],
+                "summary": "Reset the invite link (owner only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "club public ID",
+                        "name": "clubId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "CLUB_OWNER_ONLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/invites/{token}": {
+            "get": {
+                "description": "Shows emoji, name, goal and member count only. Reset, unknown and deleted-club links all return INVITE_INVALID. US-4.3 AC1, AC6",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "invites"
+                ],
+                "summary": "Preview a club from an invite link (no login needed)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "invite token",
+                        "name": "token",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.InvitePreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "INVITE_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/invites/{token}/join": {
+            "post": {
+                "description": "Joins right away (no approval). Already a member → returns the club. US-4.3",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "invites"
+                ],
+                "summary": "Join a club with an invite link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "invite token",
+                        "name": "token",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "INVITE_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "CLUB_FULL / CLUB_LIMIT",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
         "/api/profile": {
             "patch": {
                 "consumes": [
@@ -892,6 +1039,10 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "inviteToken": {
+                    "description": "InviteToken is only sent to members; every member may copy the link (US-4.1 AC2).",
+                    "type": "string"
+                },
                 "maxMembers": {
                     "type": "integer",
                     "example": 30
@@ -950,6 +1101,36 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "ok"
+                }
+            }
+        },
+        "responseForm.InvitePreviewResponse": {
+            "type": "object",
+            "properties": {
+                "clubId": {
+                    "type": "string"
+                },
+                "emoji": {
+                    "type": "string"
+                },
+                "goal": {
+                    "$ref": "#/definitions/responseForm.GoalResponse"
+                },
+                "isFull": {
+                    "type": "boolean"
+                },
+                "isMember": {
+                    "description": "IsMember is true when the signed-in viewer is already in the club; then ClubID is set.",
+                    "type": "boolean"
+                },
+                "maxMembers": {
+                    "type": "integer"
+                },
+                "memberCount": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },

@@ -23,6 +23,8 @@ var (
 	ErrClubCreateLimit       = apperror.TooManyRequests("CLUB_CREATE_LIMIT", "วันนี้สร้าง Club ครบ 10 Club แล้ว ลองใหม่พรุ่งนี้")
 	ErrClubNotFound          = apperror.NotFound("CLUB_NOT_FOUND", "ไม่พบ Club นี้ หรือคุณไม่ได้เป็นสมาชิก")
 	ErrClubOwnerOnly         = apperror.Forbidden("CLUB_OWNER_ONLY", "เฉพาะเจ้าของ Club เท่านั้นที่ทำได้")
+	ErrInviteInvalid         = apperror.NotFound("INVITE_INVALID", "ลิงก์นี้ใช้ไม่ได้ ขอลิงก์ใหม่จากเพื่อน")
+	ErrClubFull              = apperror.Conflict("CLUB_FULL", "Club นี้เต็มแล้ว")
 )
 
 const rateActionClubCreate = "club_create"
@@ -110,9 +112,13 @@ func (u *clubUsecase) Create(ctx context.Context, userID uint, in CreateClubInpu
 		return nil, ErrClubCreateLimit
 	}
 
+	invite, err := newInviteToken()
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
 	club := &models.Club{
 		PublicID: utils.NewPublicID(), Name: name, Description: desc, Emoji: emoji,
-		OwnerID: userID, StartDate: today, CreatedAt: now, UpdatedAt: now,
+		OwnerID: userID, InviteToken: invite, StartDate: today, CreatedAt: now, UpdatedAt: now,
 	}
 	goal := &models.ClubGoal{GoalType: goalType, Target: target, EffectiveFrom: today, CreatedAt: now}
 	if err := u.clubs.CreateForOwner(ctx, club, goal, now, constants.MaxClubsPerUser); err != nil {
@@ -204,4 +210,74 @@ func (u *clubUsecase) ownedClub(ctx context.Context, userID uint, clubPublicID s
 		return nil, ErrClubOwnerOnly
 	}
 	return club, nil
+}
+
+func (u *clubUsecase) PreviewInvite(ctx context.Context, token string, userID uint) (*InvitePreview, error) {
+	club, err := u.clubByInvite(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	p := &InvitePreview{Club: *club}
+	if userID != 0 {
+		if p.IsMember, err = u.clubs.IsActiveMember(ctx, club.Club.ID, userID); err != nil {
+			return nil, apperror.Internal(err)
+		}
+	}
+	return p, nil
+}
+
+func (u *clubUsecase) Join(ctx context.Context, userID uint, token string) (*composeModel.ClubSummary, error) {
+	club, err := u.clubByInvite(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	err = u.clubs.Join(ctx, club.Club.ID, userID, u.clock.Now(), constants.MaxMembersPerClub, constants.MaxClubsPerUser)
+	switch {
+	case err == nil, errors.Is(err, repository.ErrAlreadyMember):
+		return u.Get(ctx, userID, club.Club.PublicID)
+	case errors.Is(err, repository.ErrClubFull):
+		return nil, ErrClubFull
+	case errors.Is(err, repository.ErrMembershipLimit):
+		return nil, ErrClubLimit
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, ErrInviteInvalid
+	default:
+		return nil, apperror.Internal(err)
+	}
+}
+
+func (u *clubUsecase) ResetInvite(ctx context.Context, userID uint, clubPublicID string) (*composeModel.ClubSummary, error) {
+	club, err := u.ownedClub(ctx, userID, clubPublicID)
+	if err != nil {
+		return nil, err
+	}
+	token, err := newInviteToken()
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if err := u.clubs.SetInviteToken(ctx, club.Club.ID, token, u.clock.Now()); err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return u.Get(ctx, userID, clubPublicID)
+}
+
+// clubByInvite: a reset, unknown or deleted-club link all get the same error
+// so the reason is not revealed (US-4.3 AC6).
+func (u *clubUsecase) clubByInvite(ctx context.Context, token string) (*composeModel.ClubSummary, error) {
+	if token == "" {
+		return nil, ErrInviteInvalid
+	}
+	club, err := u.clubs.FindByInviteToken(ctx, token, utils.Today(u.clock, u.cfg.Location))
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrInviteInvalid
+		}
+		return nil, apperror.Internal(err)
+	}
+	return club, nil
+}
+
+// newInviteToken returns 128 random bits, URL-safe (US-4.1 AC4).
+func newInviteToken() (string, error) {
+	return utils.NewRandomToken(16)
 }

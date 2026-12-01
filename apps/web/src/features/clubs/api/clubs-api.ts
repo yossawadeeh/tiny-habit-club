@@ -13,6 +13,8 @@ export interface Club {
   startDate: string;
   goal: Goal;
   pendingGoal: Goal | null;
+  /** Every member can copy the invite link (US-4.1 AC2). */
+  inviteToken: string;
 }
 
 export interface ClubList {
@@ -56,5 +58,31 @@ export async function changeGoal(
   input: { goalType: Goal["type"]; goalTarget: number },
 ): Promise<Club> {
   const res = await api.put<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}/goal`, input);
+  return res.data.data;
+}
+
+export interface InvitePreview {
+  name: string;
+  emoji: string;
+  goal: Goal;
+  memberCount: number;
+  maxMembers: number;
+  isFull: boolean;
+  isMember: boolean;
+  clubId: string | null;
+}
+
+export async function previewInvite(token: string): Promise<InvitePreview> {
+  const res = await api.get<Envelope<InvitePreview>>(`/invites/${encodeURIComponent(token)}`);
+  return res.data.data;
+}
+
+export async function joinClub(token: string): Promise<Club> {
+  const res = await api.post<Envelope<Club>>(`/invites/${encodeURIComponent(token)}/join`);
+  return res.data.data;
+}
+
+export async function resetInvite(id: string): Promise<Club> {
+  const res = await api.post<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}/invite/reset`);
   return res.data.data;
 }

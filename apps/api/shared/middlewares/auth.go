@@ -36,6 +36,22 @@ func NewRequireAuth(auth Authenticator) RequireAuth {
 	}
 }
 
+// OptionalAuth sets the caller when a valid session is present, and lets the
+// request through either way (pages that guests can also see).
+type OptionalAuth gin.HandlerFunc
+
+// NewOptionalAuth builds the middleware.
+func NewOptionalAuth(auth Authenticator) OptionalAuth {
+	return func(c *gin.Context) {
+		if token, err := c.Cookie(constants.AccessCookie); err == nil && token != "" {
+			if p, err := auth.Authenticate(c.Request.Context(), token); err == nil {
+				c.Set(principalKey, p)
+			}
+		}
+		c.Next()
+	}
+}
+
 // PrincipalFrom returns the caller set by RequireAuth.
 func PrincipalFrom(c *gin.Context) (utils.Principal, bool) {
 	v, ok := c.Get(principalKey)
