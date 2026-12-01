@@ -36,16 +36,16 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 ทำตาม [docs/workflow.md](docs/workflow.md) ทุกครั้ง สรุปย่อ:
 
 1. **วางแผน:** แจ้งแผน 5–10 บรรทัดก่อนลงมือ Issue ที่มี `risk: high` ต้องรอผู้ใช้โอเคแผนก่อน
-2. **ลงมือ:** สร้าง Branch จาก `main` ตั้งสถานะ `in-progress` Business Rule และ Edge Case (PRD Section 8–9) ให้**เขียน Test ที่ Fail ก่อน**
+2. **ลงมือ:** สร้าง Branch จาก `develop` ตั้งสถานะ `in-progress` Business Rule และ Edge Case (PRD Section 8–9) ให้**เขียน Test ที่ Fail ก่อน**
 3. **ตรวจเอง:** รัน test, typecheck และ lint แล้วแนบผลจริง ติ๊ก AC ทีละข้อ ฝั่ง frontend รัน `frontend-review` จากนั้นตั้งสถานะ `review` แล้วบอกผู้ใช้ว่าลองอย่างไรและควรดูจุดไหน
 4. **ผู้ใช้ตรวจ:** แก้ตาม Feedback ใน Branch เดิม
-5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `main` ลบ Branch และตั้งสถานะ `done`
+5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `develop` ลบ Branch และตั้งสถานะ `done`
 
 กติกา: `in-progress` ได้ทีละ 1 Issue · PRD ไม่ชัดและกระทบสิ่งที่ผู้ใช้เห็น → หยุดถาม · เป็นรายละเอียดทางเทคนิค → ตัดสินใจเองแล้วจดไว้ใน Notes · เจองานนอก Scope → สร้าง Issue ใหม่ ห้ามทำแทรก
 
 ## Git (ตาม skill `git-conventions`)
 
-- Branch: `<type>/<module>-<short-task>` เช่น `feat/auth-signup` แยกจาก `main` ห้าม commit ลง `main` ตรง ๆ (ยกเว้น commit แรกตอนตั้ง repo)
+- Branch: `<type>/<module>-<short-task>` เช่น `feat/auth-signup` แยกจาก `develop` และ Merge กลับเข้า `develop` ห้าม commit ลง `main` หรือ `develop` ตรง ๆ
 - Commit: `<type> : <module> :: <task>` เช่น `feat : auth :: add signup endpoint` ซึ่ง commitlint ตรวจให้อัตโนมัติ
 - Commit หรือ push เฉพาะเมื่อผู้ใช้สั่งเท่านั้น
 

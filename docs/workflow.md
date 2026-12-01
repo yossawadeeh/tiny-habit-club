@@ -17,7 +17,7 @@ todo → [1 วางแผน] → in-progress → [2 ลงมือ] → [3 �
 
 ### 2. ลงมือ (Claude)
 
-- สร้าง Branch ตามชื่อใน Issue จาก `main` แล้วตั้งสถานะเป็น `in-progress`
+- สร้าง Branch ตามชื่อใน Issue จาก `develop` แล้วตั้งสถานะเป็น `in-progress`
 - Business Rule และ Edge Case (PRD Section 8–9): เขียน Test ที่ Fail ก่อน แล้วค่อยเขียนโค้ดให้ผ่าน
 - ส่วนอื่น: เขียนโค้ดคู่กับ Test
 - Commit เป็นช่วงเล็ก ๆ ตามรูปแบบ `<type> : <module> :: <task>`
@@ -37,7 +37,7 @@ todo → [1 วางแผน] → in-progress → [2 ลงมือ] → [3 �
 
 ### 5. Merge (Claude เมื่อผู้ใช้สั่งเท่านั้น)
 
-- `git merge --no-ff` เข้า `main` บนเครื่อง แล้วลบ Branch
+- `git merge --no-ff` เข้า `develop` บนเครื่อง แล้วลบ Branch
 - ตั้งสถานะเป็น `done`
 - ถ้ามี Remote ในอนาคต ให้เปลี่ยนขั้นนี้เป็นเปิด MR/PR
 
