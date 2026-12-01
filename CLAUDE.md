@@ -65,4 +65,13 @@ docker compose up -d --wait # Postgres (port 5433) — Storage สำหรั�
 docker compose down -v      # ล้างข้อมูลทั้งหมด
 ```
 
-คำสั่งของ `apps/api` จะเพิ่มเมื่อ scaffold เสร็จ
+```bash
+pnpm migrate:api up         # รัน migration ทั้งหมด (down = ถอย 1 ขั้น)
+pnpm dev:api                # รัน API ที่ :8080 (docs ที่ /api/docs)
+pnpm test:api               # unit test
+pnpm test:api:integration   # รวม test ที่ต่อ Postgres จริง (ต้อง docker compose up)
+pnpm lint:api               # go vet + gofmt
+pnpm docs:api               # สร้าง swagger ใหม่หลังแก้ annotation ของ handler
+```
+
+ฝั่ง API ใช้ `utils.Clock` (Inject ผ่าน fx) แทน `time.Now()` เสมอ และใช้ `utils.Today` / `utils.DateIn` กับ `cfg.Location` เพื่อหา "วันนี้"

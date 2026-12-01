@@ -1,0 +1,45 @@
+package main
+
+import (
+	"github.com/spf13/cobra"
+	"go.uber.org/fx"
+
+	apidocs "tiny-habit-club/api/docs"
+	"tiny-habit-club/api/infrastructure/config"
+	"tiny-habit-club/api/infrastructure/database"
+	"tiny-habit-club/api/infrastructure/httpserver"
+	"tiny-habit-club/api/internal/handler"
+	"tiny-habit-club/api/internal/repository"
+	"tiny-habit-club/api/internal/usecase"
+	"tiny-habit-club/api/routers"
+	"tiny-habit-club/api/shared/utils"
+)
+
+func newServeCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "serve",
+		Short: "Run the HTTP server",
+		Run: func(*cobra.Command, []string) {
+			fx.New(
+				fx.Provide(
+					// infrastructure
+					config.NewConfig,
+					database.NewGormDB,
+					httpserver.NewGinEngine,
+					utils.NewSystemClock,
+					// repositories
+					repository.NewHealthRepository,
+					// usecases
+					usecase.NewHealthUsecase,
+					// handlers
+					handler.NewHealthHandler,
+				),
+				fx.Invoke(
+					apidocs.Register,
+					routers.RegisterHealthRoutes,
+					httpserver.Start,
+				),
+			).Run()
+		},
+	}
+}
