@@ -33,10 +33,15 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 
 ## วิธีทำงาน
 
-1. ทำทีละ Issue จาก `issues/` โดยแต่ละ Issue เป็น Vertical Slice (DB ถึง UI)
-2. Business Rule (BR-G, BR-S, BR-C, Permission) และ Edge Case ใน PRD Section 9: **เขียน Test ก่อนเขียนโค้ด**
-3. ก่อนบอกว่าเสร็จ ต้องรัน test, typecheck และ lint แล้วแสดงผลจริง
-4. อัปเดตสถานะใน Issue ทุกครั้งที่เริ่มงานหรือทำเสร็จ
+ทำตาม [docs/workflow.md](docs/workflow.md) ทุกครั้ง สรุปย่อ:
+
+1. **วางแผน:** แจ้งแผน 5–10 บรรทัดก่อนลงมือ Issue ที่มี `risk: high` ต้องรอผู้ใช้โอเคแผนก่อน
+2. **ลงมือ:** สร้าง Branch จาก `main` ตั้งสถานะ `in-progress` Business Rule และ Edge Case (PRD Section 8–9) ให้**เขียน Test ที่ Fail ก่อน**
+3. **ตรวจเอง:** รัน test, typecheck และ lint แล้วแนบผลจริง ติ๊ก AC ทีละข้อ ฝั่ง frontend รัน `frontend-review` จากนั้นตั้งสถานะ `review` แล้วบอกผู้ใช้ว่าลองอย่างไรและควรดูจุดไหน
+4. **ผู้ใช้ตรวจ:** แก้ตาม Feedback ใน Branch เดิม
+5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `main` ลบ Branch และตั้งสถานะ `done`
+
+กติกา: `in-progress` ได้ทีละ 1 Issue · PRD ไม่ชัดและกระทบสิ่งที่ผู้ใช้เห็น → หยุดถาม · เป็นรายละเอียดทางเทคนิค → ตัดสินใจเองแล้วจดไว้ใน Notes · เจองานนอก Scope → สร้าง Issue ใหม่ ห้ามทำแทรก
 
 ## Git (ตาม skill `git-conventions`)
 

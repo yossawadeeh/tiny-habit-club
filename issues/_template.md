@@ -4,6 +4,7 @@ title: <ชื่องานสั้น ๆ>
 status: todo
 week: 1
 estimate: 1d
+risk: low # low | medium | high (high = รอผู้ใช้โอเคแผนก่อนลงมือ)
 depends_on: []
 branch: <type>/<module>-<short-task>
 prd: [US-x.x, BR-x, Ex]
