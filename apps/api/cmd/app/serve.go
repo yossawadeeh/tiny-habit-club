@@ -12,6 +12,7 @@ import (
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/routers"
+	"tiny-habit-club/api/shared/events"
 	"tiny-habit-club/api/shared/middlewares"
 	"tiny-habit-club/api/shared/utils"
 )
@@ -28,6 +29,7 @@ func newServeCmd() *cobra.Command {
 					database.NewGormDB,
 					httpserver.NewGinEngine,
 					utils.NewSystemClock,
+					events.NewSessionRevocations,
 					// repositories
 					repository.NewHealthRepository,
 					repository.NewUserRepository,

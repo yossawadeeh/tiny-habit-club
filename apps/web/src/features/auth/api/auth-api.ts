@@ -27,3 +27,8 @@ export async function register(input: RegisterForm): Promise<CurrentUser> {
   const res = await api.post<Envelope<CurrentUser>>("/auth/register", input);
   return res.data.data;
 }
+
+/** Revokes this device's session and clears the auth cookies (US-1.2 AC4). */
+export async function logout(): Promise<void> {
+  await api.post("/auth/logout");
+}

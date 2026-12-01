@@ -10,15 +10,17 @@ import (
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/usecase"
 	apperror "tiny-habit-club/api/shared/error"
+	"tiny-habit-club/api/shared/events"
 	"tiny-habit-club/api/shared/utils"
 )
 
 type authEnv struct {
-	uc       usecase.AuthUsecase
-	clock    *utils.FixedClock
-	users    *fakeUsers
-	sessions *fakeSessions
-	attempts *fakeAttempts
+	uc          usecase.AuthUsecase
+	clock       *utils.FixedClock
+	users       *fakeUsers
+	sessions    *fakeSessions
+	attempts    *fakeAttempts
+	revocations *events.SessionRevocations
 }
 
 func newAuthEnv(t *testing.T) *authEnv {
@@ -33,12 +35,13 @@ func newAuthEnv(t *testing.T) *authEnv {
 		t.Fatal(err)
 	}
 	env := &authEnv{
-		clock:    &utils.FixedClock{T: time.Date(2026, 11, 25, 7, 0, 0, 0, time.UTC)},
-		users:    newFakeUsers(),
-		sessions: newFakeSessions(),
-		attempts: newFakeAttempts(),
+		clock:       &utils.FixedClock{T: time.Date(2026, 11, 25, 7, 0, 0, 0, time.UTC)},
+		users:       newFakeUsers(),
+		sessions:    newFakeSessions(),
+		attempts:    newFakeAttempts(),
+		revocations: events.NewSessionRevocations(),
 	}
-	env.uc, err = usecase.NewAuthUsecase(cfg, env.users, env.sessions, env.attempts, env.clock)
+	env.uc, err = usecase.NewAuthUsecase(cfg, env.users, env.sessions, env.attempts, env.clock, env.revocations)
 	if err != nil {
 		t.Fatal(err)
 	}
