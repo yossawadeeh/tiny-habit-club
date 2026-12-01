@@ -20,6 +20,7 @@
   --color-ink-strong: #2b2622; /* dark buttons/panels */
   --color-muted: #6e6a64;
   --color-muted-strong: #5e5a54;
+  --color-on-dark-muted: #e6ded6; /* secondary text on ink-strong panels */
 
   /* brand (orange) */
   --color-brand: #d9701f;
