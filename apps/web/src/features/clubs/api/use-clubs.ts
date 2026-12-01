@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createClub, getClub, listClubs } from "./clubs-api";
+import {
+  changeGoal,
+  createClub,
+  getClub,
+  listClubs,
+  updateClub,
+  type Club,
+  type ClubInfoInput,
+} from "./clubs-api";
+import type { GoalType } from "../utils/goal";
 
 export const clubKeys = {
   all: ["clubs"] as const,
@@ -24,4 +33,24 @@ export function useCreateClub() {
       void qc.invalidateQueries({ queryKey: clubKeys.list() });
     },
   });
+}
+
+/** Club edits return the updated club: refresh its cache entry and the list. */
+function useClubMutation<TInput>(id: string, fn: (id: string, input: TInput) => Promise<Club>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TInput) => fn(id, input),
+    onSuccess: (club) => {
+      qc.setQueryData(clubKeys.detail(club.id), club);
+      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+  });
+}
+
+export function useUpdateClub(id: string) {
+  return useClubMutation<ClubInfoInput>(id, updateClub);
+}
+
+export function useChangeGoal(id: string) {
+  return useClubMutation<{ goalType: GoalType; goalTarget: number }>(id, changeGoal);
 }

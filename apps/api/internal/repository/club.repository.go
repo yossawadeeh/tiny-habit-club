@@ -22,4 +22,9 @@ type ClubRepository interface {
 	ListForUser(ctx context.Context, userID uint, today time.Time) ([]composeModel.ClubSummary, error)
 	// FindForMember returns the club if userID is an active member, else ErrNotFound.
 	FindForMember(ctx context.Context, clubPublicID string, userID uint, today time.Time) (*composeModel.ClubSummary, error)
+	// UpdateInfo changes name, description and emoji.
+	UpdateInfo(ctx context.Context, clubID uint, name string, description *string, emoji string, at time.Time) error
+	// ReplacePendingGoal removes goals starting after today and, if g is not
+	// nil, adds g as the single pending goal — in one transaction.
+	ReplacePendingGoal(ctx context.Context, clubID uint, today time.Time, g *models.ClubGoal) error
 }

@@ -22,6 +22,7 @@ var (
 	ErrClubLimit             = apperror.Conflict("CLUB_LIMIT", "คุณเป็นสมาชิกครบ 20 Club แล้ว ออกจาก Club เดิมก่อนจึงจะสร้างหรือเข้าร่วม Club ใหม่ได้")
 	ErrClubCreateLimit       = apperror.TooManyRequests("CLUB_CREATE_LIMIT", "วันนี้สร้าง Club ครบ 10 Club แล้ว ลองใหม่พรุ่งนี้")
 	ErrClubNotFound          = apperror.NotFound("CLUB_NOT_FOUND", "ไม่พบ Club นี้ หรือคุณไม่ได้เป็นสมาชิก")
+	ErrClubOwnerOnly         = apperror.Forbidden("CLUB_OWNER_ONLY", "เฉพาะเจ้าของ Club เท่านั้นที่ทำได้")
 )
 
 const rateActionClubCreate = "club_create"
@@ -143,4 +144,64 @@ func (u *clubUsecase) Get(ctx context.Context, userID uint, clubPublicID string)
 		return nil, apperror.Internal(err)
 	}
 	return s, nil
+}
+
+func (u *clubUsecase) UpdateInfo(ctx context.Context, userID uint, clubPublicID string, in UpdateClubInput) (*composeModel.ClubSummary, error) {
+	club, err := u.ownedClub(ctx, userID, clubPublicID)
+	if err != nil {
+		return nil, err
+	}
+	name, desc, err := NormalizeClubText(in.Name, in.Description)
+	if err != nil {
+		return nil, err
+	}
+	emoji, err := NormalizeClubEmoji(in.Emoji)
+	if err != nil {
+		return nil, err
+	}
+	if err := u.clubs.UpdateInfo(ctx, club.Club.ID, name, desc, emoji, u.clock.Now()); err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return u.Get(ctx, userID, clubPublicID)
+}
+
+// ChangeGoal: the new goal starts with the next period of the CURRENT goal type,
+// even when the type changes (US-3.2 AC2). The partial first period of a new
+// type is handled by progress (BR-G5/G6). Only one pending goal is kept; a new
+// change replaces it, and changing back to the current goal cancels it.
+func (u *clubUsecase) ChangeGoal(ctx context.Context, userID uint, clubPublicID, goalType string, target int) (*composeModel.ClubSummary, error) {
+	club, err := u.ownedClub(ctx, userID, clubPublicID)
+	if err != nil {
+		return nil, err
+	}
+	goalType, target, err = NormalizeGoal(goalType, target)
+	if err != nil {
+		return nil, err
+	}
+	now := u.clock.Now()
+	today := utils.DateIn(now, u.cfg.Location)
+	var pending *models.ClubGoal
+	if goalType != club.Goal.GoalType || target != club.Goal.Target {
+		pending = &models.ClubGoal{
+			GoalType: goalType, Target: target, CreatedAt: now,
+			EffectiveFrom: utils.NextPeriodStart(club.Goal.GoalType, today),
+		}
+	}
+	if err := u.clubs.ReplacePendingGoal(ctx, club.Club.ID, today, pending); err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return u.Get(ctx, userID, clubPublicID)
+}
+
+// ownedClub returns the club if userID is its owner: non-members get
+// CLUB_NOT_FOUND, members get CLUB_OWNER_ONLY.
+func (u *clubUsecase) ownedClub(ctx context.Context, userID uint, clubPublicID string) (*composeModel.ClubSummary, error) {
+	club, err := u.Get(ctx, userID, clubPublicID)
+	if err != nil {
+		return nil, err
+	}
+	if club.Role != models.RoleOwner {
+		return nil, ErrClubOwnerOnly
+	}
+	return club, nil
 }

@@ -1,5 +1,18 @@
 basePath: /
 definitions:
+  requestForm.ChangeGoalRequest:
+    properties:
+      goalTarget:
+        example: 1
+        type: integer
+      goalType:
+        enum:
+        - daily
+        - weekly
+        - monthly
+        example: daily
+        type: string
+    type: object
   requestForm.ChangePasswordRequest:
     properties:
       currentPassword:
@@ -53,6 +66,17 @@ definitions:
         type: string
       passwordConfirm:
         example: secret-pass
+        type: string
+    type: object
+  requestForm.UpdateClubRequest:
+    properties:
+      description:
+        type: string
+      emoji:
+        example: "\U0001F6B4"
+        type: string
+      name:
+        example: วิ่งเย็น
         type: string
     type: object
   requestForm.UpdateProfileRequest:
@@ -403,6 +427,87 @@ paths:
           schema:
             $ref: '#/definitions/response.Envelope'
       summary: One club (members only)
+      tags:
+      - clubs
+    patch:
+      consumes:
+      - application/json
+      description: Applies immediately. US-3.2 AC1
+      parameters:
+      - description: club public ID
+        in: path
+        name: clubId
+        required: true
+        type: string
+      - description: club info
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.UpdateClubRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.ClubResponse'
+              type: object
+        "403":
+          description: CLUB_OWNER_ONLY
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "404":
+          description: CLUB_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Edit club name, description and emoji (owner only)
+      tags:
+      - clubs
+  /api/clubs/{clubId}/goal:
+    put:
+      consumes:
+      - application/json
+      description: The new goal starts when the current period ends; the response's
+        pendingGoal shows when. Changing back to the current goal cancels the pending
+        one. US-3.2 AC2
+      parameters:
+      - description: club public ID
+        in: path
+        name: clubId
+        required: true
+        type: string
+      - description: new goal
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.ChangeGoalRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Envelope'
+            - properties:
+                data:
+                  $ref: '#/definitions/responseForm.ClubResponse'
+              type: object
+        "400":
+          description: GOAL_INVALID
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "403":
+          description: CLUB_OWNER_ONLY
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Change the goal from the next period (owner only)
       tags:
       - clubs
   /api/profile:

@@ -6,6 +6,8 @@ import { AccountMenu, RequireAuth } from "@/features/auth";
 import { ClubNav } from "@/features/clubs";
 import { AccountPage } from "@/pages/account-page";
 import { CreateClubPage } from "@/pages/create-club-page";
+import { ClubPage } from "@/pages/club-page";
+import { ClubSettingsPage } from "@/pages/club-settings-page";
 import { HomePage } from "@/pages/home-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
 import { ProfilePage } from "@/pages/profile-page";
@@ -44,14 +46,8 @@ export function AppRoutes() {
       <Route element={<SignedInShell />}>
         <Route path="home" element={<HomePage />} />
         <Route path="clubs/new" element={<CreateClubPage />} />
-        <Route
-          path="clubs/:clubId"
-          element={<PagePlaceholder title="หน้า Club" issue="สัปดาห์ 2" />}
-        />
-        <Route
-          path="clubs/:clubId/settings"
-          element={<PagePlaceholder title="ตั้งค่า Club" issue="009" />}
-        />
+        <Route path="clubs/:clubId" element={<ClubPage />} />
+        <Route path="clubs/:clubId/settings" element={<ClubSettingsPage />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/profile" element={<ProfilePage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />

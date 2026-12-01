@@ -85,3 +85,8 @@ const WEEKDAY_NAMES = ["อาทิตย์", "จันทร์", "อัง
 export function thaiWeekdayName(date: Date): string {
   return WEEKDAY_NAMES[zonedParts(date).weekday];
 }
+
+/** Parses a calendar day "YYYY-MM-DD" from the API as that day in Bangkok. */
+export function parseAppDate(day: string): Date {
+  return new Date(`${day}T00:00:00+07:00`);
+}

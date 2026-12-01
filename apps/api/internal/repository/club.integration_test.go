@@ -107,3 +107,43 @@ func TestClubLimitHoldsUnderConcurrentCreates(t *testing.T) {
 		t.Fatalf("ok=%d limited=%d, want %d and %d", ok, limited, limit, attempts-limit)
 	}
 }
+
+func TestReplacePendingGoalKeepsHistoryAndOnlyOnePending(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	ctx := context.Background()
+	u := newUser("goal-" + utils.NewPublicID() + "@x.com")
+	if err := users.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", u.ID)
+		db.Delete(&models.User{}, u.ID)
+	})
+	today := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	c, g := newClub(u.ID, today.AddDate(0, 0, -10))
+	if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+		t.Fatal(err)
+	}
+	sunday := today.AddDate(0, 0, 4)
+	for _, target := range []int{5, 6} {
+		pg := &models.ClubGoal{GoalType: models.GoalWeekly, Target: target, EffectiveFrom: sunday, CreatedAt: time.Now()}
+		if err := clubs.ReplacePendingGoal(ctx, c.ID, today, pg); err != nil {
+			t.Fatalf("replace with %d: %v", target, err)
+		}
+	}
+	var goals []models.ClubGoal
+	db.Where("club_id = ?", c.ID).Order("effective_from").Find(&goals)
+	if len(goals) != 2 || goals[0].Target != 3 || goals[1].Target != 6 {
+		t.Fatalf("goals = %+v, want original + one pending (6)", goals)
+	}
+	if err := clubs.ReplacePendingGoal(ctx, c.ID, today, nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	db.Model(&models.ClubGoal{}).Where("club_id = ?", c.ID).Count(&n)
+	if n != 1 {
+		t.Fatalf("after cancel %d goals, want 1 (history kept, pending removed)", n)
+	}
+}

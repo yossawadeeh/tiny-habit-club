@@ -409,6 +409,134 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "patch": {
+                "description": "Applies immediately. US-3.2 AC1",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "clubs"
+                ],
+                "summary": "Edit club name, description and emoji (owner only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "club public ID",
+                        "name": "clubId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "club info",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requestForm.UpdateClubRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "CLUB_OWNER_ONLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "404": {
+                        "description": "CLUB_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/clubs/{clubId}/goal": {
+            "put": {
+                "description": "The new goal starts when the current period ends; the response's pendingGoal shows when. Changing back to the current goal cancels the pending one. US-3.2 AC2",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "clubs"
+                ],
+                "summary": "Change the goal from the next period (owner only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "club public ID",
+                        "name": "clubId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "new goal",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requestForm.ChangeGoalRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Envelope"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/responseForm.ClubResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "GOAL_INVALID",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "403": {
+                        "description": "CLUB_OWNER_ONLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
             }
         },
         "/api/profile": {
@@ -587,6 +715,24 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "requestForm.ChangeGoalRequest": {
+            "type": "object",
+            "properties": {
+                "goalTarget": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "goalType": {
+                    "type": "string",
+                    "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly"
+                    ],
+                    "example": "daily"
+                }
+            }
+        },
         "requestForm.ChangePasswordRequest": {
             "type": "object",
             "properties": {
@@ -662,6 +808,22 @@ const docTemplate = `{
                 "passwordConfirm": {
                     "type": "string",
                     "example": "secret-pass"
+                }
+            }
+        },
+        "requestForm.UpdateClubRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "emoji": {
+                    "type": "string",
+                    "example": "🚴"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "วิ่งเย็น"
                 }
             }
         },
