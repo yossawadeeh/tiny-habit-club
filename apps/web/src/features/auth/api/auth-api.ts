@@ -1,5 +1,5 @@
 import { api } from "@/service/api";
-import type { LoginForm, RegisterForm } from "../utils/auth-schemas";
+import type { ChangePasswordForm, LoginForm, RegisterForm } from "../utils/auth-schemas";
 
 export interface CurrentUser {
   id: string;
@@ -31,4 +31,9 @@ export async function register(input: RegisterForm): Promise<CurrentUser> {
 /** Revokes this device's session and clears the auth cookies (US-1.2 AC4). */
 export async function logout(): Promise<void> {
   await api.post("/auth/logout");
+}
+
+/** Changes the password; other devices are signed out (US-1.3). */
+export async function changePassword(input: ChangePasswordForm): Promise<void> {
+  await api.put("/auth/password", input);
 }

@@ -19,13 +19,14 @@ import (
 
 // Error codes and user-facing messages (Thai, per PRD).
 var (
-	ErrEmailInvalid       = apperror.BadRequest("EMAIL_INVALID", "รูปแบบ Email ไม่ถูกต้อง")
-	ErrEmailTaken         = apperror.Conflict("EMAIL_TAKEN", "Email นี้ถูกใช้แล้ว")
-	ErrPasswordLength     = apperror.BadRequest("PASSWORD_LENGTH", "Password ต้องยาว 8–72 ตัวอักษร")
-	ErrPasswordMismatch   = apperror.BadRequest("PASSWORD_MISMATCH", "Password ทั้งสองช่องไม่ตรงกัน")
-	ErrDisplayNameLength  = apperror.BadRequest("DISPLAY_NAME_LENGTH", "ชื่อที่แสดงต้องยาว 1–30 ตัวอักษร")
-	ErrInvalidCredentials = apperror.Unauthorized("INVALID_CREDENTIALS", "Email หรือ Password ไม่ถูกต้อง")
-	ErrUnauthenticated    = apperror.Unauthorized("UNAUTHENTICATED", "กรุณาเข้าสู่ระบบ")
+	ErrEmailInvalid         = apperror.BadRequest("EMAIL_INVALID", "รูปแบบ Email ไม่ถูกต้อง")
+	ErrEmailTaken           = apperror.Conflict("EMAIL_TAKEN", "Email นี้ถูกใช้แล้ว")
+	ErrPasswordLength       = apperror.BadRequest("PASSWORD_LENGTH", "Password ต้องยาว 8–72 ตัวอักษร")
+	ErrPasswordMismatch     = apperror.BadRequest("PASSWORD_MISMATCH", "Password ทั้งสองช่องไม่ตรงกัน")
+	ErrDisplayNameLength    = apperror.BadRequest("DISPLAY_NAME_LENGTH", "ชื่อที่แสดงต้องยาว 1–30 ตัวอักษร")
+	ErrInvalidCredentials   = apperror.Unauthorized("INVALID_CREDENTIALS", "Email หรือ Password ไม่ถูกต้อง")
+	ErrUnauthenticated      = apperror.Unauthorized("UNAUTHENTICATED", "กรุณาเข้าสู่ระบบ")
+	ErrCurrentPasswordWrong = apperror.BadRequest("CURRENT_PASSWORD_WRONG", "รหัสผ่านปัจจุบันไม่ถูกต้อง")
 )
 
 // loginLockedError tells the user how long to wait (US-1.2 AC2).
@@ -336,4 +337,38 @@ func (u *authUsecase) sessionFromTokens(ctx context.Context, accessToken, refres
 		}
 	}
 	return nil, nil
+}
+
+func (u *authUsecase) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
+	user, err := u.users.FindByID(ctx, in.UserID)
+	if err != nil {
+		return ErrUnauthenticated
+	}
+	ok, err := utils.VerifyPassword(in.CurrentPassword, user.PasswordHash)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	if !ok {
+		return ErrCurrentPasswordWrong
+	}
+	if err := ValidatePassword(in.NewPassword); err != nil {
+		return err
+	}
+	if in.NewPassword != in.NewPasswordConfirm {
+		return ErrPasswordMismatch
+	}
+	hash, err := utils.HashPassword(in.NewPassword)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	now := u.clock.Now()
+	if err := u.users.UpdatePassword(ctx, user.ID, hash, now); err != nil {
+		return apperror.Internal(err)
+	}
+	revoked, err := u.sessions.RevokeAllExcept(ctx, user.ID, in.SessionID, now)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	u.revoked.Publish(events.SessionsRevoked{UserPublicID: user.PublicID, SessionPublicIDs: revoked})
+	return nil
 }

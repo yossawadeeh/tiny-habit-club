@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -36,6 +37,11 @@ func (r *userRepository) FindByID(ctx context.Context, id uint) (*models.User, e
 		return nil, mapErr(err)
 	}
 	return &u, nil
+}
+
+func (r *userRepository) UpdatePassword(ctx context.Context, id uint, hash string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&models.User{}).Where("id = ?", id).
+		Updates(map[string]any{"password_hash": hash, "password_changed_at": at, "updated_at": at}).Error
 }
 
 // mapErr turns driver errors into repository sentinel errors.

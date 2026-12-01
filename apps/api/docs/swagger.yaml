@@ -1,5 +1,14 @@
 basePath: /
 definitions:
+  requestForm.ChangePasswordRequest:
+    properties:
+      currentPassword:
+        type: string
+      newPassword:
+        type: string
+      newPasswordConfirm:
+        type: string
+    type: object
   requestForm.LoginRequest:
     properties:
       email:
@@ -139,6 +148,37 @@ paths:
           schema:
             $ref: '#/definitions/response.Envelope'
       summary: Current user
+      tags:
+      - auth
+  /api/auth/password:
+    put:
+      consumes:
+      - application/json
+      description: Requires the current password. Signs out all other devices; this
+        one stays signed in. US-1.3
+      parameters:
+      - description: passwords
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/requestForm.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "400":
+          description: CURRENT_PASSWORD_WRONG / PASSWORD_LENGTH / PASSWORD_MISMATCH
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Change password
       tags:
       - auth
   /api/auth/refresh:

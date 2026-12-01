@@ -23,6 +23,15 @@ type LoginInput struct {
 	UserAgent string
 }
 
+// ChangePasswordInput is a password change by a signed-in user (US-1.3).
+type ChangePasswordInput struct {
+	UserID             uint
+	SessionID          uint // the session making the change; it stays signed in
+	CurrentPassword    string
+	NewPassword        string
+	NewPasswordConfirm string
+}
+
 // AuthResult is a signed-in user plus the tokens to set as cookies.
 type AuthResult struct {
 	User         *models.User
@@ -43,4 +52,7 @@ type AuthUsecase interface {
 	Refresh(ctx context.Context, refreshToken string) (*AuthResult, error)
 	// Logout revokes the session identified by either token. Idempotent.
 	Logout(ctx context.Context, accessToken, refreshToken string) error
+	// ChangePassword verifies the current password, sets the new one and signs
+	// out every other session of the user (US-1.3).
+	ChangePassword(ctx context.Context, in ChangePasswordInput) error
 }

@@ -12,7 +12,7 @@ function codePointCount(s: string): number {
 
 const email = z.string().trim().min(1, "กรุณากรอก Email").pipe(z.email("รูปแบบ Email ไม่ถูกต้อง"));
 
-const password = z
+export const password = z
   .string()
   .refine((v) => codePointCount(v) >= 8 && codePointCount(v) <= 72, "Password ต้องยาว 8–72 ตัวอักษร");
 
@@ -39,3 +39,15 @@ export const registerSchema = z
     error: "Password ทั้งสองช่องไม่ตรงกัน",
   });
 export type RegisterForm = z.infer<typeof registerSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "กรุณากรอกรหัสผ่านปัจจุบัน"),
+    newPassword: password,
+    newPasswordConfirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.newPasswordConfirm, {
+    path: ["newPasswordConfirm"],
+    error: "Password ทั้งสองช่องไม่ตรงกัน",
+  });
+export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
