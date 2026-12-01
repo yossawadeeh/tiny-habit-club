@@ -13,3 +13,10 @@ type LoginRequest struct {
 	Email    string `json:"email" example:"mind@example.com"`
 	Password string `json:"password" example:"secret-pass"`
 }
+
+// ChangePasswordRequest is the body of PUT /api/auth/password.
+type ChangePasswordRequest struct {
+	CurrentPassword    string `json:"currentPassword"`
+	NewPassword        string `json:"newPassword"`
+	NewPasswordConfirm string `json:"newPasswordConfirm"`
+}

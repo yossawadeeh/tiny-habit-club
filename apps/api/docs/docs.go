@@ -130,6 +130,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/auth/password": {
+            "put": {
+                "description": "Requires the current password. Signs out all other devices; this one stays signed in. US-1.3",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Change password",
+                "parameters": [
+                    {
+                        "description": "passwords",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/requestForm.ChangePasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "400": {
+                        "description": "CURRENT_PASSWORD_WRONG / PASSWORD_LENGTH / PASSWORD_MISMATCH",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
         "/api/auth/refresh": {
             "post": {
                 "description": "Uses the refresh cookie to issue a new access cookie and extends the 7-day idle window. US-1.2 AC3",
@@ -266,6 +312,20 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "requestForm.ChangePasswordRequest": {
+            "type": "object",
+            "properties": {
+                "currentPassword": {
+                    "type": "string"
+                },
+                "newPassword": {
+                    "type": "string"
+                },
+                "newPasswordConfirm": {
+                    "type": "string"
+                }
+            }
+        },
         "requestForm.LoginRequest": {
             "type": "object",
             "properties": {

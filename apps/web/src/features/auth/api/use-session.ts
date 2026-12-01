@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isUnauthorizedError } from "@/service/api-error";
-import { fetchMe, login, logout, register, type CurrentUser } from "./auth-api";
+import { changePassword, fetchMe, login, logout, register, type CurrentUser } from "./auth-api";
 
 export const authKeys = {
   all: ["auth"] as const,
@@ -57,4 +57,8 @@ export function useLogout() {
       qc.setQueryData(authKeys.me(), null);
     },
   });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changePassword });
 }

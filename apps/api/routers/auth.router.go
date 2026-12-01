@@ -15,4 +15,5 @@ func RegisterAuthRoutes(r *gin.Engine, h *handler.AuthHandler, requireAuth middl
 	g.POST("/refresh", h.Refresh)
 	g.POST("/logout", h.Logout)
 	g.GET("/me", gin.HandlerFunc(requireAuth), h.Me)
+	g.PUT("/password", gin.HandlerFunc(requireAuth), h.ChangePassword)
 }

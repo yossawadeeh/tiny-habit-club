@@ -2,7 +2,9 @@ import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/app-layout";
 import { PagePlaceholder } from "@/components/page-placeholder";
 import { ToastProvider } from "@/components/toast";
-import { RequireAuth } from "@/features/auth";
+import { AccountMenu, RequireAuth } from "@/features/auth";
+import { AccountPage } from "@/pages/account-page";
+import { ChangePasswordPage } from "@/pages/change-password-page";
 import { LoginPage } from "@/pages/login-page";
 import { RegisterPage } from "@/pages/register-page";
 
@@ -46,15 +48,12 @@ export function AppRoutes() {
           path="clubs/:clubId/settings"
           element={<PagePlaceholder title="ตั้งค่า Club" issue="009" />}
         />
-        <Route path="account" element={<PagePlaceholder title="บัญชี" issue="006" />} />
+        <Route path="account" element={<AccountPage />} />
         <Route
           path="account/profile"
           element={<PagePlaceholder title="โปรไฟล์ของฉัน" issue="007" />}
         />
-        <Route
-          path="account/password"
-          element={<PagePlaceholder title="เปลี่ยนรหัสผ่าน" issue="006" />}
-        />
+        <Route path="account/password" element={<ChangePasswordPage />} />
       </Route>
 
       <Route path="*" element={<PagePlaceholder title="ไม่พบหน้านี้" issue="—" />} />
@@ -75,7 +74,7 @@ function PublicShell() {
 function SignedInShell() {
   return (
     <RequireAuth>
-      <AppLayout>
+      <AppLayout accountSlot={<AccountMenu />}>
         <Outlet />
       </AppLayout>
     </RequireAuth>

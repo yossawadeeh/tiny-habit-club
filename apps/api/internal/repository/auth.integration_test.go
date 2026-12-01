@@ -97,3 +97,49 @@ func TestLoginAttemptsCountAndLock(t *testing.T) {
 		t.Fatalf("locked until = %v %v", until, err)
 	}
 }
+
+func TestRevokeAllExceptKeepsOneSessionAndReturnsTheOthers(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	sessions := repository.NewSessionRepository(db)
+	ctx := context.Background()
+	u := newUser("rev-" + utils.NewPublicID() + "@x.com")
+	if err := users.Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Delete(&models.User{}, u.ID) }) // sessions cascade
+
+	now := time.Now()
+	var made []*models.Session
+	for i := 0; i < 3; i++ {
+		s := &models.Session{PublicID: utils.NewPublicID(), UserID: u.ID, RefreshTokenHash: utils.HashToken(utils.NewPublicID()), CreatedAt: now, LastUsedAt: now}
+		if err := sessions.Create(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+		made = append(made, s)
+	}
+	ids, err := sessions.RevokeAllExcept(ctx, u.ID, made[0].ID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 2 || !contains(ids, made[1].PublicID) || !contains(ids, made[2].PublicID) {
+		t.Fatalf("revoked %v, want the two other sessions", ids)
+	}
+	kept, _ := sessions.FindByPublicID(ctx, made[0].PublicID)
+	if kept.RevokedAt != nil {
+		t.Fatal("kept session was revoked")
+	}
+	again, err := sessions.RevokeAllExcept(ctx, u.ID, made[0].ID, now)
+	if err != nil || len(again) != 0 {
+		t.Fatalf("second call should revoke nothing: %v %v", again, err)
+	}
+}
+
+func contains(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "@/test-utils";
+import { makeApiError } from "@/service/api-error";
+import { AccountMenu } from "./account-menu";
+import { ChangePasswordForm } from "./change-password-form";
+import * as authApi from "../api/auth-api";
+
+vi.mock("../api/auth-api");
+
+const me = { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null };
+
+beforeEach(() => {
+  vi.mocked(authApi.fetchMe).mockResolvedValue(me);
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+function MenuRoutes() {
+  return (
+    <Routes>
+      <Route path="/home" element={<AccountMenu />} />
+      <Route path="/login" element={<p>login page</p>} />
+    </Routes>
+  );
+}
+
+describe("account menu", () => {
+  it("shows the user and opens the three account actions", async () => {
+    renderWithProviders(<MenuRoutes />, { path: "/home" });
+    const button = await screen.findByRole("button", { name: "เมนูบัญชี" });
+    expect(button.textContent).toContain("mind@x.com");
+
+    await userEvent.setup().click(button);
+    const menu = screen.getByRole("menu");
+    const items = within(menu)
+      .getAllByRole("menuitem")
+      .map((el) => el.textContent);
+    expect(items).toEqual(["👤 โปรไฟล์ของฉัน", "🔑 เปลี่ยนรหัสผ่าน", "🚪 ออกจากระบบ"]);
+  });
+
+  it("asks for confirmation, then logs out and goes to login", async () => {
+    vi.mocked(authApi.logout).mockResolvedValue();
+    renderWithProviders(<MenuRoutes />, { path: "/home" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "เมนูบัญชี" }));
+    await user.click(screen.getByRole("menuitem", { name: "🚪 ออกจากระบบ" }));
+
+    const dialog = screen.getByRole("dialog", { name: "ออกจากระบบไหม?" });
+    expect(authApi.logout).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "ออกจากระบบ" }));
+
+    expect(await screen.findByText("login page")).toBeTruthy();
+    expect(authApi.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the confirmation without logging out on cancel", async () => {
+    renderWithProviders(<MenuRoutes />, { path: "/home" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "เมนูบัญชี" }));
+    await user.click(screen.getByRole("menuitem", { name: "🚪 ออกจากระบบ" }));
+    await user.click(screen.getByRole("button", { name: "ยกเลิก" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(authApi.logout).not.toHaveBeenCalled();
+  });
+});
+
+describe("change password", () => {
+  async function fill(current: string, next: string, confirm: string) {
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("รหัสผ่านปัจจุบัน"), current);
+    await user.type(screen.getByLabelText("รหัสผ่านใหม่"), next);
+    await user.type(screen.getByLabelText("พิมพ์รหัสผ่านใหม่อีกครั้ง"), confirm);
+    await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
+  }
+
+  it("shows a toast and clears the form after a successful change", async () => {
+    vi.mocked(authApi.changePassword).mockResolvedValue();
+    renderWithProviders(<ChangePasswordForm />);
+    await fill("password1", "new-password", "new-password");
+
+    expect((await screen.findByRole("status")).textContent).toBe("เปลี่ยนรหัสผ่านแล้ว");
+    expect(screen.getByLabelText<HTMLInputElement>("รหัสผ่านปัจจุบัน").value).toBe("");
+  });
+
+  it("shows the wrong-current-password message under that field", async () => {
+    vi.mocked(authApi.changePassword).mockRejectedValue(
+      makeApiError(400, "CURRENT_PASSWORD_WRONG", "รหัสผ่านปัจจุบันไม่ถูกต้อง"),
+    );
+    renderWithProviders(<ChangePasswordForm />);
+    await fill("wrong-pass", "new-password", "new-password");
+
+    expect(await screen.findByText(/รหัสผ่านปัจจุบันไม่ถูกต้อง/)).toBeTruthy();
+  });
+
+  it("checks the new password locally before calling the API", async () => {
+    renderWithProviders(<ChangePasswordForm />);
+    await fill("password1", "short", "short");
+
+    expect(await screen.findByText(/Password ต้องยาว 8–72 ตัวอักษร/)).toBeTruthy();
+    expect(authApi.changePassword).not.toHaveBeenCalled();
+  });
+});

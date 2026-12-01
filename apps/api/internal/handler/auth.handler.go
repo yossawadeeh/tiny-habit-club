@@ -142,6 +142,35 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	response.Success(c, http.StatusOK, "ออกจากระบบแล้ว", nil)
 }
 
+// ChangePassword godoc
+// @Summary      Change password
+// @Description  Requires the current password. Signs out all other devices; this one stays signed in. US-1.3
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        body  body      requestForm.ChangePasswordRequest  true  "passwords"
+// @Success      200   {object}  response.Envelope
+// @Failure      400   {object}  response.Envelope  "CURRENT_PASSWORD_WRONG / PASSWORD_LENGTH / PASSWORD_MISMATCH"
+// @Failure      401   {object}  response.Envelope
+// @Router       /api/auth/password [put]
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	var req requestForm.ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, errBadJSON)
+		return
+	}
+	p, _ := middlewares.PrincipalFrom(c)
+	err := h.uc.ChangePassword(c.Request.Context(), usecase.ChangePasswordInput{
+		UserID: p.UserID, SessionID: p.SessionID,
+		CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword, NewPasswordConfirm: req.NewPasswordConfirm,
+	})
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, "เปลี่ยนรหัสผ่านแล้ว", nil)
+}
+
 // clearAuthCookies expires both auth cookies.
 func (h *AuthHandler) clearAuthCookies(c *gin.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
