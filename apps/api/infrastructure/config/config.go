@@ -1,0 +1,140 @@
+// Package config loads application configuration from environment variables
+// (optionally seeded from a .env file).
+package config
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/joho/godotenv"
+)
+
+// Config is the whole application configuration.
+type Config struct {
+	AppEnv   string
+	HTTPPort int
+	// Location is the single timezone of the whole system (PRD BR-T).
+	Location *time.Location
+	DocsPath string // empty disables the API docs UI
+	DB       DBConfig
+	Storage  StorageConfig
+}
+
+// DBConfig holds Postgres connection settings.
+type DBConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	Name     string
+	SSLMode  string
+}
+
+// DSN returns the Postgres connection string for this config.
+func (c DBConfig) DSN(tz string) string {
+	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s TimeZone=%s",
+		c.Host, c.Port, c.User, c.Password, c.Name, c.SSLMode, tz)
+}
+
+// URL returns the Postgres URL form used by golang-migrate.
+func (c DBConfig) URL() string {
+	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
+		c.User, c.Password, c.Host, c.Port, c.Name, c.SSLMode)
+}
+
+// StorageConfig holds S3-compatible object storage settings.
+type StorageConfig struct {
+	Endpoint     string // empty = AWS S3 default endpoint
+	Region       string
+	Bucket       string
+	AccessKey    string
+	SecretKey    string
+	UsePathStyle bool
+}
+
+// NewConfig loads configuration. Real environment variables win over .env.
+// The nearest .env in the working directory or any parent is used, because the
+// API (and its tests) run from subfolders while .env lives at the repo root.
+func NewConfig() (*Config, error) {
+	if f := findUp(".env"); f != "" {
+		if err := godotenv.Load(f); err != nil {
+			return nil, fmt.Errorf("load %s: %w", f, err)
+		}
+	}
+	return FromEnv(os.Getenv)
+}
+
+func findUp(name string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		p := filepath.Join(dir, name)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
+// FromEnv builds a Config from a lookup function (os.Getenv in production,
+// a map in tests).
+func FromEnv(get func(string) string) (*Config, error) {
+	tz := withDefault(get("TZ"), "Asia/Bangkok")
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		return nil, fmt.Errorf("invalid TZ %q: %w", tz, err)
+	}
+	httpPort, err := intOr(get("HTTP_PORT"), 8080)
+	if err != nil {
+		return nil, fmt.Errorf("invalid HTTP_PORT: %w", err)
+	}
+	dbPort, err := intOr(get("DB_PORT"), 5433)
+	if err != nil {
+		return nil, fmt.Errorf("invalid DB_PORT: %w", err)
+	}
+	return &Config{
+		AppEnv:   withDefault(get("APP_ENV"), "development"),
+		HTTPPort: httpPort,
+		Location: loc,
+		DocsPath: withDefault(get("API_DOCS_PATH"), "/api/docs"),
+		DB: DBConfig{
+			Host:     withDefault(get("DB_HOST"), "localhost"),
+			Port:     dbPort,
+			User:     withDefault(get("DB_USER"), "thc"),
+			Password: get("DB_PASSWORD"),
+			Name:     withDefault(get("DB_NAME"), "tiny_habit_club"),
+			SSLMode:  withDefault(get("DB_SSLMODE"), "disable"),
+		},
+		Storage: StorageConfig{
+			Endpoint:     get("STORAGE_ENDPOINT"),
+			Region:       withDefault(get("STORAGE_REGION"), "ap-southeast-1"),
+			Bucket:       get("STORAGE_BUCKET"),
+			AccessKey:    get("STORAGE_ACCESS_KEY"),
+			SecretKey:    get("STORAGE_SECRET_KEY"),
+			UsePathStyle: get("STORAGE_USE_PATH_STYLE") == "true",
+		},
+	}, nil
+}
+
+func withDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+func intOr(v string, def int) (int, error) {
+	if v == "" {
+		return def, nil
+	}
+	return strconv.Atoi(v)
+}

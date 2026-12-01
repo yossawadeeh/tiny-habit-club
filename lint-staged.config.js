@@ -8,5 +8,8 @@ export default {
     `pnpm --dir apps/web exec eslint --fix ${quote(files)}`,
   ],
   "*.{json,md,yml,yaml}": "prettier --write",
-  // apps/api/**/*.go: add gofmt here once the Go API is scaffolded.
+  "apps/api/**/*.go": (files) => [
+    `gofmt -w ${quote(files)}`,
+    "go -C apps/api vet ./...",
+  ],
 };
