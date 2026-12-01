@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>หน้า Club มือถือ (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B4561A}
+.av{width:34px;height:34px;border-radius:11px;border:2px solid #FAE7A5;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #F7F6F3">
+  <div style="padding: 18px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <a href="DailyMobileHome.dc.html" style="font-size: 15px; font-weight: 700; color: #1E1B18; text-decoration: none; min-height: 44px; display: flex; align-items: center">‹ หน้าแรก</a>
+      <div style="display: flex; gap: 8px"><button aria-label="คัดลอก Invite Link" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #E2DFD9; background: #FFFFFF; font-size: 18px">🔗</button><button aria-label="เมนูเพิ่มเติม" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid #E2DFD9; background: #FFFFFF; font-size: 18px; font-weight: 800">⋯</button></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="width: 52px; height: 52px; border-radius: 16px; background: #FAE7A5; display: flex; align-items: center; justify-content: center; font-size: 28px">🏃</span>
+      <div style="display: flex; flex-direction: column"><h1 style="margin: 0; font-size: 24px; font-weight: 800">วิ่งเช้า 3 กม.</h1><span style="font-size: 13px; color: #6E6A64">🎯 3 ครั้ง/สัปดาห์ · 👥 5/30</span></div>
+    </div>
+    <!-- Tabs -->
+    <div role="tablist" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #EFEDE9; border-radius: 14px; padding: 4px">
+      <button role="tab" aria-selected="true" style="font: inherit; font-size: 14px; font-weight: 800; border: 0; border-radius: 11px; min-height: 40px; background: #FFFFFF">☀️ วันนี้</button>
+      <button role="tab" aria-selected="false" style="font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 11px; min-height: 40px; background: transparent; color: #6E6A64">⚡ Activity</button>
+      <button role="tab" aria-selected="false" style="font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 11px; min-height: 40px; background: transparent; color: #6E6A64">💬 Chat <span style="background: #D9701F; color: #FFFFFF; border-radius: 999px; padding: 0 6px; font-size: 11px">2</span></button>
+    </div>
+  </div>
+
+  <div style="height: 520px; overflow-y: auto; padding: 12px 16px 120px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+    <!-- Today -->
+    <section style="background: #FAE7A5; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end"><div style="display: flex; flex-direction: column"><span style="font-size: 44px; font-weight: 800; line-height: 1">3/5 <span style="font-size: 17px">คน</span></span><span style="font-size: 13px; color: #5A4A1A">ทำแล้ววันนี้</span></div><span aria-hidden="true" style="font-size: 40px">👟</span></div>
+      <div style="height: 10px; border-radius: 999px; background: #F3D77E"><div style="width: 60%; height: 10px; border-radius: 999px; background: #D9701F"></div></div>
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #5A4A1A">ทำแล้ว <span style="display: flex"><span class="av" style="background: #E6F0DD; color: #2F5A22">ฟ</span><span class="av" style="background: #E3ECF8; color: #23407E; margin-left: -6px">ต</span><span class="av" style="background: #F6E4F4; color: #6A1F5A; margin-left: -6px">บ</span></span> <span style="margin-left: 6px">ยังไม่ทำ</span> <span style="display: flex; opacity: 0.75"><span class="av" style="background: #FDE6D2; color: #7A3A0E">ม</span><span class="av" style="background: #F4F3F0; color: #3A3734; margin-left: -6px">จ</span></span></div>
+    </section>
+    <!-- Goal -->
+    <section style="background: #FFFFFF; border: 1.5px dashed #E2DFD9; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><b style="font-size: 15px">🎯 เป้าสัปดาห์นี้</b><span style="font-size: 12px; color: #6E6A64">ถึงเป้า 1/5 · เหลือ 5 วัน</span></div>
+      <sc-for list="{{rows}}" as="g" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 70px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</span>
+          <div style="flex: 1; height: 8px; border-radius: 999px; background: #EFEDE9"><div style="width: {{g.pct}}; height: 8px; border-radius: 999px; background: {{g.fill}}"></div></div>
+          <span style="width: 46px; text-align: right; font-size: 12px; font-weight: 800">{{g.badge}} {{g.prog}}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <!-- Sticky check-in -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 22px; background: #F7F6F3; box-shadow: 0 -10px 24px rgba(30, 25, 20, 0.06)">
+    <button style="width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #FFFFFF; background: #D9701F; border: 0; border-radius: 999px; min-height: 56px; cursor: pointer">✓ Check-in วันนี้</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rows: [
+        { name: 'จูน', prog: '0/3', pct: '0%', badge: '👀', fill: '#C2413C' },
+        { name: 'มายด์ (คุณ)', prog: '1/3', pct: '33%', badge: '', fill: '#D9701F' },
+        { name: 'ต้น', prog: '2/3', pct: '66%', badge: '', fill: '#D9701F' },
+        { name: 'บีม', prog: '2/3', pct: '66%', badge: '', fill: '#D9701F' },
+        { name: 'แฟน', prog: '3/3', pct: '100%', badge: '🎉', fill: '#7FA86E' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

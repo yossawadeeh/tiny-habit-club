@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Check-in (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B4561A}a:hover{color:#7A3A0E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #F7F6F3">
+
+  <div style="padding: 22px 18px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">‹ Club ทั้งหมด</span><span style="font-size: 13px">🟢 ออนไลน์ 2</span></div>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 800">🏃 วิ่งเช้า 3 กม.</h1>
+    <div style="background: #FAE7A5; border-radius: 22px; padding: 18px; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">☀️ วันนี้ทำแล้ว</span><span style="font-size: 36px; font-weight: 800">3/5</span></div>
+  </div>
+
+  <div style="position: absolute; inset: 0; background: rgba(30, 27, 24, 0.5)"></div>
+
+  <div role="dialog" aria-label="Check-in วันนี้" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 30px 30px 0 0; padding: 12px 20px 28px; display: flex; flex-direction: column; gap: 16px">
+    <div style="width: 44px; height: 5px; border-radius: 999px; background: #E2DFD9; align-self: center"></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start">
+      <div style="display: flex; gap: 12px; align-items: center">
+        <span style="width: 52px; height: 52px; border-radius: 16px; background: #FAE7A5; display: flex; align-items: center; justify-content: center; font-size: 28px">🏃</span>
+        <div style="display: flex; flex-direction: column"><h2 style="margin: 0; font-size: 22px; font-weight: 800">Check-in วันนี้</h2><span style="font-size: 13px; color: #6E6A64">พ. 25 พ.ย. 2569 · 🎯 สัปดาห์นี้จะเป็น 2/3 ครั้ง</span></div>
+      </div>
+      <button aria-label="ปิด" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #F4F3F0; font-size: 16px; cursor: pointer">✕</button>
+    </div>
+
+    <div style="position: relative; height: 190px; border-radius: 22px; background: #F4F3F0; border: 2px dashed #E2DFD9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+      <span style="font-size: 40px">🌅</span>
+      <span style="font-size: 13px; color: #6E6A64">[รูปที่เลือก]</span>
+      <button aria-label="ลบรูป" style="position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #2B2622; color: #FFFFFF; cursor: pointer">✕</button>
+    </div>
+    <span style="font-size: 12px; color: #6E6A64; margin-top: -8px">📍 ระบบลบข้อมูลตำแหน่ง (GPS) ออกจากรูปก่อนแชร์</span>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="note" style="font-size: 14px; font-weight: 700">💬 ข้อความ <span style="font-weight: 400; color: #6E6A64">(ไม่บังคับ)</span></label>
+      <textarea id="note" rows="2" style="font: inherit; font-size: 15px; background: #F4F3F0; border: 0; border-radius: 16px; padding: 12px 14px; resize: none">5 กม. เหนื่อยมาก 😂</textarea>
+      <span style="font-size: 12px; color: #6E6A64; align-self: flex-end">18/500</span>
+    </div>
+
+    <div style="display: flex; gap: 10px; background: #FDF6EC; border-radius: 14px; padding: 10px 12px; font-size: 13px; color: #6B4A12; line-height: 1.5"><span>💡</span><span>Check-in แล้วยังแก้ข้อความได้ แต่ถ้าจะเปลี่ยนรูปต้องยกเลิกแล้ว Check-in ใหม่</span></div>
+
+    <button style="font: inherit; font-size: 17px; font-weight: 800; color: #FFFFFF; background: #D9701F; border: 0; border-radius: 999px; min-height: 56px; cursor: pointer">✓ Check-in</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Motion Prototype (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes rise{0%{transform:translateY(0) scale(0.6);opacity:0}20%{opacity:1}100%{transform:translateY(-90px) scale(1.1);opacity:0}}
+@keyframes bump{0%{transform:translateY(8px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes slidein{0%{transform:translateY(-14px);opacity:0;background:#FAE7A5}60%{opacity:1;background:#FAE7A5}100%{transform:translateY(0);background:#FFFFFF}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(95,163,82,0.6)}100%{box-shadow:0 0 0 10px rgba(95,163,82,0)}}
+.pop{animation:pop 320ms ease-out}
+.rise{position:absolute;animation:rise 1100ms ease-out forwards;font-size:24px}
+.bump{display:inline-block;animation:bump 260ms ease-out}
+.slidein{animation:slidein 1200ms ease-out}
+.ping{animation:ping 1200ms ease-out 2}
+.bar{transition:width 600ms cubic-bezier(.2,.8,.2,1),background-color 300ms ease-out}
+@media (prefers-reduced-motion: reduce){.pop,.rise,.bump,.slidein,.ping{animation:none}.rise{display:none}.bar{transition:none}}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 760px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+    <div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 30px; font-weight: 800">🎬 Motion Prototype</h1><span style="font-size: 14px; color: #6E6A64">กด Play แล้วลองกดปุ่มจริง · M1 Check-in สำเร็จ, M2–M3 Real-time, M5 Reaction</span></div>
+    <button onClick="{{reset}}" style="font: inherit; font-size: 14px; font-weight: 700; color: #1E1B18; background: #FFFFFF; border: 1px solid #E2DFD9; border-radius: 999px; min-height: 44px; padding: 0 18px; cursor: pointer">↺ เล่นใหม่</button>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start">
+
+    <!-- M1 -->
+    <section style="position: relative; overflow: hidden; background: #FAE7A5; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 420px; box-sizing: border-box">
+      <span style="align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; background: #FFFFFF; border-radius: 999px; padding: 4px 10px">M1 · CHECK-IN สำเร็จ</span>
+      <div style="display: flex; align-items: center; gap: 12px"><span style="width: 52px; height: 52px; border-radius: 16px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 26px">🏃</span><div style="display: flex; flex-direction: column"><b style="font-size: 18px">วิ่งเช้า 3 กม.</b><span style="font-size: 13px; color: #5A4A1A">🎯 3 ครั้ง/สัปดาห์</span></div></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 13px; font-weight: 600; color: #5A4A1A">สัปดาห์นี้ของฉัน</span>
+        <span style="font-size: 13px; font-weight: 800">🔥 <span class="{{streakCls}}" key="{{streakKey}}">{{streak}}</span> สัปดาห์</span>
+      </div>
+      <span style="font-size: 44px; font-weight: 800; line-height: 1"><span class="{{progCls}}" key="{{progKey}}">{{prog}}</span><span style="font-size: 20px">/3 ครั้ง</span></span>
+      <div style="height: 12px; border-radius: 999px; background: #F3D77E; overflow: hidden"><div class="bar" style="width: {{pct}}; height: 12px; border-radius: 999px; background: {{barColor}}"></div></div>
+      <sc-if value="{{goalHit}}" hint-placeholder-val="{{ false }}"><span class="bump" style="align-self: flex-start; font-size: 13px; font-weight: 800; background: #E6F0DD; color: #2F5A22; border-radius: 999px; padding: 5px 12px">🎉 ถึงเป้าสัปดาห์นี้!</span></sc-if>
+      <div style="margin-top: auto; position: relative">
+        <sc-for list="{{confetti}}" as="f" hint-placeholder-count="0"><span class="rise" aria-hidden="true" style="left: {{f.x}}; bottom: 20px; animation-delay: {{f.d}}">{{f.e}}</span></sc-for>
+        <button onClick="{{checkIn}}" class="{{btnCls}}" key="{{btnKey}}" style="width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #FFFFFF; background: {{btnBg}}; border: 0; border-radius: 999px; min-height: 56px; cursor: pointer">{{btnLabel}}</button>
+      </div>
+    </section>
+
+    <!-- M2 + M3 -->
+    <section style="background: #FFFFFF; border: 1.5px dashed #E2DFD9; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 420px; box-sizing: border-box">
+      <span style="align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: #6E6A64; background: #F4F3F0; border-radius: 999px; padding: 4px 10px">M2–M3 · REAL-TIME</span>
+      <div style="display: flex; align-items: baseline; gap: 6px"><span class="bump" key="{{doneKey}}" style="font-size: 36px; font-weight: 800">{{doneCount}}</span><span style="font-size: 16px; font-weight: 700">/5 คน ทำแล้ววันนี้</span></div>
+      <div style="display: flex; flex-direction: column; gap: 8px; background: #F4F3F0; border-radius: 16px; padding: 12px">
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 60px; font-size: 12px; font-weight: 700; color: #6E6A64">ทำแล้ว</span><div style="display: flex; gap: 4px"><sc-for list="{{doneList}}" as="a" hint-placeholder-count="3"><span class="{{a.cls}}" style="width: 34px; height: 34px; border-radius: 11px; background: {{a.bg}}; color: {{a.fg}}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">{{a.i}}</span></sc-for></div></div>
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="width: 60px; font-size: 12px; font-weight: 700; color: #6E6A64">ยังไม่ทำ</span><div style="display: flex; gap: 4px; opacity: 0.7"><sc-for list="{{todoList}}" as="a" hint-placeholder-count="2"><span style="width: 34px; height: 34px; border-radius: 11px; background: {{a.bg}}; color: {{a.fg}}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">{{a.i}}</span></sc-for></div></div>
+      </div>
+      <span style="font-size: 13px; font-weight: 800">⚡ Activity</span>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{feed}}" as="it" hint-placeholder-count="3">
+          <div class="{{it.cls}}" key="{{it.k}}" style="font-size: 14px; border-radius: 12px; padding: 8px 10px; background: #FFFFFF">{{it.text}} <span style="font-size: 12px; color: #6E6A64">{{it.t}}</span></div>
+        </sc-for>
+      </div>
+      <button onClick="{{simulate}}" style="margin-top: auto; font: inherit; font-size: 14px; font-weight: 700; color: #1E1B18; background: #FFFFFF; border: 1px solid #E2DFD9; border-radius: 999px; min-height: 44px; cursor: pointer">▶ จำลอง: จูน Check-in (SSE)</button>
+    </section>
+
+    <!-- M5 + M6 -->
+    <section style="background: #FFFFFF; border: 1.5px dashed #E2DFD9; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 420px; box-sizing: border-box">
+      <span style="align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: #6E6A64; background: #F4F3F0; border-radius: 999px; padding: 4px 10px">M5–M6 · REACTION & PRESENCE</span>
+      <span style="font-size: 14px"><b>แฟน</b> Check-in 📸 · 06:58</span>
+      <div style="height: 120px; border-radius: 16px; background: #F4F3F0; display: flex; align-items: center; justify-content: center; font-size: 40px">🌅</div>
+      <div style="display: flex; gap: 6px">
+        <button onClick="{{react}}" class="{{reactCls}}" key="{{reactKey}}" style="font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 999px; padding: 6px 14px; min-height: 40px; cursor: pointer; background: {{reactBg}}; color: {{reactFg}}">🔥 {{fire}}</button>
+        <span style="font-size: 15px; font-weight: 700; background: #F4F3F0; border-radius: 999px; padding: 6px 14px; display: inline-flex; align-items: center">👏 1</span>
+      </div>
+      <span style="font-size: 12px; color: #6E6A64">กด 🔥 เพื่อให้กำลังใจ · กดซ้ำเพื่อเอาออก</span>
+      <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; background: #F4F3F0; border-radius: 16px; padding: 12px">
+        <span style="position: relative"><span style="width: 36px; height: 36px; border-radius: 11px; background: #E6F0DD; color: #2F5A22; display: flex; align-items: center; justify-content: center; font-weight: 800">ฟ</span><span class="ping" key="{{reactKey}}" style="position: absolute; right: -3px; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #5FA352; border: 2px solid #FFFFFF"></span></span>
+        <span style="font-size: 14px"><b>แฟน</b> ออนไลน์อยู่</span>
+      </div>
+    </section>
+  </div>
+  <span style="font-size: 12px; color: #6E6A64">ถ้าเครื่องเปิด "ลดการเคลื่อนไหว" ไว้ Animation จะถูกตัดออกทั้งหมด เหลือแค่การเปลี่ยนค่า (ตาม PRD 7.1)</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.initial();
+  }
+  initial() {
+    return { done: false, prog: 2, streak: 5, n: 0, jun: false, fire: 2, reacted: false, rn: 0 };
+  }
+  renderVals() {
+    var s = this.state;
+    var self = this;
+    var hit = s.prog >= 3;
+    var A = { f: { i: 'ฟ', bg: '#E6F0DD', fg: '#2F5A22' }, t: { i: 'ต', bg: '#E3ECF8', fg: '#23407E' }, b: { i: 'บ', bg: '#F6E4F4', fg: '#6A1F5A' }, m: { i: 'ม', bg: '#FDE6D2', fg: '#7A3A0E' }, j: { i: 'จ', bg: '#F4F3F0', fg: '#3A3734' } };
+    var done = [A.f, A.t, A.b].map(function (a) { return Object.assign({ cls: '' }, a); });
+    var todo = [A.m, A.j];
+    if (s.jun) { done.push(Object.assign({ cls: 'pop' }, A.j)); todo = [A.m]; }
+    var feed = [
+      { k: 'a', text: '✅ ต้น Check-in', t: '06:31', cls: '' },
+      { k: 'b', text: '🔥 ต้น กดให้ แฟน', t: '07:05', cls: '' }
+    ];
+    if (s.jun) feed.unshift({ k: 'c' + s.n, text: '✅ จูน Check-in', t: 'เมื่อสักครู่', cls: 'slidein' });
+    var confetti = s.done ? ['🎉', '✨', '🔥', '🎊', '✨'].map(function (e, i) { return { e: e, x: (12 + i * 18) + '%', d: (i * 70) + 'ms' }; }) : [];
+    return {
+      prog: s.prog, progKey: 'p' + s.prog, progCls: s.done ? 'bump' : '',
+      streak: s.streak, streakKey: 's' + s.streak, streakCls: s.done ? 'bump' : '',
+      pct: Math.round(s.prog / 3 * 100) + '%', barColor: hit ? '#7FA86E' : '#D9701F', goalHit: hit,
+      btnLabel: s.done ? '✅ ทำแล้ว · แตะเพื่อยกเลิก' : '✓ Check-in วันนี้', btnBg: s.done ? '#5F7F55' : '#D9701F', btnCls: s.done ? 'pop' : '', btnKey: 'b' + (s.done ? 1 : 0),
+      confetti: confetti,
+      checkIn: function () {
+        if (self.state.done) { self.setState({ done: false, prog: 2, streak: 5 }); }
+        else { self.setState({ done: true, prog: 3, streak: 6 }); }
+      },
+      doneCount: s.jun ? 4 : 3, doneKey: 'd' + (s.jun ? 1 : 0), doneList: done, todoList: todo, feed: feed,
+      simulate: function () { self.setState({ jun: !self.state.jun, n: self.state.n + 1 }); },
+      fire: s.fire, reactKey: 'r' + s.rn, reactCls: s.rn ? 'pop' : '', reactBg: s.reacted ? '#2B2622' : '#F4F3F0', reactFg: s.reacted ? '#FFFFFF' : '#1E1B18',
+      react: function () { var r = !self.state.reacted; self.setState({ reacted: r, fire: self.state.fire + (r ? 1 : -1), rn: self.state.rn + 1 }); },
+      reset: function () { self.setState(self.initial()); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ตั้งค่า Club (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+a{color:#B4561A}a:hover{color:#7A3A0E}
+.mut{color:#6E6A64}
+.card{background:#FFFFFF;border:1.5px dashed #E2DFD9;border-radius:24px;padding:24px;box-sizing:border-box}
+.ttl{margin:0;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;border-radius:14px;color:#2B2622;text-decoration:none;font-size:15px}
+.btn{font:inherit;font-size:15px;font-weight:700;color:#FFFFFF;background:#D9701F;border:0;border-radius:999px;min-height:48px;padding:0 22px;cursor:pointer}
+.btn2{font:inherit;font-size:15px;font-weight:700;color:#1E1B18;background:#FFFFFF;border:1px solid #E2DFD9;border-radius:999px;min-height:48px;padding:0 20px;cursor:pointer}
+.in{font:inherit;font-size:15px;color:#1E1B18;background:#F4F3F0;border:1.5px solid transparent;border-radius:16px;min-height:50px;padding:0 16px;box-sizing:border-box;width:100%}
+.lb{font-size:14px;font-weight:700}
+.hint{font-size:13px;color:#6E6A64}
+.f{display:flex;flex-direction:column;gap:8px}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 1160px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 14px; display: flex; flex-wrap: wrap; gap: 20px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
+
+  <nav aria-label="เมนูหลัก" style="flex: 1 1 200px; max-width: 230px; background: #FFFFFF; border-radius: 20px; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px"><span style="width: 34px; height: 34px; border-radius: 11px; background: #FAE7A5; display: flex; align-items: center; justify-content: center; font-size: 18px">🌱</span><span style="font-size: 18px; font-weight: 800">Tiny Habit</span></div>
+    <a class="nav" href="DailyHome.dc.html" style="justify-content: flex-start">🏠 หน้าแรก</a>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; letter-spacing: 0.06em; color: #6E6A64; padding: 0 12px">CLUB ของฉัน</span>
+      <div style="max-height: 236px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px">
+      <a class="nav" href="DailyClub.dc.html" style="background: #FDF1E6; font-weight: 700">🏃 วิ่งเช้า 3 กม.</a>
+      <a class="nav" href="#c2">📚 อ่านหนังสือ</a>
+      <a class="nav" href="#c3">🏋️ ยิมแก๊งออฟฟิศ</a>
+        <a class="nav" href="#c4">💧 ดื่มน้ำ 2 ลิตร</a>
+        <a class="nav" href="#c5">🧘 นั่งสมาธิ 10 นาที</a>
+        <a class="nav" href="#c6">🗣️ ฝึกภาษาญี่ปุ่น</a>
+      </div>
+    </div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px; border-top: 1.5px dashed #E2DFD9; padding-top: 14px">
+      <a href="DailyCreateClub.dc.html" style="font-size: 15px; font-weight: 700; color: #FFFFFF; background: #D9701F; border-radius: 999px; min-height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none">＋ สร้าง Club ใหม่</a>
+      <a href="DailyAccountMenu.dc.html" aria-label="เมนูบัญชี" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: #F4F3F0; color: #1E1B18; text-decoration: none; min-height: 52px; box-sizing: border-box"><span style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; background: #FDE6D2; color: #7A3A0E; display: flex; align-items: center; justify-content: center; font-weight: 800">ม</span><span style="flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0"><b style="font-size: 14px">มายด์</b><span style="font-size: 12px; color: #6E6A64; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">mind@gmail.com</span></span><span aria-hidden="true" style="color: #6E6A64">▴</span></a>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 640px; min-width: 0; padding: 18px 10px 10px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <a href="DailyClub.dc.html" style="font-size: 15px; text-decoration: none; font-weight: 600">‹ 🏃 วิ่งเช้า 3 กม.</a>
+        <h1 style="margin: 0; font-size: 38px; font-weight: 800; letter-spacing: -0.02em">⚙️ ตั้งค่า Club</h1>
+      </div>
+      <span style="font-size: 13px; font-weight: 700; background: #FAE7A5; border-radius: 999px; padding: 6px 14px">👑 เฉพาะ Owner</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch">
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+      <section class="card" style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px">
+        <h2 class="ttl">📝 ข้อมูล Club</h2>
+
+        <!-- Identity: emoji tile + name -->
+        <div style="display: flex; gap: 16px; align-items: center">
+          <button aria-label="เปลี่ยน Emoji" style="position: relative; width: 72px; height: 72px; flex: 0 0 auto; border-radius: 22px; border: 0; background: #FAE7A5; font-size: 36px; cursor: pointer">🏃<span aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; background: #2B2622; color: #FFFFFF; font-size: 12px; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF">✎</span></button>
+          <div class="f" style="flex: 1 1 auto"><label class="lb" for="s-name">ชื่อ Club</label><input class="in" id="s-name" value="วิ่งเช้า 3 กม."></div>
+        </div>
+        <div class="f"><label class="lb" for="s-desc">คำอธิบาย</label><textarea class="in" id="s-desc" rows="2" style="padding: 14px 16px; resize: none">วิ่งรอบสวนก่อนไปทำงาน</textarea></div>
+
+        <div style="border-top: 1.5px dashed #E2DFD9; margin: 2px 0"></div>
+
+        <!-- Goal -->
+        <div class="f" style="gap: 12px">
+          <span class="lb">🎯 เป้าหมาย</span>
+          <div role="radiogroup" aria-label="ประเภทเป้าหมาย" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: #F4F3F0; border-radius: 16px; padding: 5px">
+            <button role="radio" aria-checked="true" style="font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 12px; min-height: 46px; background: #2B2622; color: #FFFFFF; cursor: pointer">☀️ ทุกวัน</button>
+            <button role="radio" aria-checked="false" style="font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 12px; min-height: 46px; background: transparent; color: #3A3734; cursor: pointer">📆 ต่อสัปดาห์</button>
+            <button role="radio" aria-checked="false" style="font: inherit; font-size: 14px; font-weight: 700; border: 0; border-radius: 12px; min-height: 46px; background: transparent; color: #3A3734; cursor: pointer">🗓️ ต่อเดือน</button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; background: #FDF6EC; border-radius: 16px; padding: 14px 16px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 700">
+              <span style="background: #FFFFFF; border-radius: 999px; padding: 5px 12px; color: #6E6A64; text-decoration: line-through">3 ครั้ง/สัปดาห์</span>
+              <span aria-hidden="true">→</span>
+              <span style="background: #2B2622; color: #FFFFFF; border-radius: 999px; padding: 5px 12px">☀️ ทุกวัน</span>
+              <span style="font-size: 13px; font-weight: 600; color: #6B4A12">เริ่ม จ. 30 พ.ย. 2569</span>
+            </div>
+            <span style="font-size: 13px; line-height: 1.6; color: #6B4A12">สัปดาห์นี้ยังนับแบบเดิมจนถึงวันอาทิตย์ แล้ว Streak จะเริ่มนับใหม่เป็นรายวัน เพื่อนใน Club จะเห็นการเปลี่ยนแปลงนี้ด้วย</span>
+          </div>
+        </div>
+        <button class="btn" style="align-self: flex-end; margin-top: auto">บันทึก</button>
+      </section>
+
+      </div>
+      <div style="flex: 1 1 380px; min-width: 0; min-height: 560px; contain: size; display: flex; flex-direction: column; gap: 18px">
+      <section style="flex: 0 0 auto; background: #FAE7A5; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden">
+        <h2 class="ttl">🔗 Invite Link</h2>
+        <div style="display: flex; gap: 8px; background: #FFFFFF; border-radius: 999px; padding: 6px 6px 6px 16px; align-items: center">
+          <label for="s-link" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Invite Link</label>
+          <input id="s-link" readonly value="tinyhabit.club/j/8kQ2vX9pLm" style="flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; border: 0; background: transparent; color: #1E1B18">
+          <button class="btn" style="flex: 0 0 auto; background: #2B2622; min-height: 42px">คัดลอก</button>
+        </div>
+        <span style="font-size: 14px; color: #4A3E1A">👥 สมาชิกทุกคนคัดลอกได้ · ใครมีลิงก์ก็เข้าได้ทันที</span>
+        <div style="border-top: 1.5px dashed #E3C870; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+          <span style="font-size: 14px; flex: 1 1 200px">ลิงก์หลุดไปที่อื่น? รีเซ็ตแล้วลิงก์เดิมใช้ไม่ได้ทันที</span>
+          <button class="btn2">🔄 รีเซ็ตลิงก์</button>
+        </div>
+      </section>
+
+      <section class="card" style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px">
+        <h2 class="ttl">👥 สมาชิก <span class="mut" style="font-size: 14px; font-weight: 600">12/30</span></h2>
+        <div style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-right: 6px">
+        <sc-for list="{{members}}" as="m" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 6px 0">
+            <span style="width: 42px; height: 42px; border-radius: 13px; background: {{m.bg}}; color: {{m.fg}}; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto">{{m.i}}</span>
+            <div style="flex: 1 1 auto; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 700">{{m.name}}</span><span class="hint">{{m.meta}}</span></div>
+            <sc-if value="{{m.removable}}" hint-placeholder-val="{{ true }}"><button style="font: inherit; font-size: 13px; font-weight: 700; color: #B42318; background: #FDF1F0; border: 0; border-radius: 999px; min-height: 38px; padding: 0 14px; cursor: pointer">ลบออก</button></sc-if>
+          </div>
+        </sc-for>
+        </div>
+      </section>
+
+      </div>
+    </div>
+
+    <!-- Delete club -->
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <section style="background: #FDF1F0; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 class="ttl" style="color: #8A1C12">🗑️ ลบ Club</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.6">ข้อมูลทั้งหมดจะถูกลบถาวร ทั้ง Check-in, รูป, Reaction และ Chat สมาชิกที่เปิดอยู่จะถูกพากลับหน้าแรกทันที</p>
+        <div class="f"><label class="lb" for="s-confirm">พิมพ์ชื่อ Club เพื่อยืนยัน</label><input class="in" id="s-confirm" placeholder="วิ่งเช้า 3 กม." style="background: #FFFFFF"></div>
+        <button class="btn" style="align-self: flex-start; background: #C2413C">ลบ Club ถาวร</button>
+        <span class="hint">💡 Owner ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน</span>
+      </section>
+    </div>
+  </main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      members: [
+        { i: 'ม', name: 'มายด์ (คุณ)', meta: '👑 Owner', removable: false, bg: '#FDE6D2', fg: '#7A3A0E' },
+        { i: 'ฟ', name: 'แฟน', meta: 'เข้าร่วม พฤ. 1 ต.ค. 2569', removable: true, bg: '#E6F0DD', fg: '#2F5A22' },
+        { i: 'ต', name: 'ต้น', meta: 'เข้าร่วม ส. 3 ต.ค. 2569', removable: true, bg: '#E3ECF8', fg: '#23407E' },
+        { i: 'บ', name: 'บีม', meta: 'เข้าร่วม อา. 22 พ.ย. 2569', removable: true, bg: '#F6E4F4', fg: '#6A1F5A' },
+        { i: 'จ', name: 'จูน', meta: 'เข้าร่วม จ. 12 ต.ค. 2569', removable: true, bg: '#F4F3F0', fg: '#3A3734' },
+        { i: "ป", name: "ปอนด์", meta: "เข้าร่วม อ. 13 ต.ค. 2569", removable: true, bg: "#E6F0DD", fg: "#2F5A22" },
+        { i: "น", name: "นิว", meta: "เข้าร่วม พฤ. 15 ต.ค. 2569", removable: true, bg: "#E3ECF8", fg: "#23407E" },
+        { i: "แ", name: "แพร", meta: "เข้าร่วม อ. 20 ต.ค. 2569", removable: true, bg: "#F6E4F4", fg: "#6A1F5A" },
+        { i: "ก", name: "กาย", meta: "เข้าร่วม จ. 2 พ.ย. 2569", removable: true, bg: "#FDE6D2", fg: "#7A3A0E" },
+        { i: "อ", name: "เอิร์ธ", meta: "เข้าร่วม อา. 8 พ.ย. 2569", removable: true, bg: "#F4F3F0", fg: "#3A3734" },
+        { i: "ฝ", name: "ฝน", meta: "เข้าร่วม อา. 15 พ.ย. 2569", removable: true, bg: "#E6F0DD", fg: "#2F5A22" },
+        { i: "บ", name: "เบล", meta: "เข้าร่วม ส. 21 พ.ย. 2569", removable: true, bg: "#E3ECF8", fg: "#23407E" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

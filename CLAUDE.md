@@ -59,4 +59,10 @@ pnpm lint:web
 pnpm typecheck:web
 ```
 
-คำสั่งของ `apps/api` และ Docker Compose จะเพิ่มเมื่อ scaffold เสร็จ
+```bash
+cp .env.example .env        # ครั้งแรกครั้งเดียว
+docker compose up -d --wait # Postgres (port 5433) — Storage สำหรับ dev ยังค้างอยู่ ดู issue 001
+docker compose down -v      # ล้างข้อมูลทั้งหมด
+```
+
+คำสั่งของ `apps/api` จะเพิ่มเมื่อ scaffold เสร็จ
