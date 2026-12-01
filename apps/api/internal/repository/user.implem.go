@@ -1,0 +1,54 @@
+package repository
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
+
+	"tiny-habit-club/api/models"
+)
+
+type userRepository struct{ db *gorm.DB }
+
+// NewUserRepository returns the Postgres-backed UserRepository.
+func NewUserRepository(db *gorm.DB) UserRepository {
+	return &userRepository{db: db}
+}
+
+func (r *userRepository) Create(ctx context.Context, u *models.User) error {
+	return mapErr(r.db.WithContext(ctx).Create(u).Error)
+}
+
+// FindByEmail matches case-insensitively (email is CITEXT).
+func (r *userRepository) FindByEmail(ctx context.Context, email string) (*models.User, error) {
+	var u models.User
+	if err := r.db.WithContext(ctx).Where("email = ?", email).First(&u).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return &u, nil
+}
+
+func (r *userRepository) FindByID(ctx context.Context, id uint) (*models.User, error) {
+	var u models.User
+	if err := r.db.WithContext(ctx).First(&u, id).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return &u, nil
+}
+
+// mapErr turns driver errors into repository sentinel errors.
+func mapErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrNotFound
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+		return ErrDuplicate
+	}
+	return err
+}

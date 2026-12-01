@@ -12,6 +12,7 @@ import (
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/routers"
+	"tiny-habit-club/api/shared/middlewares"
 	"tiny-habit-club/api/shared/utils"
 )
 
@@ -29,14 +30,23 @@ func newServeCmd() *cobra.Command {
 					utils.NewSystemClock,
 					// repositories
 					repository.NewHealthRepository,
+					repository.NewUserRepository,
+					repository.NewSessionRepository,
+					repository.NewLoginAttemptRepository,
 					// usecases
 					usecase.NewHealthUsecase,
+					usecase.NewAuthUsecase,
+					// middleware
+					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
+					middlewares.NewRequireAuth,
 					// handlers
 					handler.NewHealthHandler,
+					handler.NewAuthHandler,
 				),
 				fx.Invoke(
 					apidocs.Register,
 					routers.RegisterHealthRoutes,
+					routers.RegisterAuthRoutes,
 					httpserver.Start,
 				),
 			).Run()

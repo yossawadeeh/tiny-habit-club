@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS login_locks;
+DROP TABLE IF EXISTS login_failures;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;

@@ -19,8 +19,12 @@ type Config struct {
 	// Location is the single timezone of the whole system (PRD BR-T).
 	Location *time.Location
 	DocsPath string // empty disables the API docs UI
-	DB       DBConfig
-	Storage  StorageConfig
+	// JWTSecret signs access tokens. Required outside development.
+	JWTSecret []byte
+	// CookieSecure marks auth cookies Secure (HTTPS only). Off only in development.
+	CookieSecure bool
+	DB           DBConfig
+	Storage      StorageConfig
 }
 
 // DBConfig holds Postgres connection settings.
@@ -101,11 +105,24 @@ func FromEnv(get func(string) string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid DB_PORT: %w", err)
 	}
+	appEnv := withDefault(get("APP_ENV"), "development")
+	secret := get("JWT_SECRET")
+	if secret == "" {
+		if appEnv != "development" && appEnv != "test" {
+			return nil, fmt.Errorf("JWT_SECRET is required when APP_ENV=%s", appEnv)
+		}
+		secret = "dev-only-insecure-jwt-secret-change-me"
+	}
+	if len(secret) < 32 {
+		return nil, fmt.Errorf("JWT_SECRET must be at least 32 characters")
+	}
 	return &Config{
-		AppEnv:   withDefault(get("APP_ENV"), "development"),
-		HTTPPort: httpPort,
-		Location: loc,
-		DocsPath: withDefault(get("API_DOCS_PATH"), "/api/docs"),
+		AppEnv:       appEnv,
+		JWTSecret:    []byte(secret),
+		CookieSecure: appEnv != "development" && appEnv != "test",
+		HTTPPort:     httpPort,
+		Location:     loc,
+		DocsPath:     withDefault(get("API_DOCS_PATH"), "/api/docs"),
 		DB: DBConfig{
 			Host:     withDefault(get("DB_HOST"), "localhost"),
 			Port:     dbPort,

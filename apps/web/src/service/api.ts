@@ -32,7 +32,7 @@ let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshSession(): Promise<boolean> {
   refreshPromise ??= axios
-    // SEAM: point at your backend's cookie-refresh endpoint.
+    // Backend refresh endpoint: POST /api/auth/refresh (issue 005).
     .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
     .then(() => true)
     .catch(() => false)
@@ -42,15 +42,26 @@ async function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
+const PUBLIC_PATHS = ["/", "/login", "/register"];
+
 function onSessionExpired(): void {
-  // SEAM: route to the login screen once the app has an auth flow,
-  // e.g. window.location.assign("/login").
+  // Session is dead (refresh failed): go to login and come back afterwards (US-1.2 AC5).
+  const { pathname, search } = window.location;
+  if (PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/join/")) return;
+  window.location.assign(`/login?next=${encodeURIComponent(pathname + search)}`);
 }
 
 api.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
     if (!axios.isAxiosError(error) || error.response?.status !== 401 || !error.config) {
+      throw error;
+    }
+    // Wrong credentials on the login form are a 401 too, but not an expired session.
+    if (
+      error.config.url?.startsWith("/auth/login") ||
+      error.config.url?.startsWith("/auth/register")
+    ) {
       throw error;
     }
     // 401 = session cookie expired (403 is authorization): refresh once,

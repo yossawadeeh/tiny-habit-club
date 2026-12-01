@@ -2,6 +2,9 @@ import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/app-layout";
 import { PagePlaceholder } from "@/components/page-placeholder";
 import { ToastProvider } from "@/components/toast";
+import { RequireAuth } from "@/features/auth";
+import { LoginPage } from "@/pages/login-page";
+import { RegisterPage } from "@/pages/register-page";
 
 /**
  * Multi-page app on plain Vite → react-router (routing-decision.md case 3).
@@ -26,12 +29,12 @@ export function AppRoutes() {
           index
           element={<PagePlaceholder title="Tiny Habit Club" issue="Landing (สัปดาห์ 5–6)" />}
         />
-        <Route path="login" element={<PagePlaceholder title="เข้าสู่ระบบ" issue="004" />} />
-        <Route path="register" element={<PagePlaceholder title="สมัครสมาชิก" issue="004" />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
         <Route path="join/:token" element={<PagePlaceholder title="เข้าร่วม Club" issue="010" />} />
       </Route>
 
-      {/* signed in — the auth guard is added in issue 004 */}
+      {/* signed in — RequireAuth sends guests to /login?next=… (US-1.2 AC5) */}
       <Route element={<SignedInShell />}>
         <Route path="home" element={<PagePlaceholder title="หน้าแรก" issue="008" />} />
         <Route path="clubs/new" element={<PagePlaceholder title="สร้าง Club" issue="008" />} />
@@ -71,8 +74,10 @@ function PublicShell() {
 
 function SignedInShell() {
   return (
-    <AppLayout>
-      <Outlet />
-    </AppLayout>
+    <RequireAuth>
+      <AppLayout>
+        <Outlet />
+      </AppLayout>
+    </RequireAuth>
   );
 }

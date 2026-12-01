@@ -1,23 +1,27 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "@/app";
+import { renderWithProviders } from "@/test-utils";
+import { makeApiError } from "@/service/api-error";
 
-afterEach(cleanup);
+const { getMock } = vi.hoisted(() => ({ getMock: vi.fn() }));
+vi.mock("@/service/api", () => ({ api: { get: getMock, post: vi.fn() } }));
 
-function renderAt(path: string) {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <AppRoutes />
-    </MemoryRouter>,
-  );
-}
+const me = { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null };
+
+beforeEach(() => {
+  getMock.mockResolvedValue({ data: { success: true, data: me } });
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
 
 describe("signed-in layout", () => {
-  it("has the desktop sidebar and the 3-button mobile bar", () => {
-    renderAt("/home");
-    expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+  it("has the desktop sidebar and the 3-button mobile bar", async () => {
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    expect(await screen.findByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
     const bottom = screen.getByRole("navigation", { name: "เมนูล่าง" });
     expect(bottom.querySelectorAll("a")).toHaveLength(3);
     expect(bottom.textContent).toContain("หน้าแรก");
@@ -25,18 +29,18 @@ describe("signed-in layout", () => {
     expect(bottom.textContent).toContain("บัญชี");
   });
 
-  it("marks the current page in the sidebar", () => {
-    renderAt("/home");
-    const sidebar = screen.getByRole("navigation", { name: "เมนูหลัก" });
-    const current = sidebar.querySelector('[aria-current="page"]');
-    expect(current?.textContent).toContain("หน้าแรก");
+  it("marks the current page in the sidebar", async () => {
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    const sidebar = await screen.findByRole("navigation", { name: "เมนูหลัก" });
+    expect(sidebar.querySelector('[aria-current="page"]')?.textContent).toContain("หน้าแรก");
   });
 });
 
 describe("public pages", () => {
-  it("renders login without the app navigation", () => {
-    renderAt("/login");
-    expect(screen.getByRole("heading", { name: "เข้าสู่ระบบ" })).toBeTruthy();
+  it("renders login without the app navigation", async () => {
+    getMock.mockRejectedValue(makeApiError(401, "UNAUTHENTICATED", "x"));
+    renderWithProviders(<AppRoutes />, { path: "/login" });
+    expect(await screen.findByRole("heading", { name: "เข้าสู่ระบบ" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "เมนูหลัก" })).toBeNull();
   });
 });
