@@ -47,7 +47,7 @@ type authUsecase struct {
 	attempts repository.LoginAttemptRepository
 	clock    utils.Clock
 	revoked  *events.SessionRevocations
-	secret   []byte
+	tokens   TokenIssuer
 	// dummyHash is verified against when the email doesn't exist, so a wrong
 	// email takes as long as a wrong password (no account enumeration by timing).
 	dummyHash string
@@ -61,12 +61,13 @@ func NewAuthUsecase(
 	attempts repository.LoginAttemptRepository,
 	clock utils.Clock,
 	revoked *events.SessionRevocations,
+	tokens TokenIssuer,
 ) (AuthUsecase, error) {
 	dummy, err := utils.HashPassword("dummy-password-for-timing")
 	if err != nil {
 		return nil, err
 	}
-	return &authUsecase{users: users, sessions: sessions, attempts: attempts, clock: clock, revoked: revoked, secret: cfg.JWTSecret, dummyHash: dummy}, nil
+	return &authUsecase{users: users, sessions: sessions, attempts: attempts, clock: clock, revoked: revoked, tokens: tokens, dummyHash: dummy}, nil
 }
 
 // ValidatePassword enforces US-1.1 AC3 length (counted in characters).
@@ -204,7 +205,7 @@ func (u *authUsecase) startSession(ctx context.Context, user *models.User, userA
 	if err := u.sessions.Create(ctx, s); err != nil {
 		return nil, apperror.Internal(err)
 	}
-	access, err := utils.SignAccessToken(u.secret, user.PublicID, s.PublicID, now, constants.AccessTokenTTL)
+	access, err := u.tokens.IssueAccess(s.PublicID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -216,11 +217,11 @@ func (u *authUsecase) Authenticate(ctx context.Context, accessToken string) (uti
 		return utils.Principal{}, ErrUnauthenticated
 	}
 	now := u.clock.Now()
-	claims, err := utils.ParseAccessToken(u.secret, accessToken, now)
+	sessionID, err := u.tokens.ParseAccess(accessToken)
 	if err != nil {
 		return utils.Principal{}, ErrUnauthenticated
 	}
-	s, err := u.sessions.FindByPublicID(ctx, claims.SessionID)
+	s, err := u.sessions.FindByPublicID(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return utils.Principal{}, ErrUnauthenticated
@@ -231,7 +232,7 @@ func (u *authUsecase) Authenticate(ctx context.Context, accessToken string) (uti
 		return utils.Principal{}, ErrUnauthenticated
 	}
 	user, err := u.users.FindByID(ctx, s.UserID)
-	if err != nil || user.PublicID != claims.Subject {
+	if err != nil {
 		return utils.Principal{}, ErrUnauthenticated
 	}
 	if now.Sub(s.LastUsedAt) >= sessionTouchInterval {
@@ -290,7 +291,7 @@ func (u *authUsecase) Refresh(ctx context.Context, refreshToken string) (*AuthRe
 	if err := u.sessions.Touch(ctx, s.ID, now); err != nil {
 		return nil, apperror.Internal(err)
 	}
-	access, err := utils.SignAccessToken(u.secret, user.PublicID, s.PublicID, now, constants.AccessTokenTTL)
+	access, err := u.tokens.IssueAccess(s.PublicID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -313,12 +314,13 @@ func (u *authUsecase) Logout(ctx context.Context, accessToken, refreshToken stri
 	return nil
 }
 
-// sessionFromTokens finds the session from the access token (even if expired,
-// as long as the signature is ours) or else from the refresh token.
+// sessionFromTokens finds the session from a valid access token, or else from
+// the refresh token (its cookie is sent to /api/auth/logout, so logout works
+// after the access token expired).
 func (u *authUsecase) sessionFromTokens(ctx context.Context, accessToken, refreshToken string) (*models.Session, error) {
 	if accessToken != "" {
-		if claims, err := utils.ParseAccessTokenIgnoringExpiry(u.secret, accessToken); err == nil {
-			s, err := u.sessions.FindByPublicID(ctx, claims.SessionID)
+		if sessionID, err := u.tokens.ParseAccess(accessToken); err == nil {
+			s, err := u.sessions.FindByPublicID(ctx, sessionID)
 			if err == nil {
 				return s, nil
 			}

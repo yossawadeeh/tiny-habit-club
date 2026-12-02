@@ -1,8 +1,8 @@
 import axios, { AxiosError, AxiosHeaders } from "axios";
 
-/** Error envelope returned by the API (shared/response in apps/api). */
+/** Error envelope returned by the API (go-banana engine/base, ADR 0003). */
 interface ApiErrorBody {
-  success: false;
+  apiVersion?: string;
   error?: { code: string; message: string };
 }
 
@@ -47,7 +47,7 @@ export function makeApiError(status: number, code: string, message: string): Axi
     statusText: "",
     headers: {},
     config,
-    data: { success: false, error: { code, message } },
+    data: { apiVersion: "1.0.0", error: { code, message } },
   });
 }
 

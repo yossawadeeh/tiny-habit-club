@@ -41,7 +41,7 @@ func newAuthEnv(t *testing.T) *authEnv {
 		attempts:    newFakeAttempts(),
 		revocations: events.NewSessionRevocations(),
 	}
-	env.uc, err = usecase.NewAuthUsecase(cfg, env.users, env.sessions, env.attempts, env.clock, env.revocations)
+	env.uc, err = usecase.NewAuthUsecase(cfg, env.users, env.sessions, env.attempts, env.clock, env.revocations, fakeTokens{clock: env.clock, key: "test-key"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestAuthenticateRejectsTamperedAndForeignTokens(t *testing.T) {
 			t.Fatalf("token %q: got %v, want UNAUTHENTICATED", tok, err)
 		}
 	}
-	foreign, _ := utils.SignAccessToken([]byte(strings.Repeat("z", 40)), res.User.PublicID, "sid", e.clock.Now(), time.Hour)
+	foreign, _ := fakeTokens{clock: e.clock, key: "another-key"}.IssueAccess("sid")
 	if _, err := e.uc.Authenticate(ctx, foreign); !errors.Is(err, usecase.ErrUnauthenticated) {
 		t.Fatalf("token signed with another secret accepted: %v", err)
 	}

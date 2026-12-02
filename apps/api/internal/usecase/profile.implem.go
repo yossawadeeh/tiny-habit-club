@@ -3,8 +3,9 @@ package usecase
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
+
+	"go.uber.org/zap"
 
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
@@ -31,11 +32,12 @@ type profileUsecase struct {
 	limits  repository.RateLimitRepository
 	storage storage.Storage
 	clock   utils.Clock
+	log     *zap.Logger
 }
 
 // NewProfileUsecase returns the ProfileUsecase.
-func NewProfileUsecase(users repository.UserRepository, limits repository.RateLimitRepository, st storage.Storage, clock utils.Clock) ProfileUsecase {
-	return &profileUsecase{users: users, limits: limits, storage: st, clock: clock}
+func NewProfileUsecase(users repository.UserRepository, limits repository.RateLimitRepository, st storage.Storage, clock utils.Clock, log *zap.Logger) ProfileUsecase {
+	return &profileUsecase{users: users, limits: limits, storage: st, clock: clock, log: log}
 }
 
 func (u *profileUsecase) UpdateDisplayName(ctx context.Context, userID uint, name string) (*models.User, error) {
@@ -135,6 +137,6 @@ func (u *profileUsecase) reload(ctx context.Context, userID uint) (*models.User,
 // orphan object (cleanup job later), so it is logged, not returned.
 func (u *profileUsecase) deleteQuietly(ctx context.Context, key string) {
 	if err := u.storage.Delete(ctx, key); err != nil {
-		slog.Warn("orphan storage object", "key", key, "err", err)
+		u.log.Warn("orphan storage object", zap.String("key", key), zap.Error(err))
 	}
 }

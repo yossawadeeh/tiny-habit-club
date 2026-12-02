@@ -5,42 +5,48 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres" // driver
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"go.uber.org/fx"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
 	"tiny-habit-club/api/infrastructure/config"
+	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/migrations"
 )
 
-// NewGormDB opens the database. Connection failures at startup are not fatal:
-// the app starts and /health reports the problem, so a DB outage is visible
-// instead of a crash loop.
-func NewGormDB(lc fx.Lifecycle, cfg *config.Config) (*gorm.DB, error) {
+// NewDB opens the database (banana repo/plugin-postgres). Connection failures
+// at startup are not fatal: the app starts and /health reports the problem,
+// so a DB outage is visible instead of a crash loop.
+func NewDB(lc fx.Lifecycle, cfg *config.Config) (*repo.DB, error) {
 	db, err := Open(cfg)
 	if err != nil {
 		return nil, err
 	}
-	lc.Append(fx.Hook{OnStop: func(context.Context) error {
-		sqlDB, err := db.DB()
-		if err != nil {
-			return err
-		}
-		return sqlDB.Close()
-	}})
+	lc.Append(fx.Hook{OnStop: func(context.Context) error { return db.Close() }})
 	return db, nil
 }
 
-// Open creates a *gorm.DB without lifecycle hooks (CLI commands, tests).
-func Open(cfg *config.Config) (*gorm.DB, error) {
-	db, err := gorm.Open(postgres.Open(cfg.DB.DSN(cfg.Location.String())), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Warn),
-		// Don't fail startup when the DB is down; /health reports it instead.
+// Open creates a *repo.DB without lifecycle hooks (CLI commands, tests).
+func Open(cfg *config.Config) (*repo.DB, error) {
+	db, err := repo.OpenPostgres(repo.PostgresConfig{
+		Host:     cfg.DB.Host,
+		Port:     strconv.Itoa(cfg.DB.Port),
+		User:     cfg.DB.User,
+		Password: cfg.DB.Password,
+		DBName:   cfg.DB.Name,
+		SSLMode:  cfg.DB.SSLMode,
+		// TimeZone left empty on purpose: the banana template URL-encodes it
+		// ("Asia%2FBangkok"), which Postgres rejects (see issue 011 Notes).
+		// The app doesn't rely on the DB session timezone: timestamptz values
+		// are absolute instants, and DATE columns are compared with dates
+		// already computed in cfg.Location (BR-T).
+	}, &gorm.Config{
+		Logger:               logger.Default.LogMode(logger.Warn),
 		DisableAutomaticPing: true,
 	})
 	if err != nil {

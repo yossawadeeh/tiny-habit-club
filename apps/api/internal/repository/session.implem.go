@@ -4,54 +4,46 @@ import (
 	"context"
 	"time"
 
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/models"
 )
 
-type sessionRepository struct{ db *gorm.DB }
+type sessionRepository struct {
+	sessions *repo.Repository[models.Session]
+}
 
 // NewSessionRepository returns the Postgres-backed SessionRepository.
-func NewSessionRepository(db *gorm.DB) SessionRepository {
-	return &sessionRepository{db: db}
+func NewSessionRepository(db *repo.DB) SessionRepository {
+	return &sessionRepository{sessions: repo.New[models.Session](db)}
 }
 
 func (r *sessionRepository) Create(ctx context.Context, s *models.Session) error {
-	return mapErr(r.db.WithContext(ctx).Create(s).Error)
+	return mapErr(r.sessions.Create(ctx, s))
 }
 
 func (r *sessionRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Session, error) {
-	var s models.Session
-	if err := r.db.WithContext(ctx).Where("public_id = ?", publicID).First(&s).Error; err != nil {
-		return nil, mapErr(err)
-	}
-	return &s, nil
+	s, err := r.sessions.First(ctx, where("public_id = ?", publicID))
+	return s, mapErr(err)
 }
 
 func (r *sessionRepository) FindByRefreshHash(ctx context.Context, hash string) (*models.Session, error) {
-	var s models.Session
-	if err := r.db.WithContext(ctx).Where("refresh_token_hash = ?", hash).First(&s).Error; err != nil {
-		return nil, mapErr(err)
-	}
-	return &s, nil
+	s, err := r.sessions.First(ctx, where("refresh_token_hash = ?", hash))
+	return s, mapErr(err)
 }
 
 func (r *sessionRepository) Touch(ctx context.Context, id uint, at time.Time) error {
-	return r.db.WithContext(ctx).Model(&models.Session{}).
-		Where("id = ? AND revoked_at IS NULL", id).
-		Update("last_used_at", at).Error
+	return r.sessions.Query(ctx).Where("id = ? AND revoked_at IS NULL", id).Update("last_used_at", at).Error
 }
 
 func (r *sessionRepository) Revoke(ctx context.Context, id uint, at time.Time) error {
-	return r.db.WithContext(ctx).Model(&models.Session{}).
-		Where("id = ? AND revoked_at IS NULL", id).
-		Update("revoked_at", at).Error
+	return r.sessions.Query(ctx).Where("id = ? AND revoked_at IS NULL", id).Update("revoked_at", at).Error
 }
 
 func (r *sessionRepository) RevokeAllExcept(ctx context.Context, userID, keepID uint, at time.Time) ([]string, error) {
 	var revoked []models.Session
-	err := r.db.WithContext(ctx).Model(&revoked).
+	err := r.sessions.DB().Conn(ctx).Model(&revoked).
 		Clauses(clause.Returning{Columns: []clause.Column{{Name: "public_id"}}}).
 		Where("user_id = ? AND id <> ? AND revoked_at IS NULL", userID, keepID).
 		Update("revoked_at", at).Error
@@ -65,31 +57,30 @@ func (r *sessionRepository) RevokeAllExcept(ctx context.Context, userID, keepID 
 	return ids, nil
 }
 
-type loginAttemptRepository struct{ db *gorm.DB }
+type loginAttemptRepository struct {
+	failures *repo.Repository[models.LoginFailure]
+	locks    *repo.Repository[models.LoginLock]
+}
 
 // NewLoginAttemptRepository returns the Postgres-backed LoginAttemptRepository.
-func NewLoginAttemptRepository(db *gorm.DB) LoginAttemptRepository {
-	return &loginAttemptRepository{db: db}
+func NewLoginAttemptRepository(db *repo.DB) LoginAttemptRepository {
+	return &loginAttemptRepository{failures: repo.New[models.LoginFailure](db), locks: repo.New[models.LoginLock](db)}
 }
 
 func (r *loginAttemptRepository) RecordFailure(ctx context.Context, email string, at time.Time) error {
-	return r.db.WithContext(ctx).Create(&models.LoginFailure{Email: email, FailedAt: at}).Error
+	return r.failures.Create(ctx, &models.LoginFailure{Email: email, FailedAt: at})
 }
 
 func (r *loginAttemptRepository) CountFailuresSince(ctx context.Context, email string, since time.Time) (int64, error) {
-	var n int64
-	err := r.db.WithContext(ctx).Model(&models.LoginFailure{}).
-		Where("email = ? AND failed_at > ?", email, since).Count(&n).Error
-	return n, err
+	return r.failures.Count(ctx, where("email = ? AND failed_at > ?", email, since))
 }
 
 func (r *loginAttemptRepository) ClearFailures(ctx context.Context, email string) error {
-	return r.db.WithContext(ctx).Where("email = ?", email).Delete(&models.LoginFailure{}).Error
+	return r.failures.Query(ctx).Where("email = ?", email).Delete(&models.LoginFailure{}).Error
 }
 
 func (r *loginAttemptRepository) LockedUntil(ctx context.Context, email string) (*time.Time, error) {
-	var l models.LoginLock
-	err := r.db.WithContext(ctx).Where("email = ?", email).First(&l).Error
+	l, err := r.locks.First(ctx, where("email = ?", email))
 	if err != nil {
 		if mapErr(err) == ErrNotFound {
 			return nil, nil
@@ -100,12 +91,12 @@ func (r *loginAttemptRepository) LockedUntil(ctx context.Context, email string) 
 }
 
 func (r *loginAttemptRepository) SetLock(ctx context.Context, email string, until time.Time) error {
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+	return r.locks.DB().Conn(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "email"}},
 		DoUpdates: clause.AssignmentColumns([]string{"locked_until"}),
 	}).Create(&models.LoginLock{Email: email, LockedUntil: until}).Error
 }
 
 func (r *loginAttemptRepository) ClearLock(ctx context.Context, email string) error {
-	return r.db.WithContext(ctx).Where("email = ?", email).Delete(&models.LoginLock{}).Error
+	return r.locks.Query(ctx).Where("email = ?", email).Delete(&models.LoginLock{}).Error
 }

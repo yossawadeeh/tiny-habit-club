@@ -1,4 +1,5 @@
 import { api } from "@/service/api";
+import type { ItemEnvelope, ItemsEnvelope } from "@/service/envelope";
 import type { ClubForm } from "../utils/club-schema";
 import type { Goal } from "../utils/goal";
 
@@ -22,24 +23,22 @@ export interface ClubList {
   maxClubs: number;
 }
 
-interface Envelope<T> {
-  success: true;
-  data: T;
-}
+/** A user can be in at most 20 clubs (BR-M3). */
+export const MAX_CLUBS = 20;
 
 export async function listClubs(): Promise<ClubList> {
-  const res = await api.get<Envelope<ClubList>>("/clubs");
-  return res.data.data;
+  const res = await api.get<ItemsEnvelope<Club>>("/clubs");
+  return { clubs: res.data.data.items, maxClubs: MAX_CLUBS };
 }
 
 export async function getClub(id: string): Promise<Club> {
-  const res = await api.get<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}`);
-  return res.data.data;
+  const res = await api.get<ItemEnvelope<Club>>(`/clubs/${encodeURIComponent(id)}`);
+  return res.data.data.item;
 }
 
 export async function createClub(input: ClubForm): Promise<Club> {
-  const res = await api.post<Envelope<Club>>("/clubs", input);
-  return res.data.data;
+  const res = await api.post<ItemEnvelope<Club>>("/clubs", input);
+  return res.data.data.item;
 }
 
 export interface ClubInfoInput {
@@ -49,16 +48,16 @@ export interface ClubInfoInput {
 }
 
 export async function updateClub(id: string, input: ClubInfoInput): Promise<Club> {
-  const res = await api.patch<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}`, input);
-  return res.data.data;
+  const res = await api.patch<ItemEnvelope<Club>>(`/clubs/${encodeURIComponent(id)}`, input);
+  return res.data.data.item;
 }
 
 export async function changeGoal(
   id: string,
   input: { goalType: Goal["type"]; goalTarget: number },
 ): Promise<Club> {
-  const res = await api.put<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}/goal`, input);
-  return res.data.data;
+  const res = await api.put<ItemEnvelope<Club>>(`/clubs/${encodeURIComponent(id)}/goal`, input);
+  return res.data.data.item;
 }
 
 export interface InvitePreview {
@@ -73,16 +72,16 @@ export interface InvitePreview {
 }
 
 export async function previewInvite(token: string): Promise<InvitePreview> {
-  const res = await api.get<Envelope<InvitePreview>>(`/invites/${encodeURIComponent(token)}`);
-  return res.data.data;
+  const res = await api.get<ItemEnvelope<InvitePreview>>(`/invites/${encodeURIComponent(token)}`);
+  return res.data.data.item;
 }
 
 export async function joinClub(token: string): Promise<Club> {
-  const res = await api.post<Envelope<Club>>(`/invites/${encodeURIComponent(token)}/join`);
-  return res.data.data;
+  const res = await api.post<ItemEnvelope<Club>>(`/invites/${encodeURIComponent(token)}/join`);
+  return res.data.data.item;
 }
 
 export async function resetInvite(id: string): Promise<Club> {
-  const res = await api.post<Envelope<Club>>(`/clubs/${encodeURIComponent(id)}/invite/reset`);
-  return res.data.data;
+  const res = await api.post<ItemEnvelope<Club>>(`/clubs/${encodeURIComponent(id)}/invite/reset`);
+  return res.data.data.item;
 }

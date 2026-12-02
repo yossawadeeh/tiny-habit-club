@@ -13,12 +13,12 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 
 ## Stack (ADR 0001)
 
-| ส่วน      | ที่อยู่                            | เทคโนโลยี                                                                   |
-| -------- | ------------------------------ | -------------------------------------------------------------------------- |
-| Frontend | `apps/web`                     | React + Vite + TanStack Query + Tailwind (ตาม skill `frontend-module`)     |
-| Backend  | `apps/api`                     | Go: cobra + fx + gin + gorm (ตาม skill `backend-module`)                   |
-| DB       | Docker Compose                 | PostgreSQL                                                                 |
-| Storage  | `apps/api/third-party/storage` | S3 API: prod = AWS S3 · test = `gofakes3` · dev server รอตัดสินใจ (ADR 0002) |
+| ส่วน      | ที่อยู่                            | เทคโนโลยี                                                                              |
+| -------- | ------------------------------ | ------------------------------------------------------------------------------------- |
+| Frontend | `apps/web`                     | React + Vite + TanStack Query + Tailwind (ตาม skill `frontend-module`)                |
+| Backend  | `apps/api`                     | Go: cobra + fx + **go-banana** (`internal/engine`, `internal/repo`) + gorm — ADR 0003 |
+| DB       | Docker Compose                 | PostgreSQL                                                                            |
+| Storage  | `apps/api/third-party/storage` | S3 API: prod = AWS S3 · test = `gofakes3` · dev server รอตัดสินใจ (ADR 0002)            |
 
 ## ข้อบังคับที่ห้ามพลาด
 
@@ -42,6 +42,17 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `develop` ลบ Branch และตั้งสถานะ `done`
 
 กติกา: `in-progress` ได้ทีละ 1 Issue · PRD ไม่ชัดและกระทบสิ่งที่ผู้ใช้เห็น → หยุดถาม · เป็นรายละเอียดทางเทคนิค → ตัดสินใจเองแล้วจดไว้ใน Notes · เจองานนอก Scope → สร้าง Issue ใหม่ ห้ามทำแทรก
+
+## go-banana (ADR 0003)
+
+- **ก่อนเขียนโค้ด infra ใหม่ ให้ดู `banana list` ก่อน** ถ้ามี template อยู่แล้วให้ใช้ของทีม ไม่เขียนเอง
+- ติดตั้งหรืออัปเดต template แล้วต้อง commit `apps/api/banana.yaml` และ pin version (`banana config set version <tag>`) เมื่อทีมมี tag
+- **ไม่แก้ไฟล์ใน `internal/engine` และ `internal/repo`** เพราะ `banana update` จะดึงทับ ถ้าต้องเพิ่มพฤติกรรมให้เขียนไฟล์ของเราข้าง ๆ ถ้าจำเป็นต้องแก้ ให้จดไว้ใน Notes ของ Issue และแจ้งทีม
+- เมื่อ banana ขัดกับ skill `backend-module` (เช่นเรื่อง swaggo หรือชื่อโฟลเดอร์) **ให้ยึด ADR 0003**
+- Route ทุกตัวต้องมี `.Doc(...)` (summary, tags, `In`/`Out`) เพราะเอกสาร API สร้างจากโค้ด ไม่ใช้ swaggo
+- Handler ตอบผ่าน `shared/response` (`OK`, `Created`, `List`, `Fail`) ซึ่งห่อ envelope ของ banana และใช้ error code ภาษาไทยจาก `AppError`
+- Auth ใช้ middleware ของเรา (`shared/middlewares`) ที่อ่าน httpOnly cookie และตรวจ session ทุก request ไม่ใช้ `Middleware` แบบ Bearer ของ `plugin-jwt` ส่วน usecase ออก token ผ่าน `TokenIssuer` (`infrastructure/token`)
+- Repository ใช้ `repo.New[T]` สำหรับ CRUD ทั่วไป ใช้ `Query(ctx)` / `Conn(ctx)` สำหรับ query เฉพาะ และใช้ `db.InTx(ctx, ...)` สำหรับ transaction
 
 ## Git (ตาม skill `git-conventions`)
 
@@ -67,11 +78,15 @@ docker compose down -v      # ล้างข้อมูลทั้งหม�
 
 ```bash
 pnpm migrate:api up         # รัน migration ทั้งหมด (down = ถอย 1 ขั้น)
-pnpm dev:api                # รัน API ที่ :8080 (docs ที่ /api/docs)
+pnpm dev:api                # รัน API ที่ :8080 (docs ที่ /docs/scalar และ /docs/swagger)
 pnpm test:api               # unit test
 pnpm test:api:integration   # รวม test ที่ต่อ Postgres จริง (ต้อง docker compose up)
 pnpm lint:api               # go vet + gofmt
-pnpm docs:api               # สร้าง swagger ใหม่หลังแก้ annotation ของ handler
+
+# ทำงานใน apps/api
+banana list                 # template ที่มีและที่ติดตั้งแล้ว
+banana install <template>   # ติดตั้งแล้ว go mod tidy และ commit banana.yaml
+banana update               # ดึง template ที่ติดตั้งแล้วตาม version ที่ pin ไว้
 ```
 
 ฝั่ง API ใช้ `utils.Clock` (Inject ผ่าน fx) แทน `time.Now()` เสมอ และใช้ `utils.Today` / `utils.DateIn` กับ `cfg.Location` เพื่อหา "วันนี้"

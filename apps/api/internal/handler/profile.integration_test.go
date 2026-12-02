@@ -18,9 +18,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
+	"go.uber.org/zap"
 
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/infrastructure/database"
+	"tiny-habit-club/api/infrastructure/token"
+	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/internal/handler"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
@@ -60,13 +63,13 @@ func newProfileServer(t *testing.T) *httptest.Server {
 
 	clock := utils.NewSystemClock()
 	users := repository.NewUserRepository(db)
-	auth, err := usecase.NewAuthUsecase(cfg, users, repository.NewSessionRepository(db), repository.NewLoginAttemptRepository(db), clock, events.NewSessionRevocations())
+	auth, err := usecase.NewAuthUsecase(cfg, users, repository.NewSessionRepository(db), repository.NewLoginAttemptRepository(db), clock, events.NewSessionRevocations(), token.NewTokenIssuer(cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := usecase.NewProfileUsecase(users, repository.NewRateLimitRepository(db), st, clock)
+	profile := usecase.NewProfileUsecase(users, repository.NewRateLimitRepository(db), st, clock, zap.NewNop())
 	requireAuth := middlewares.NewRequireAuth(auth)
-	r := gin.New()
+	r := engine.New()
 	routers.RegisterAuthRoutes(r, handler.NewAuthHandler(auth, profile, cfg), requireAuth)
 	routers.RegisterProfileRoutes(r, handler.NewProfileHandler(profile), requireAuth)
 	srv := httptest.NewServer(r)
@@ -76,8 +79,10 @@ func newProfileServer(t *testing.T) *httptest.Server {
 
 type userBody struct {
 	Data struct {
-		DisplayName string  `json:"displayName"`
-		AvatarURL   *string `json:"avatarUrl"`
+		Item struct {
+			DisplayName string  `json:"displayName"`
+			AvatarURL   *string `json:"avatarUrl"`
+		} `json:"item"`
 	} `json:"data"`
 	Error *struct{ Code string } `json:"error"`
 }
@@ -116,7 +121,7 @@ func TestProfileAvatarEndToEnd(t *testing.T) {
 	if err != nil || res.StatusCode != 201 {
 		t.Fatalf("register: %v %v", res.StatusCode, err)
 	}
-	if b := decode(t, res); b.Data.AvatarURL != nil {
+	if b := decode(t, res); b.Data.Item.AvatarURL != nil {
 		t.Fatal("new user should have no avatar")
 	}
 
@@ -130,11 +135,11 @@ func TestProfileAvatarEndToEnd(t *testing.T) {
 		t.Fatalf("upload: %v %v", res.StatusCode, err)
 	}
 	up := decode(t, res)
-	if up.Data.AvatarURL == nil || !strings.Contains(*up.Data.AvatarURL, "X-Amz-Expires=900") {
-		t.Fatalf("avatarUrl = %v, want a 15-minute presigned URL", up.Data.AvatarURL)
+	if up.Data.Item.AvatarURL == nil || !strings.Contains(*up.Data.Item.AvatarURL, "X-Amz-Expires=900") {
+		t.Fatalf("avatarUrl = %v, want a 15-minute presigned URL", up.Data.Item.AvatarURL)
 	}
 
-	img, err := http.Get(*up.Data.AvatarURL)
+	img, err := http.Get(*up.Data.Item.AvatarURL)
 	if err != nil || img.StatusCode != 200 {
 		t.Fatalf("fetch avatar: %v %v", img.StatusCode, err)
 	}
@@ -146,7 +151,7 @@ func TestProfileAvatarEndToEnd(t *testing.T) {
 	}
 
 	me := decode(t, mustGet(t, client, srv.URL+"/api/auth/me"))
-	if me.Data.AvatarURL == nil {
+	if me.Data.Item.AvatarURL == nil {
 		t.Fatal("/me should include avatarUrl")
 	}
 
@@ -160,10 +165,10 @@ func TestProfileAvatarEndToEnd(t *testing.T) {
 
 	req, _ = http.NewRequest(http.MethodDelete, srv.URL+"/api/profile/avatar", nil)
 	res, _ = client.Do(req)
-	if b := decode(t, res); res.StatusCode != 200 || b.Data.AvatarURL != nil {
-		t.Fatalf("delete: %d %+v", res.StatusCode, b.Data)
+	if b := decode(t, res); res.StatusCode != 200 || b.Data.Item.AvatarURL != nil {
+		t.Fatalf("delete: %d %+v", res.StatusCode, b.Data.Item)
 	}
-	if gone, _ := http.Get(*up.Data.AvatarURL); gone.StatusCode != 404 {
+	if gone, _ := http.Get(*up.Data.Item.AvatarURL); gone.StatusCode != 404 {
 		t.Fatalf("old avatar still served: %d", gone.StatusCode)
 	}
 }

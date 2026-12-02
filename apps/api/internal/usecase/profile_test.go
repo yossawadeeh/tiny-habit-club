@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/utils"
@@ -25,7 +27,7 @@ type profileEnv struct {
 func newProfileEnv(t *testing.T) *profileEnv {
 	t.Helper()
 	e := &profileEnv{users: newFakeUsers(), storage: newFakeStorage(), clock: &utils.FixedClock{T: time.Date(2026, 11, 25, 7, 0, 0, 0, time.UTC)}}
-	e.uc = usecase.NewProfileUsecase(e.users, newFakeRateLimits(), e.storage, e.clock)
+	e.uc = usecase.NewProfileUsecase(e.users, newFakeRateLimits(), e.storage, e.clock, zap.NewNop())
 	e.user = &models.User{PublicID: "01USERPUBLIC", Email: "mind@x.com", DisplayName: "มายด์"}
 	if err := e.users.Create(context.Background(), e.user); err != nil {
 		t.Fatal(err)

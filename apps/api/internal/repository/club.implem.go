@@ -4,22 +4,23 @@ import (
 	"context"
 	"time"
 
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/models/composeModel"
 )
 
-type clubRepository struct{ db *gorm.DB }
+type clubRepository struct{ db *repo.DB }
 
 // NewClubRepository returns the Postgres-backed ClubRepository.
-func NewClubRepository(db *gorm.DB) ClubRepository {
+func NewClubRepository(db *repo.DB) ClubRepository {
 	return &clubRepository{db: db}
 }
 
 func (r *clubRepository) CreateForOwner(ctx context.Context, c *models.Club, g *models.ClubGoal, joinedAt time.Time, maxClubs int) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
+		tx := r.db.Conn(ctx)
 		// Serialize this user's membership changes so the limit can't be raced past.
 		var u models.User
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&u, c.OwnerID).Error; err != nil {
@@ -49,7 +50,7 @@ func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today tim
 		models.Club
 		Role string
 	}
-	err := r.db.WithContext(ctx).Table("clubs").
+	err := r.db.Conn(ctx).Table("clubs").
 		Select("clubs.*, club_members.role").
 		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
 		Where("club_members.user_id = ?", userID).
@@ -74,7 +75,7 @@ func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string,
 		models.Club
 		Role string
 	}
-	err := r.db.WithContext(ctx).Table("clubs").
+	err := r.db.Conn(ctx).Table("clubs").
 		Select("clubs.*, club_members.role").
 		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
 		Where("clubs.public_id = ? AND club_members.user_id = ?", clubPublicID, userID).
@@ -94,19 +95,19 @@ func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string,
 func (r *clubRepository) summarize(ctx context.Context, c models.Club, role string, today time.Time) (composeModel.ClubSummary, error) {
 	s := composeModel.ClubSummary{Club: c, Role: role}
 	var members int64
-	if err := r.db.WithContext(ctx).Model(&models.ClubMember{}).
+	if err := r.db.Conn(ctx).Model(&models.ClubMember{}).
 		Where("club_id = ? AND left_at IS NULL", c.ID).Count(&members).Error; err != nil {
 		return s, err
 	}
 	s.MemberCount = int(members)
 	day := today.Format("2006-01-02")
-	if err := r.db.WithContext(ctx).
+	if err := r.db.Conn(ctx).
 		Where("club_id = ? AND effective_from <= ?", c.ID, day).
 		Order("effective_from DESC").Take(&s.Goal).Error; err != nil {
 		return s, mapErr(err)
 	}
 	var pending models.ClubGoal
-	err := r.db.WithContext(ctx).
+	err := r.db.Conn(ctx).
 		Where("club_id = ? AND effective_from > ?", c.ID, day).
 		Order("effective_from").Take(&pending).Error
 	switch mapErr(err) {
@@ -120,12 +121,13 @@ func (r *clubRepository) summarize(ctx context.Context, c models.Club, role stri
 }
 
 func (r *clubRepository) UpdateInfo(ctx context.Context, clubID uint, name string, description *string, emoji string, at time.Time) error {
-	return r.db.WithContext(ctx).Model(&models.Club{}).Where("id = ?", clubID).
+	return r.db.Conn(ctx).Model(&models.Club{}).Where("id = ?", clubID).
 		Updates(map[string]any{"name": name, "description": description, "emoji": emoji, "updated_at": at}).Error
 }
 
 func (r *clubRepository) ReplacePendingGoal(ctx context.Context, clubID uint, today time.Time, g *models.ClubGoal) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
+		tx := r.db.Conn(ctx)
 		if err := tx.Where("club_id = ? AND effective_from > ?", clubID, today.Format("2006-01-02")).
 			Delete(&models.ClubGoal{}).Error; err != nil {
 			return err
@@ -140,7 +142,7 @@ func (r *clubRepository) ReplacePendingGoal(ctx context.Context, clubID uint, to
 
 func (r *clubRepository) FindByInviteToken(ctx context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {
 	var c models.Club
-	if err := r.db.WithContext(ctx).Where("invite_token = ?", token).Take(&c).Error; err != nil {
+	if err := r.db.Conn(ctx).Where("invite_token = ?", token).Take(&c).Error; err != nil {
 		return nil, mapErr(err)
 	}
 	s, err := r.summarize(ctx, c, "", today)
@@ -152,7 +154,7 @@ func (r *clubRepository) FindByInviteToken(ctx context.Context, token string, to
 
 func (r *clubRepository) IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&models.ClubMember{}).
+	err := r.db.Conn(ctx).Model(&models.ClubMember{}).
 		Where("club_id = ? AND user_id = ? AND left_at IS NULL", clubID, userID).Count(&n).Error
 	return n > 0, err
 }
@@ -160,7 +162,8 @@ func (r *clubRepository) IsActiveMember(ctx context.Context, clubID, userID uint
 // Join locks the club row, then the user row. Club creation only locks the
 // user row, so the order (club → user) can't deadlock with it.
 func (r *clubRepository) Join(ctx context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
+		tx := r.db.Conn(ctx)
 		var c models.Club
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&c, clubID).Error; err != nil {
 			return mapErr(err)
@@ -196,6 +199,6 @@ func (r *clubRepository) Join(ctx context.Context, clubID, userID uint, at time.
 }
 
 func (r *clubRepository) SetInviteToken(ctx context.Context, clubID uint, token string, at time.Time) error {
-	return mapErr(r.db.WithContext(ctx).Model(&models.Club{}).Where("id = ?", clubID).
+	return mapErr(r.db.Conn(ctx).Model(&models.Club{}).Where("id = ?", clubID).
 		Updates(map[string]any{"invite_token": token, "updated_at": at}).Error)
 }

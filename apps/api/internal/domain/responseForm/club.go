@@ -36,9 +36,3 @@ type InvitePreviewResponse struct {
 	IsMember bool    `json:"isMember"`
 	ClubID   *string `json:"clubId"`
 }
-
-// ClubListResponse is GET /api/clubs.
-type ClubListResponse struct {
-	Clubs    []ClubResponse `json:"clubs"`
-	MaxClubs int            `json:"maxClubs" example:"20"`
-}

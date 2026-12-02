@@ -1,54 +1,87 @@
-// Package httpserver builds the gin engine and runs the HTTP server inside the
-// fx lifecycle.
+// Package httpserver builds banana's engine with shared middleware and runs it
+// inside the fx lifecycle (engine/base + plugin-logger, -cors, -maintenance,
+// -graceful, -docs; ADR 0003).
 package httpserver
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"net"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/fx"
+	"go.uber.org/zap"
 
 	"tiny-habit-club/api/infrastructure/config"
+	"tiny-habit-club/api/internal/engine"
 )
 
-// NewGinEngine creates the engine with shared middleware.
-func NewGinEngine(cfg *config.Config) *gin.Engine {
+// NewLogger returns the app logger (engine/plugin-logger, zap).
+func NewLogger(cfg *config.Config) (*zap.Logger, error) {
+	return engine.NewLogger(cfg.AppEnv == "production")
+}
+
+// NewEngine creates the engine with shared middleware.
+func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	if cfg.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
-	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
-	return r
+	e := engine.New()
+	e.Engine.Use(gin.Recovery())
+	e.UseDefaultErrors()
+	e.Use(engine.RequestLogger(log))
+	if len(cfg.CORSOrigins) > 0 {
+		cors := engine.DefaultCORSConfig()
+		cors.AllowOrigins = cfg.CORSOrigins
+		cors.AllowCredentials = true // auth is an httpOnly cookie
+		e.Use(engine.CORS(cors))
+	}
+	e.Use(engine.Maintenance(func() bool { return engine.IsMaintenanceMode(cfg.Mode) }))
+	return e
 }
 
-// Start runs the HTTP server for the lifetime of the fx app.
-func Start(lc fx.Lifecycle, cfg *config.Config, r *gin.Engine) {
-	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.HTTPPort),
-		Handler:           r,
-		ReadHeaderTimeout: 10 * time.Second,
-		// No WriteTimeout: SSE and WebSocket connections stay open (PRD 12).
+// RegisterDocs serves the OpenAPI spec built from route.Doc(...) with Scalar
+// and Swagger UI under /docs (engine/plugin-docs).
+func RegisterDocs(cfg *config.Config, e *engine.Engine) {
+	if !cfg.DocsEnabled {
+		return
 	}
+	info := engine.DocsInfo{Title: "Tiny Habit Club API", Version: "0.1.0", Description: "Backend for Tiny Habit Club (MVP)."}
+	e.Scalar(info)
+	e.Swagger(info)
+}
+
+// Start runs the server for the fx app's lifetime with graceful shutdown.
+func Start(lc fx.Lifecycle, cfg *config.Config, e *engine.Engine, log *zap.Logger) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
 	lc.Append(fx.Hook{
 		OnStart: func(context.Context) error {
-			ln, err := net.Listen("tcp", srv.Addr)
-			if err != nil {
-				return err
-			}
-			slog.Info("http server listening", "addr", srv.Addr)
 			go func() {
-				if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-					slog.Error("http server stopped", "err", err)
+				defer close(done)
+				err := e.Serve(ctx, engine.ServerConfig{
+					Addr:        fmt.Sprintf(":%d", cfg.HTTPPort),
+					ReadTimeout: 30 * time.Second, // photo uploads on slow mobile networks
+					// Negative = no write timeout: SSE and WebSocket stay open (PRD 12).
+					WriteTimeout: -1,
+				})
+				if err != nil && !errors.Is(err, http.ErrServerClosed) {
+					log.Error("http server stopped", zap.Error(err))
 				}
 			}()
+			log.Info("http server starting", zap.Int("port", cfg.HTTPPort))
 			return nil
 		},
-		OnStop: func(ctx context.Context) error { return srv.Shutdown(ctx) },
+		OnStop: func(stopCtx context.Context) error {
+			cancel()
+			select {
+			case <-done:
+				return nil
+			case <-stopCtx.Done():
+				return stopCtx.Err()
+			}
+		},
 	})
 }

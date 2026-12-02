@@ -14,8 +14,7 @@
     "migrate:api": "go -C apps/api run ./cmd/app migrate",
     "test:api": "go -C apps/api test ./...",
     "test:api:integration": "go -C apps/api test -tags integration -count=1 ./...",
-    "lint:api": "go -C apps/api vet ./... && test -z \"$(gofmt -l apps/api)\"",
-    "docs:api": "cd apps/api && go run github.com/swaggo/swag/cmd/swag@v1.16.4 init -g cmd/app/main.go -o docs --outputTypes go,json,yaml --parseInternal"
+    "lint:api": "go -C apps/api vet ./... && test -z \"$(gofmt -l apps/api)\""
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.1",

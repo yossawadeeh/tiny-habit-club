@@ -13,7 +13,7 @@ const me = { id: "u1", email: "mind@x.com", displayName: "มายด์", avat
 beforeEach(() => {
   getMock.mockImplementation((url: string) =>
     Promise.resolve({
-      data: { success: true, data: url === "/clubs" ? { clubs: [], maxClubs: 20 } : me },
+      data: { apiVersion: "1.0.0", data: url === "/clubs" ? { items: [] } : { item: me } },
     }),
   );
 });

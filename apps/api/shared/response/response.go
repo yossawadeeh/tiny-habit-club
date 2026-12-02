@@ -1,46 +1,57 @@
-// Package response writes every HTTP response in one envelope shape.
+// Package response writes responses in banana's envelope (engine/base, ADR 0003)
+// and turns AppError into the envelope's error part.
 package response
 
 import (
-	"log/slog"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-
+	"tiny-habit-club/api/internal/engine"
 	apperror "tiny-habit-club/api/shared/error"
 )
 
-// Envelope is the JSON shape of every response.
-type Envelope struct {
-	Success bool       `json:"success"`
-	Message string     `json:"message,omitempty"`
-	Data    any        `json:"data,omitempty"`
-	Error   *ErrorBody `json:"error,omitempty"`
+// OK writes 200 with a single item: {"apiVersion","data":{"item":...}}.
+func OK(c *engine.Context, item any) { c.OK(engine.Data{Item: item}) }
+
+// Created writes 201 with a single item.
+func Created(c *engine.Context, item any) { c.Created(engine.Data{Item: item}) }
+
+// List writes 200 with items: {"apiVersion","data":{"items":[...]}}.
+func List[T any](c *engine.Context, items []T) {
+	if items == nil {
+		items = []T{}
+	}
+	c.OK(engine.Data{Items: items})
 }
 
-// ErrorBody is the error part of the envelope.
-type ErrorBody struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
-
-// Success writes a success envelope.
-func Success(c *gin.Context, status int, message string, data any) {
-	c.JSON(status, Envelope{Success: true, Message: message, Data: data})
-}
-
-// Error writes an error envelope. Non-AppError values become 500 and their
-// details are logged, never sent to the client.
-func Error(c *gin.Context, err error) {
+// Fail writes the error envelope with the AppError's code and Thai message.
+// Anything that is not an AppError becomes 500; its details go to the request
+// log (c.Errors), never to the client.
+func Fail(c *engine.Context, err error) {
 	ae, ok := apperror.As(err)
 	if !ok {
 		ae = apperror.Internal(err)
 	}
-	if ae.HTTPStatus >= http.StatusInternalServerError {
-		slog.Error("request failed", "path", c.FullPath(), "code", ae.Code, "err", ae.Err)
+	if ae.HTTPStatus >= http.StatusInternalServerError && ae.Err != nil {
+		_ = c.Context.Error(ae.Err)
 	}
-	c.AbortWithStatusJSON(ae.HTTPStatus, Envelope{
-		Success: false,
-		Error:   &ErrorBody{Code: ae.Code, Message: ae.Message},
-	})
+	c.Fail(ae.HTTPStatus, ae.Code, ae.Message)
 }
+
+// Item documents a single-item response for API docs (route.Doc Out[...]).
+type Item[T any] struct {
+	APIVersion string `json:"apiVersion" example:"1.0.0"`
+	Data       struct {
+		Item T `json:"item"`
+	} `json:"data"`
+}
+
+// Items documents a list response.
+type Items[T any] struct {
+	APIVersion string `json:"apiVersion" example:"1.0.0"`
+	Data       struct {
+		Items []T `json:"items"`
+	} `json:"data"`
+}
+
+// Error documents an error response.
+type Error = engine.ErrorResponse

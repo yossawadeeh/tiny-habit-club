@@ -19,7 +19,7 @@ PRD ไม่ได้กำหนด Tech Stack แต่มีข้อบั�
 | ส่วน | เลือก |
 |---|---|
 | Frontend | React + Vite (`templates/frontend-vite`) |
-| Backend | Go: gin + fx + gorm ตามโครงสร้างของ skill `backend-module` |
+| Backend | Go: cobra + fx + **go-banana** (`engine`, `repo`) + gorm ตาม [ADR 0003](0003-adopt-go-banana.md) |
 | Database | PostgreSQL |
 | Storage รูป (Third-party) | **AWS S3** (Region ap-southeast-1) สำหรับ Prod และเดโม · **MinIO** สำหรับ Dev และ Test |
 | Dev Environment | Docker Compose (Postgres + MinIO) |
@@ -28,7 +28,7 @@ PRD ไม่ได้กำหนด Tech Stack แต่มีข้อบั�
 
 **React + Vite แทน Next.js:** Auth และ Real-time อยู่ที่ Go Backend ทั้งหมด จุดแข็งของ Next (SSR, Server Components, API Routes) จึงแทบไม่ได้ใช้ หน้าแทบทั้งหมดต้อง Login จึงไม่ต้องการ SEO ส่วน `EventSource` และ `WebSocket` เป็น API ฝั่ง Browser ซึ่งเข้ากับ SPA ได้โดยตรง Build ออกมาเป็น Static File วางหลัง Proxy เดียวกับ API ได้ จึงไม่มีปัญหา CORS หรือ Cookie ข้ามโดเมน
 
-**Go Backend:** ใช้ skill `backend-module` ที่ทีมมีอยู่แล้วได้ Go รองรับ Connection ค้างนานจำนวนมาก (SSE, WebSocket) ได้ดี และไม่ใช้ Firebase หรือ Supabase Realtime เพราะจะซ่อนส่วนที่เป็นเป้าหมายการเรียนรู้
+**Go Backend:** ใช้ go-banana ซึ่งเป็นมาตรฐาน Backend ของทีม (รายละเอียดใน ADR 0003) และโครงชั้นตาม skill `backend-module` Go รองรับ Connection ค้างนานจำนวนมาก (SSE, WebSocket) ได้ดี และไม่ใช้ Firebase หรือ Supabase Realtime เพราะจะซ่อนส่วนที่เป็นเป้าหมายการเรียนรู้
 
 **PostgreSQL:** ข้อมูลเป็นแบบ Relational (User, Club, Membership, Check-in, Reaction, Message) และต้องใช้ Transaction กับ Constraint เพื่อบังคับ Business Rule
 

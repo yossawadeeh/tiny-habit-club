@@ -4,10 +4,10 @@ import (
 	"github.com/spf13/cobra"
 	"go.uber.org/fx"
 
-	apidocs "tiny-habit-club/api/docs"
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/infrastructure/database"
 	"tiny-habit-club/api/infrastructure/httpserver"
+	"tiny-habit-club/api/infrastructure/token"
 	"tiny-habit-club/api/internal/handler"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
@@ -27,8 +27,10 @@ func newServeCmd() *cobra.Command {
 				fx.Provide(
 					// infrastructure
 					config.NewConfig,
-					database.NewGormDB,
-					httpserver.NewGinEngine,
+					database.NewDB,
+					httpserver.NewLogger,
+					httpserver.NewEngine,
+					token.NewTokenIssuer,
 					utils.NewSystemClock,
 					events.NewSessionRevocations,
 					// repositories
@@ -56,11 +58,12 @@ func newServeCmd() *cobra.Command {
 					handler.NewClubHandler,
 				),
 				fx.Invoke(
-					apidocs.Register,
+
 					routers.RegisterHealthRoutes,
 					routers.RegisterAuthRoutes,
 					routers.RegisterProfileRoutes,
 					routers.RegisterClubRoutes,
+					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
 				),
 			).Run()

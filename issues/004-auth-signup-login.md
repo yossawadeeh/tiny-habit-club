@@ -47,7 +47,7 @@ prd: [US-1.1, US-1.2, BR-L]
 **แผน (ออกแบบ Session ร่วมกับ 005):**
 
 - Vite SPA ใช้ **httpOnly cookie** ตาม `frontend-module` (fetching-decision) ไม่มี Token ใน JS หรือ localStorage
-- `thc_access` = JWT HS256 อายุ 15 นาที (`sub` = user public ID, `sid` = session public ID) Path `/`
+- `thc_access` = JWT HS512 จาก `engine.JWT` (`plugin-jwt`) อายุ 15 นาที โดย `sub` = session public ID (usecase เรียกผ่าน `TokenIssuer` จึงไม่ import gin) Path `/`
 - `thc_refresh` = Token สุ่ม 256 bit เก็บใน DB เป็น SHA-256 (`sessions.refresh_token_hash`) Path `/api/auth`
 - Cookie ทั้งสองเป็น `HttpOnly; SameSite=Lax` และ `Secure` เมื่อไม่ใช่ development
 - Middleware ตรวจ JWT **แล้วตรวจแถว session ทุก Request** (ยังไม่ถูก revoke และใช้งานภายใน 7 วัน) ทำให้ Logout มีผลทันทีตาม US-1.2 AC4 ไม่ต้องรอ JWT หมดอายุ

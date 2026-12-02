@@ -3,7 +3,7 @@ package handler
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"tiny-habit-club/api/internal/engine"
 
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/domain/requestForm"
@@ -29,21 +29,10 @@ func NewAuthHandler(uc usecase.AuthUsecase, profile usecase.ProfileUsecase, cfg 
 	return &AuthHandler{uc: uc, profile: profile, cfg: cfg}
 }
 
-// Register godoc
-// @Summary      Sign up
-// @Description  Creates an account and signs in (sets auth cookies). US-1.1
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        body  body      requestForm.RegisterRequest  true  "sign-up data"
-// @Success      201   {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      400   {object}  response.Envelope
-// @Failure      409   {object}  response.Envelope  "EMAIL_TAKEN"
-// @Router       /api/auth/register [post]
-func (h *AuthHandler) Register(c *gin.Context) {
+func (h *AuthHandler) Register(c *engine.Context) {
 	var req requestForm.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	res, err := h.uc.Register(c.Request.Context(), usecase.RegisterInput{
@@ -51,112 +40,68 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		DisplayName: req.DisplayName, UserAgent: c.Request.UserAgent(),
 	})
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
 	h.setAuthCookies(c, res)
 	h.respondUser(c, http.StatusCreated, res.User)
 }
 
-// Login godoc
-// @Summary      Log in
-// @Description  Signs in with email + password (sets auth cookies). 5 failures in 15 minutes lock the email for 15 minutes. US-1.2
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        body  body      requestForm.LoginRequest  true  "credentials"
-// @Success      200   {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      401   {object}  response.Envelope  "INVALID_CREDENTIALS"
-// @Failure      429   {object}  response.Envelope  "LOGIN_LOCKED"
-// @Router       /api/auth/login [post]
-func (h *AuthHandler) Login(c *gin.Context) {
+func (h *AuthHandler) Login(c *engine.Context) {
 	var req requestForm.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	res, err := h.uc.Login(c.Request.Context(), usecase.LoginInput{
 		Email: req.Email, Password: req.Password, UserAgent: c.Request.UserAgent(),
 	})
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
 	h.setAuthCookies(c, res)
 	h.respondUser(c, http.StatusOK, res.User)
 }
 
-// Me godoc
-// @Summary      Current user
-// @Tags         auth
-// @Produce      json
-// @Success      200  {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      401  {object}  response.Envelope  "UNAUTHENTICATED"
-// @Router       /api/auth/me [get]
-func (h *AuthHandler) Me(c *gin.Context) {
+func (h *AuthHandler) Me(c *engine.Context) {
 	p, _ := middlewares.PrincipalFrom(c)
 	user, err := h.uc.Me(c.Request.Context(), p.UserID)
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
 	h.respondUser(c, http.StatusOK, user)
 }
 
-// Refresh godoc
-// @Summary      Refresh access token
-// @Description  Uses the refresh cookie to issue a new access cookie and extends the 7-day idle window. US-1.2 AC3
-// @Tags         auth
-// @Produce      json
-// @Success      200  {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      401  {object}  response.Envelope  "UNAUTHENTICATED (cookies cleared)"
-// @Router       /api/auth/refresh [post]
-func (h *AuthHandler) Refresh(c *gin.Context) {
+func (h *AuthHandler) Refresh(c *engine.Context) {
 	refresh, _ := c.Cookie(constants.RefreshCookie)
 	res, err := h.uc.Refresh(c.Request.Context(), refresh)
 	if err != nil {
 		h.clearAuthCookies(c)
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
 	h.setAuthCookies(c, res)
 	h.respondUser(c, http.StatusOK, res.User)
 }
 
-// Logout godoc
-// @Summary      Log out this device
-// @Description  Revokes the current session (API and real-time stop working right away) and clears cookies. Idempotent. US-1.2 AC4
-// @Tags         auth
-// @Produce      json
-// @Success      200  {object}  response.Envelope
-// @Router       /api/auth/logout [post]
-func (h *AuthHandler) Logout(c *gin.Context) {
+func (h *AuthHandler) Logout(c *engine.Context) {
 	access, _ := c.Cookie(constants.AccessCookie)
 	refresh, _ := c.Cookie(constants.RefreshCookie)
 	err := h.uc.Logout(c.Request.Context(), access, refresh)
 	h.clearAuthCookies(c)
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
-	response.Success(c, http.StatusOK, "ออกจากระบบแล้ว", nil)
+	response.OK(c, nil)
 }
 
-// ChangePassword godoc
-// @Summary      Change password
-// @Description  Requires the current password. Signs out all other devices; this one stays signed in. US-1.3
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        body  body      requestForm.ChangePasswordRequest  true  "passwords"
-// @Success      200   {object}  response.Envelope
-// @Failure      400   {object}  response.Envelope  "CURRENT_PASSWORD_WRONG / PASSWORD_LENGTH / PASSWORD_MISMATCH"
-// @Failure      401   {object}  response.Envelope
-// @Router       /api/auth/password [put]
-func (h *AuthHandler) ChangePassword(c *gin.Context) {
+func (h *AuthHandler) ChangePassword(c *engine.Context) {
 	var req requestForm.ChangePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	p, _ := middlewares.PrincipalFrom(c)
@@ -165,14 +110,14 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword, NewPasswordConfirm: req.NewPasswordConfirm,
 	})
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
-	response.Success(c, http.StatusOK, "เปลี่ยนรหัสผ่านแล้ว", nil)
+	response.OK(c, nil)
 }
 
 // clearAuthCookies expires both auth cookies.
-func (h *AuthHandler) clearAuthCookies(c *gin.Context) {
+func (h *AuthHandler) clearAuthCookies(c *engine.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(constants.AccessCookie, "", -1, "/", "", h.cfg.CookieSecure, true)
 	c.SetCookie(constants.RefreshCookie, "", -1, constants.RefreshCookiePath, "", h.cfg.CookieSecure, true)
@@ -180,17 +125,21 @@ func (h *AuthHandler) clearAuthCookies(c *gin.Context) {
 
 // setAuthCookies sets httpOnly, SameSite=Lax cookies. Tokens never reach JS
 // (frontend-module fetching-decision: Vite SPA → backend-set httpOnly cookie).
-func (h *AuthHandler) setAuthCookies(c *gin.Context, res *usecase.AuthResult) {
+func (h *AuthHandler) setAuthCookies(c *engine.Context, res *usecase.AuthResult) {
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(constants.AccessCookie, res.AccessToken, int(constants.SessionIdleTTL.Seconds()), "/", "", h.cfg.CookieSecure, true)
 	c.SetCookie(constants.RefreshCookie, res.RefreshToken, int(constants.SessionIdleTTL.Seconds()), constants.RefreshCookiePath, "", h.cfg.CookieSecure, true)
 }
 
-func (h *AuthHandler) respondUser(c *gin.Context, status int, u *models.User) {
+func (h *AuthHandler) respondUser(c *engine.Context, status int, u *models.User) {
 	res, err := UserResponseOf(c.Request.Context(), h.profile, u)
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
-	response.Success(c, status, "", res)
+	if status == http.StatusCreated {
+		response.Created(c, res)
+		return
+	}
+	response.OK(c, res)
 }

@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
+	"tiny-habit-club/api/internal/engine"
 
 	"tiny-habit-club/api/internal/domain/requestForm"
 	"tiny-habit-club/api/internal/domain/responseForm"
@@ -28,19 +28,10 @@ func NewProfileHandler(uc usecase.ProfileUsecase) *ProfileHandler {
 	return &ProfileHandler{uc: uc}
 }
 
-// UpdateName godoc
-// @Summary      Change display name
-// @Tags         profile
-// @Accept       json
-// @Produce      json
-// @Param        body  body      requestForm.UpdateProfileRequest  true  "new name"
-// @Success      200   {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      400   {object}  response.Envelope  "DISPLAY_NAME_LENGTH"
-// @Router       /api/profile [patch]
-func (h *ProfileHandler) UpdateName(c *gin.Context) {
+func (h *ProfileHandler) UpdateName(c *engine.Context) {
 	var req requestForm.UpdateProfileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	p, _ := middlewares.PrincipalFrom(c)
@@ -48,38 +39,27 @@ func (h *ProfileHandler) UpdateName(c *gin.Context) {
 	h.respondUser(c, user, err, "บันทึกแล้ว")
 }
 
-// UploadAvatar godoc
-// @Summary      Upload profile picture
-// @Description  multipart field "file". JPG/PNG/WebP up to 2 MB (type checked from content). Cropped to a square ≤256px; EXIF removed. 10 uploads per hour.
-// @Tags         profile
-// @Accept       multipart/form-data
-// @Produce      json
-// @Param        file  formData  file  true  "image"
-// @Success      200   {object}  response.Envelope{data=responseForm.UserResponse}
-// @Failure      400   {object}  response.Envelope  "AVATAR_TYPE / AVATAR_TOO_LARGE"
-// @Failure      429   {object}  response.Envelope  "AVATAR_RATE_LIMIT"
-// @Router       /api/profile/avatar [put]
-func (h *ProfileHandler) UploadAvatar(c *gin.Context) {
+func (h *ProfileHandler) UploadAvatar(c *engine.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, utils.MaxAvatarBytes+multipartOverhead)
 	fh, err := c.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			response.Error(c, usecase.ErrAvatarTooLarge)
+			response.Fail(c, usecase.ErrAvatarTooLarge)
 			return
 		}
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	f, err := fh.Open()
 	if err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, utils.MaxAvatarBytes+1))
 	if err != nil {
-		response.Error(c, errBadJSON)
+		response.Fail(c, errBadJSON)
 		return
 	}
 	p, _ := middlewares.PrincipalFrom(c)
@@ -87,29 +67,23 @@ func (h *ProfileHandler) UploadAvatar(c *gin.Context) {
 	h.respondUser(c, user, err, "อัปโหลดรูปแล้ว")
 }
 
-// RemoveAvatar godoc
-// @Summary      Remove profile picture
-// @Tags         profile
-// @Produce      json
-// @Success      200  {object}  response.Envelope{data=responseForm.UserResponse}
-// @Router       /api/profile/avatar [delete]
-func (h *ProfileHandler) RemoveAvatar(c *gin.Context) {
+func (h *ProfileHandler) RemoveAvatar(c *engine.Context) {
 	p, _ := middlewares.PrincipalFrom(c)
 	user, err := h.uc.RemoveAvatar(c.Request.Context(), p.UserID)
 	h.respondUser(c, user, err, "ลบรูปแล้ว")
 }
 
-func (h *ProfileHandler) respondUser(c *gin.Context, user *models.User, err error, msg string) {
+func (h *ProfileHandler) respondUser(c *engine.Context, user *models.User, err error, msg string) {
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
 	res, err := UserResponseOf(c.Request.Context(), h.uc, user)
 	if err != nil {
-		response.Error(c, err)
+		response.Fail(c, err)
 		return
 	}
-	response.Success(c, http.StatusOK, msg, res)
+	response.OK(c, res)
 }
 
 // UserResponseOf maps a user to its public shape, with a short-lived avatar URL.

@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
-
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/infrastructure/database"
+	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/utils"
@@ -19,7 +18,7 @@ import (
 
 // openMigratedDB returns a DB with all migrations applied. Each test cleans up
 // the rows it creates, so tests stay independent.
-func openMigratedDB(t *testing.T) *gorm.DB {
+func openMigratedDB(t *testing.T) *repo.DB {
 	t.Helper()
 	cfg, err := config.NewConfig()
 	if err != nil {

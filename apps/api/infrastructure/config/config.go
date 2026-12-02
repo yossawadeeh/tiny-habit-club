@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -18,7 +19,13 @@ type Config struct {
 	HTTPPort int
 	// Location is the single timezone of the whole system (PRD BR-T).
 	Location *time.Location
-	DocsPath string // empty disables the API docs UI
+	// DocsEnabled serves Scalar/Swagger UI (engine/plugin-docs) at /docs.
+	DocsEnabled bool
+	// Mode "maintenance" makes every request return 503 (engine/plugin-maintenance).
+	Mode string
+	// CORSOrigins: allowed browser origins when the web app is on another
+	// origin (engine/plugin-cors). Empty = same-origin only (dev uses a proxy).
+	CORSOrigins []string
 	// JWTSecret signs access tokens. Required outside development.
 	JWTSecret []byte
 	// CookieSecure marks auth cookies Secure (HTTPS only). Off only in development.
@@ -122,7 +129,9 @@ func FromEnv(get func(string) string) (*Config, error) {
 		CookieSecure: appEnv != "development" && appEnv != "test",
 		HTTPPort:     httpPort,
 		Location:     loc,
-		DocsPath:     withDefault(get("API_DOCS_PATH"), "/api/docs"),
+		DocsEnabled:  get("API_DOCS") != "off",
+		Mode:         get("MODE"),
+		CORSOrigins:  splitList(get("CORS_ORIGINS")),
 		DB: DBConfig{
 			Host:     withDefault(get("DB_HOST"), "localhost"),
 			Port:     dbPort,
@@ -154,4 +163,14 @@ func intOr(v string, def int) (int, error) {
 		return def, nil
 	}
 	return strconv.Atoi(v)
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
