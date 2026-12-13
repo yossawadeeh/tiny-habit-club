@@ -28,6 +28,10 @@ export function ClubSettings({ club }: ClubSettingsProps) {
       <ClubInfoSection club={club} />
       <ClubGoalSection club={club} />
       <InviteLinkCard club={club} />
+      <p className="m-0 flex gap-2 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
+        <span aria-hidden="true">💡</span>
+        <span>Owner ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน</span>
+      </p>
     </div>
   );
 }
