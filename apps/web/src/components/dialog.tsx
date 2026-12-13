@@ -7,6 +7,8 @@ export interface DialogProps {
   children: ReactNode;
   /** Small text under the title. */
   description?: ReactNode;
+  /** Close when the dim backdrop is clicked. Off for forms, so typing isn't lost by a stray tap. */
+  closeOnBackdrop?: boolean;
   className?: string;
 }
 
@@ -14,7 +16,14 @@ export interface DialogProps {
  * Modal shell: a bottom sheet on mobile, centred on wider screens. Escape and
  * the ✕ button close it; focus moves into it and back to where it was.
  */
-export function Dialog({ title, onClose, children, description, className }: DialogProps) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  description,
+  closeOnBackdrop = false,
+  className,
+}: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -37,7 +46,14 @@ export function Dialog({ title, onClose, children, description, className }: Dia
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-4">
+    // Esc and ✕ are the keyboard ways to close; a backdrop click is only a pointer shortcut.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-4"
+      onClick={(e) => {
+        if (closeOnBackdrop && e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         ref={panelRef}
         role="dialog"

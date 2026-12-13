@@ -17,15 +17,20 @@ func RegisterCheckInRoutes(r *engine.Engine, h *handler.CheckInHandler, requireA
 		desc("The check-in sheet calls this when it opens and sends today back as date (E19). BR-T"),
 		item[responseForm.TodayCheckInResponse](http.StatusOK), errOf(http.StatusNotFound))
 	g.POST("", h.Create).Doc(tag("check-ins"), sum("Check in"),
-		desc("One per member per day: checking in again returns the same check-in with 200 (US-6.1 AC2, E1). "+
-			"Message ≤ 500 characters. US-6.1"),
+		desc("One per member per day: checking in again returns the same check-in with 200 and its photo "+
+			"unchanged (US-6.1 AC2, E1). Message ≤ 500 characters. fileId must be my own unused check-in "+
+			"photo (CHECKIN_FILE_INVALID). US-6.1, ADR 0004"),
 		body[requestForm.CreateCheckInRequest](), item[responseForm.CheckInResponse](http.StatusCreated),
 		item[responseForm.CheckInResponse](http.StatusOK), errOf(http.StatusBadRequest), errOf(http.StatusNotFound))
+	g.GET("/:checkInId/photo", h.Photo).Doc(tag("check-ins"), sum("Open a check-in photo"),
+		desc("Active members only, checked on every request (E20). Redirects (302) to a presigned URL that "+
+			"expires after 60 seconds. AC1.6, ADR 0004"),
+		engine.Out[struct{}](http.StatusFound), errOf(http.StatusNotFound))
 	g.PATCH("/:checkInId", h.Edit).Doc(tag("check-ins"), sum("Edit or remove the message of my check-in"),
 		desc("Marks it edited. The photo can't be changed. US-6.1 AC1.4"),
 		body[requestForm.EditCheckInRequest](), item[responseForm.CheckInResponse](http.StatusOK),
 		errOf(http.StatusBadRequest), errOf(http.StatusNotFound))
 	g.DELETE("/:checkInId", h.Cancel).Doc(tag("check-ins"), sum("Cancel my check-in"),
-		desc("Deletes it for good. Only today's check-in (BR-C4). US-6.3"),
+		desc("Deletes it and its photo for good. Only today's check-in (BR-C4). US-6.3"),
 		item[struct{}](http.StatusOK), errOf(http.StatusNotFound), errOf(http.StatusConflict))
 }

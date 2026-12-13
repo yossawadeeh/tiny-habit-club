@@ -15,11 +15,15 @@ export async function getTodayCheckIn(clubId: string): Promise<TodayCheckIn> {
   return res.data.data.item;
 }
 
+export interface CreateCheckInInput {
+  date: string;
+  message: string;
+  /** A photo uploaded with uploadCheckInPhoto (ADR 0004). */
+  fileId?: string;
+}
+
 /** Checking in again on the same day returns the existing check-in (US-6.1 AC2). */
-export async function createCheckIn(
-  clubId: string,
-  input: { date: string; message: string },
-): Promise<CheckIn> {
+export async function createCheckIn(clubId: string, input: CreateCheckInInput): Promise<CheckIn> {
   const res = await api.post<ItemEnvelope<CheckIn>>(base(clubId), input);
   return res.data.data.item;
 }
@@ -38,4 +42,25 @@ export async function editCheckInMessage(
 
 export async function cancelCheckIn(clubId: string, checkInId: string): Promise<void> {
   await api.delete(`${base(clubId)}/${encodeURIComponent(checkInId)}`);
+}
+
+/**
+ * Uploads a check-in photo before checking in (ADR 0004). The server checks
+ * the type from its content, shrinks it and strips EXIF/GPS.
+ */
+export async function uploadCheckInPhoto(file: File): Promise<{ id: string }> {
+  const form = new FormData();
+  form.append("purpose", "checkin");
+  form.append("file", file);
+  // Phones on slow networks need longer than the default 10 seconds.
+  const res = await api.post<ItemEnvelope<{ id: string }>>("/files", form, { timeout: 60_000 });
+  return res.data.data.item;
+}
+
+/**
+ * The photo route checks membership on every request and redirects to a URL
+ * that expires a minute later (AC1.6, E20), so it is safe to use as <img src>.
+ */
+export function checkInPhotoUrl(clubId: string, checkInId: string): string {
+  return `${api.defaults.baseURL ?? ""}${base(clubId)}/${encodeURIComponent(checkInId)}/photo`;
 }

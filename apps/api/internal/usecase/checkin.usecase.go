@@ -13,6 +13,9 @@ type CreateCheckInInput struct {
 	// server's own "today" when the check-in sheet opened (E19). "" = today.
 	Date    string
 	Message string
+	// FileID is an uploaded photo (POST /api/files, ADR 0004), "" = none. It
+	// must be the member's own check-in photo that nothing uses yet.
+	FileID string
 }
 
 // TodayCheckIn is the server's today and the member's check-in on it, if any.
@@ -32,6 +35,10 @@ type CheckInUsecase interface {
 	// EditMessage changes or removes the message of the member's own check-in
 	// (US-6.1 AC1.4). The photo can't be changed.
 	EditMessage(ctx context.Context, userID uint, clubPublicID, checkInPublicID, message string) (*models.CheckIn, error)
-	// Cancel deletes the member's own check-in for good, while BR-C4 allows it.
+	// Cancel deletes the member's own check-in, and its photo, for good while
+	// BR-C4 allows it.
 	Cancel(ctx context.Context, userID uint, clubPublicID, checkInPublicID string) error
+	// PhotoURL returns a short-lived presigned URL for any member's check-in
+	// photo (AC1.6). Membership is checked on every call (E20).
+	PhotoURL(ctx context.Context, userID uint, clubPublicID, checkInPublicID string) (string, error)
 }

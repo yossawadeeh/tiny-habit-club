@@ -2,9 +2,11 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/button";
 import { formatThaiTime } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
+import { checkInPhotoUrl } from "../api/checkins-api";
 import { CancelCheckInDialog } from "./cancel-check-in-dialog";
 import { CheckInDialog } from "./check-in-dialog";
 import { EditMessageDialog } from "./edit-message-dialog";
+import { PhotoViewer } from "./photo-viewer";
 
 export interface CheckInControlProps {
   clubId: string;
@@ -16,7 +18,7 @@ export interface CheckInControlProps {
   block?: boolean;
 }
 
-type Open = "check-in" | "edit" | "cancel" | null;
+type Open = "check-in" | "edit" | "cancel" | "photo" | null;
 
 /**
  * "✓ Check-in วันนี้" before, "✅ ทำแล้ว เมื่อ HH:MM น." with edit and cancel
@@ -58,11 +60,31 @@ export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInCon
               </Button>
             </div>
           </div>
-          {checkIn.message ? (
-            <p className="m-0 break-words text-sm text-ink-strong">
-              “{checkIn.message}”
-              {checkIn.editedAt ? <span className="text-muted"> · แก้ไขแล้ว</span> : null}
-            </p>
+          {checkIn.hasPhoto || checkIn.message ? (
+            <div className="flex items-start gap-3">
+              {checkIn.hasPhoto ? (
+                <button
+                  type="button"
+                  aria-label="ดูรูป Check-in"
+                  onClick={() => {
+                    setOpen("photo");
+                  }}
+                  className="size-16 shrink-0 overflow-hidden rounded-input bg-subtle"
+                >
+                  <img
+                    src={checkInPhotoUrl(clubId, checkIn.id)}
+                    alt="รูป Check-in"
+                    className="size-full object-cover"
+                  />
+                </button>
+              ) : null}
+              {checkIn.message ? (
+                <p className="m-0 min-w-0 break-words text-sm text-ink-strong">
+                  “{checkIn.message}”
+                  {checkIn.editedAt ? <span className="text-muted"> · แก้ไขแล้ว</span> : null}
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : (
@@ -86,6 +108,9 @@ export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInCon
           onClose={close}
           onChanged={onChanged}
         />
+      ) : null}
+      {open === "photo" && checkIn ? (
+        <PhotoViewer clubId={clubId} checkIn={checkIn} onClose={close} />
       ) : null}
       {open === "cancel" && checkIn ? (
         <CancelCheckInDialog

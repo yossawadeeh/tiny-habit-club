@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -27,8 +28,9 @@ var (
 
 // ProcessedImage is an image ready to store.
 type ProcessedImage struct {
-	Data        []byte
-	ContentType string
+	Data          []byte
+	ContentType   string
+	Width, Height int
 }
 
 // allowedTypes are sniffed from the bytes, never taken from the file name.
@@ -74,4 +76,147 @@ func centerSquare(b image.Rectangle) image.Rectangle {
 	x0 := b.Min.X + (b.Dx()-side)/2
 	y0 := b.Min.Y + (b.Dy()-side)/2
 	return image.Rect(x0, y0, x0+side, y0+side)
+}
+
+// MaxCheckInPhotoBytes is the upload limit for a check-in photo (US-6.1 AC1.2).
+const MaxCheckInPhotoBytes = 5 << 20
+
+// CheckInPhotoMaxSide is the longest side of a stored check-in photo (US-6.1 AC1.2).
+const CheckInPhotoMaxSide = 1280
+
+// ProcessCheckInPhoto validates and normalizes a check-in photo (US-6.1
+// AC1.2, E15): JPG/PNG/WebP only (sniffed from content), ≤ 5 MB, turned
+// upright from the EXIF orientation, shrunk so the longest side is ≤ 1,280 px
+// (never enlarged), re-encoded as JPEG. Re-encoding from pixels drops all
+// metadata, including EXIF/GPS. HEIC is converted to JPEG by the browser
+// before upload (issue 013 Notes).
+func ProcessCheckInPhoto(data []byte) (ProcessedImage, error) {
+	if len(data) > MaxCheckInPhotoBytes {
+		return ProcessedImage{}, ErrImageTooLarge
+	}
+	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
+		return ProcessedImage{}, ErrImageType
+	}
+	src, format, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return ProcessedImage{}, ErrImageType
+	}
+	if format == "jpeg" {
+		src = applyOrientation(src, jpegOrientation(data))
+	}
+
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if long := max(w, h); long > CheckInPhotoMaxSide {
+		w = max(1, w*CheckInPhotoMaxSide/long)
+		h = max(1, h*CheckInPhotoMaxSide/long)
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	// White background so transparent PNG/WebP don't turn black in JPEG.
+	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, xdraw.Over, nil)
+
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 82}); err != nil {
+		return ProcessedImage{}, err
+	}
+	return ProcessedImage{Data: buf.Bytes(), ContentType: "image/jpeg", Width: w, Height: h}, nil
+}
+
+// jpegOrientation reads the EXIF Orientation tag (1–8) from a JPEG, or 1 when
+// there is none or it can't be read. Only IFD0 is looked at.
+func jpegOrientation(data []byte) int {
+	if len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
+		return 1
+	}
+	for i := 2; i+4 <= len(data); {
+		if data[i] != 0xFF {
+			return 1
+		}
+		marker := data[i+1]
+		if marker == 0xDA || marker == 0xD9 { // start of scan / end of image
+			return 1
+		}
+		size := int(binary.BigEndian.Uint16(data[i+2 : i+4]))
+		if size < 2 || i+2+size > len(data) {
+			return 1
+		}
+		seg := data[i+4 : i+2+size]
+		if marker == 0xE1 && len(seg) > 6 && string(seg[:6]) == "Exif\x00\x00" {
+			return tiffOrientation(seg[6:])
+		}
+		i += 2 + size
+	}
+	return 1
+}
+
+func tiffOrientation(tiff []byte) int {
+	if len(tiff) < 8 {
+		return 1
+	}
+	var order binary.ByteOrder
+	switch string(tiff[:2]) {
+	case "II":
+		order = binary.LittleEndian
+	case "MM":
+		order = binary.BigEndian
+	default:
+		return 1
+	}
+	ifd := int(order.Uint32(tiff[4:8]))
+	if ifd < 8 || ifd+2 > len(tiff) {
+		return 1
+	}
+	n := int(order.Uint16(tiff[ifd : ifd+2]))
+	for k := 0; k < n; k++ {
+		e := ifd + 2 + 12*k
+		if e+12 > len(tiff) {
+			return 1
+		}
+		if order.Uint16(tiff[e:e+2]) == 0x0112 {
+			if v := int(order.Uint16(tiff[e+8 : e+10])); v >= 1 && v <= 8 {
+				return v
+			}
+			return 1
+		}
+	}
+	return 1
+}
+
+// applyOrientation turns img upright for EXIF orientation o (2–8 mirror
+// and/or rotate; 1 = as stored).
+func applyOrientation(img image.Image, o int) image.Image {
+	if o <= 1 || o > 8 {
+		return img
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	dw, dh := w, h
+	if o >= 5 { // 5–8 swap width and height
+		dw, dh = h, w
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			var dx, dy int
+			switch o {
+			case 2: // mirror horizontally
+				dx, dy = w-1-x, y
+			case 3: // rotate 180°
+				dx, dy = w-1-x, h-1-y
+			case 4: // mirror vertically
+				dx, dy = x, h-1-y
+			case 5: // transpose
+				dx, dy = y, x
+			case 6: // rotate 90° clockwise
+				dx, dy = h-1-y, x
+			case 7: // transverse
+				dx, dy = h-1-y, w-1-x
+			case 8: // rotate 90° counter-clockwise
+				dx, dy = y, w-1-x
+			}
+			dst.Set(dx, dy, img.At(b.Min.X+x, b.Min.Y+y))
+		}
+	}
+	return dst
 }

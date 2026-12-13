@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"go.uber.org/zap"
+
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
@@ -13,6 +15,7 @@ import (
 	"tiny-habit-club/api/shared/constants"
 	apperror "tiny-habit-club/api/shared/error"
 	"tiny-habit-club/api/shared/utils"
+	"tiny-habit-club/api/third-party/storage"
 )
 
 const dateLayout = "2006-01-02"
@@ -22,18 +25,28 @@ var (
 	ErrCheckInMessageLength = apperror.BadRequest("CHECKIN_MESSAGE_LENGTH", "ข้อความต้องยาวไม่เกิน 500 ตัวอักษร")
 	ErrCheckInNotFound      = apperror.NotFound("CHECKIN_NOT_FOUND", "ไม่พบ Check-in นี้")
 	ErrCheckInCancelClosed  = apperror.Conflict("CHECKIN_CANCEL_CLOSED", "ยกเลิกได้เฉพาะ Check-in ของวันนี้")
+	ErrCheckInFileInvalid   = apperror.BadRequest("CHECKIN_FILE_INVALID", "ใช้รูปนี้ไม่ได้ กรุณาเลือกรูปใหม่")
+	ErrPhotoNotFound        = apperror.NotFound("PHOTO_NOT_FOUND", "ไม่พบรูปนี้")
 )
+
+// CheckInPhotoURLTTL: the photo route checks membership on every request and
+// hands out a URL that stops working a minute later (ADR 0004, E20).
+const CheckInPhotoURLTTL = 60 * time.Second
 
 type checkInUsecase struct {
 	clubs    repository.ClubRepository
 	checkIns repository.CheckInRepository
+	files    repository.FileRepository
+	storage  storage.Storage
 	clock    utils.Clock
 	cfg      *config.Config
+	log      *zap.Logger
 }
 
 // NewCheckInUsecase returns the CheckInUsecase.
-func NewCheckInUsecase(cfg *config.Config, clubs repository.ClubRepository, checkIns repository.CheckInRepository, clock utils.Clock) CheckInUsecase {
-	return &checkInUsecase{clubs: clubs, checkIns: checkIns, clock: clock, cfg: cfg}
+func NewCheckInUsecase(cfg *config.Config, clubs repository.ClubRepository, checkIns repository.CheckInRepository,
+	files repository.FileRepository, st storage.Storage, clock utils.Clock, log *zap.Logger) CheckInUsecase {
+	return &checkInUsecase{clubs: clubs, checkIns: checkIns, files: files, storage: st, clock: clock, cfg: cfg, log: log}
 }
 
 func (u *checkInUsecase) Today(ctx context.Context, userID uint, clubPublicID string) (*TodayCheckIn, error) {
@@ -68,14 +81,61 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	if err != nil {
 		return nil, false, err
 	}
-	c, created, err := u.checkIns.CreateOnce(ctx, &models.CheckIn{
+	var file *models.File
+	if in.FileID != "" {
+		file, err = u.files.FindUnused(ctx, in.FileID, userID, models.FilePurposeCheckIn)
+		if errors.Is(err, repository.ErrNotFound) {
+			// A retry after a lost response sends a file that is now in use:
+			// answer with the check-in it belongs to, like any repeat (E1).
+			if existing, ok := u.existingWithFile(ctx, club.Club.ID, userID, day, in.FileID); ok {
+				return existing, false, nil
+			}
+			return nil, false, ErrCheckInFileInvalid
+		}
+		if err != nil {
+			return nil, false, apperror.Internal(err)
+		}
+	}
+	row := &models.CheckIn{
 		PublicID: utils.NewPublicID(), ClubID: club.Club.ID, UserID: userID,
 		CheckDate: day, Message: message, CreatedAt: now,
-	})
+	}
+	if file != nil {
+		row.FileID = &file.ID
+	}
+	c, created, err := u.checkIns.CreateOnce(ctx, row)
+	if errors.Is(err, repository.ErrDuplicate) { // the file was attached elsewhere meanwhile
+		return nil, false, ErrCheckInFileInvalid
+	}
 	if err != nil {
 		return nil, false, apperror.Internal(err)
 	}
+	if !created && file != nil {
+		// BR-C1: the day's first check-in stays as it was; the new photo is unused.
+		u.discardFile(ctx, file)
+	}
 	return c, created, nil
+}
+
+// existingWithFile is the member's check-in on day if it uses file publicID.
+func (u *checkInUsecase) existingWithFile(ctx context.Context, clubID, userID uint, day time.Time, publicID string) (*models.CheckIn, bool) {
+	c, err := u.checkIns.FindOnDate(ctx, clubID, userID, day)
+	if err != nil || c.FileID == nil {
+		return nil, false
+	}
+	f, err := u.files.FindByID(ctx, *c.FileID)
+	if err != nil || f.PublicID != publicID {
+		return nil, false
+	}
+	return c, true
+}
+
+func (u *checkInUsecase) discardFile(ctx context.Context, f *models.File) {
+	if err := u.files.Delete(ctx, f.ID); err != nil {
+		u.log.Warn("unused file row", zap.Uint("id", f.ID), zap.Error(err))
+		return
+	}
+	deleteObjectQuietly(ctx, u.storage, u.log, f.StorageKey)
 }
 
 func (u *checkInUsecase) EditMessage(ctx context.Context, userID uint, clubPublicID, checkInPublicID, message string) (*models.CheckIn, error) {
@@ -107,10 +167,40 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 	if c.CheckDate.Format(dateLayout) != today.Format(dateLayout) {
 		return ErrCheckInCancelClosed
 	}
-	if err := u.checkIns.Delete(ctx, c.ID); err != nil {
+	key, err := u.checkIns.Delete(ctx, c)
+	if err != nil {
 		return apperror.Internal(err)
 	}
+	if key != nil {
+		deleteObjectQuietly(ctx, u.storage, u.log, *key)
+	}
 	return nil
+}
+
+func (u *checkInUsecase) PhotoURL(ctx context.Context, userID uint, clubPublicID, checkInPublicID string) (string, error) {
+	club, err := u.memberClub(ctx, userID, clubPublicID)
+	if err != nil {
+		return "", err
+	}
+	c, err := u.checkIns.FindInClub(ctx, club.Club.ID, checkInPublicID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return "", ErrPhotoNotFound
+	}
+	if err != nil {
+		return "", apperror.Internal(err)
+	}
+	if c.FileID == nil {
+		return "", ErrPhotoNotFound
+	}
+	f, err := u.files.FindByID(ctx, *c.FileID)
+	if err != nil {
+		return "", apperror.Internal(err)
+	}
+	url, err := u.storage.PresignGet(ctx, f.StorageKey, CheckInPhotoURLTTL)
+	if err != nil {
+		return "", apperror.Internal(err)
+	}
+	return url, nil
 }
 
 // checkInDay parses the day the member started checking in ("" = today).

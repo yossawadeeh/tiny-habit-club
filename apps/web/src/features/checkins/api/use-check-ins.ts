@@ -1,5 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { cancelCheckIn, createCheckIn, editCheckInMessage, getTodayCheckIn } from "./checkins-api";
+import {
+  cancelCheckIn,
+  createCheckIn,
+  editCheckInMessage,
+  getTodayCheckIn,
+  uploadCheckInPhoto,
+  type CreateCheckInInput,
+} from "./checkins-api";
 
 /**
  * The sheet asks the server for "today" each time it opens (not cached), so a
@@ -11,8 +18,12 @@ export function useTodayCheckIn(clubId: string) {
 
 export function useCreateCheckIn(clubId: string) {
   return useMutation({
-    mutationFn: (input: { date: string; message: string }) => createCheckIn(clubId, input),
+    mutationFn: (input: CreateCheckInInput) => createCheckIn(clubId, input),
   });
+}
+
+export function useUploadCheckInPhoto() {
+  return useMutation({ mutationFn: (file: File) => uploadCheckInPhoto(file) });
 }
 
 export function useEditCheckInMessage(clubId: string, checkInId: string) {
