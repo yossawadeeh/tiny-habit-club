@@ -1,7 +1,7 @@
 ---
 id: 009
 title: แก้ไข Club และเป้าที่รอมีผลรอบถัดไป
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: high

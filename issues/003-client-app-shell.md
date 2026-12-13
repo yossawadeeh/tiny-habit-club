@@ -1,7 +1,7 @@
 ---
 id: 003
 title: App Shell ฝั่ง Web และ Design Token ของ Look D
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: low

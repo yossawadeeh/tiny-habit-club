@@ -1,7 +1,7 @@
 ---
 id: 002
 title: Scaffold Go API ตาม backend-module
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: medium

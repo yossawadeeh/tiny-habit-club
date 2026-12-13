@@ -1,7 +1,7 @@
 ---
 id: 001
 title: Docker Compose สำหรับ Postgres และ MinIO
-status: review
+status: done
 week: 1
 estimate: 0.5d
 risk: low

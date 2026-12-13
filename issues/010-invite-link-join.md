@@ -1,7 +1,7 @@
 ---
 id: 010
 title: Invite Link และหน้าเข้าร่วม Club
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: medium

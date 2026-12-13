@@ -1,7 +1,7 @@
 ---
 id: 006
 title: เปลี่ยน Password และเมนูบัญชี
-status: review
+status: done
 week: 1
 estimate: 0.5d
 risk: low

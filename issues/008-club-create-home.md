@@ -1,7 +1,7 @@
 ---
 id: 008
 title: สร้าง Club และหน้า Home รายการ Club
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: medium

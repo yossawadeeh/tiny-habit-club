@@ -1,7 +1,7 @@
 ---
 id: 005
 title: อายุ Session, ต่ออายุ และ Logout แบบ Revoke
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: high
