@@ -133,7 +133,7 @@ describe("remove member dialog (US-5.2)", () => {
     const { user, dialog } = await openRemoveDialog("จูน");
     await user.click(within(dialog).getByRole("button", { name: "ลบออก" }));
 
-    expect((await screen.findByRole("status")).textContent).toBe("บันทึกแล้ว");
+    expect((await screen.findByRole("status")).textContent).toBe("ลบ จูน ออกจาก Club แล้ว");
     expect(client.getQueryState(["progress", "club", "c1"])?.isInvalidated).toBe(true);
     expect(vi.mocked(clubsApi.removeMember).mock.calls[0]).toEqual(["c1", "u-june", true]);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -176,7 +176,7 @@ describe("remove member dialog (US-5.2)", () => {
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBeTruthy();
     finish?.({ ...club, memberCount: 2 });
-    expect((await screen.findByRole("status")).textContent).toBe("บันทึกแล้ว");
+    expect((await screen.findByRole("status")).textContent).toBe("ลบ จูน ออกจาก Club แล้ว");
   });
 
   it("shows the server's message and refreshes the list when the member is already gone", async () => {

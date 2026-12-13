@@ -82,7 +82,7 @@ export function RemoveMemberDialog({
               { userId: member.userId, resetInvite },
               {
                 onSuccess: () => {
-                  toast.show("บันทึกแล้ว");
+                  toast.show(`ลบ ${name} ออกจาก Club แล้ว`);
                   onClose();
                   // After the dialog's own cleanup hands focus back (to the removed row's button).
                   window.setTimeout(() => onRemoved?.(), 0);
