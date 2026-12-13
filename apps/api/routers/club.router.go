@@ -28,7 +28,10 @@ func RegisterClubRoutes(r *engine.Engine, h *handler.ClubHandler, requireAuth mi
 		desc("Creator becomes owner and first member. Max 20 clubs per user, 10 creations per day. US-3.1"),
 		body[requestForm.CreateClubRequest](), item[responseForm.ClubResponse](http.StatusCreated),
 		errOf(http.StatusBadRequest), errOf(http.StatusConflict), errOf(http.StatusTooManyRequests))
-	g.GET("", h.List).Doc(tag("clubs"), sum("My clubs"), items[responseForm.ClubResponse](http.StatusOK))
+	g.GET("", h.List).Doc(tag("clubs"), sum("My clubs (Home)"),
+		desc("Each club carries myProgress (this period, streak, badge) and checkedInCount today. "+
+			"Order: at risk first, then not checked in today, then the rest; newest joined first within a group. US-3.3 AC1"),
+		items[responseForm.ClubResponse](http.StatusOK))
 	g.GET("/:clubId", h.Get).Doc(tag("clubs"), sum("One club (members only)"),
 		item[responseForm.ClubResponse](http.StatusOK), errOf(http.StatusNotFound))
 	g.PATCH("/:clubId", h.Update).Doc(tag("clubs"), sum("Edit name, description and emoji (owner only)"),
