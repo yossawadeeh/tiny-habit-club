@@ -1,7 +1,7 @@
 ---
 id: 007
 title: "Profile: Display Name และรูป (ต่อ Storage ครั้งแรก)"
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: medium

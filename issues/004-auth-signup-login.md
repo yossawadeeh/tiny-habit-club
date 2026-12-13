@@ -1,7 +1,7 @@
 ---
 id: 004
 title: สมัครและ Login ด้วย Email + Password
-status: review
+status: done
 week: 1
 estimate: 1d
 risk: medium

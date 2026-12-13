@@ -59,5 +59,6 @@ Handler ตอบผ่าน `shared/response` (`OK`, `Created`, `List`, `Fail`
 - Logger ทั้งระบบใช้ zap
 - Test ของ usecase ใช้ `TokenIssuer` ปลอมที่อิงนาฬิกาของ test เพราะ `engine.JWT` อ่าน `time.Now` ตรง ๆ ส่วน adapter ตัวจริงมี Test แยกใน `infrastructure/token`
 - Logout ระบุ session จาก access token ที่ยังใช้ได้ หรือจาก refresh cookie (ส่งไป `/api/auth/*` เสมอ) จึง logout ได้แม้ access token หมดอายุ
-- skill `backend-module` ยังเขียนว่าใช้ swaggo และ `internal/repository` ในโปรเจกต์นี้ **ยึด ADR นี้ก่อนเมื่อขัดกัน** และควรแจ้งทีมให้อัปเดต skill
+- skill `backend-module` ยังเขียนว่าใช้ swaggo ในโปรเจกต์นี้ **ยึด ADR นี้ก่อนเมื่อขัดกัน** และควรแจ้งทีมให้อัปเดต skill
+- `internal/repo` (template ของ banana) **ไม่ได้มาแทน** `internal/repository` แต่เป็นฐานให้: `internal/repository` ยังเป็นชั้นของเราตาม skill `backend-module` (`{feature}.repository.go` + `{feature}.implem.go`) และข้างในเรียก `repo.New[T]`, `Query(ctx)` / `Conn(ctx)` และ `InTx` แทนการเรียก gorm ตรง ๆ (ชี้แจงเพิ่ม อา. 13 ธ.ค. 2569 การตัดสินใจไม่เปลี่ยน)
 - **bug ที่พบใน `repo/plugin-postgres`:** `DSN()` เข้ารหัส `TimeZone` เป็น `Asia%2FBangkok` ซึ่ง Postgres ไม่รู้จัก จึงไม่ส่ง `TimeZone` (แอปไม่พึ่ง timezone ของ DB session เพราะ `timestamptz` เป็นเวลาสัมบูรณ์ และคอลัมน์ `DATE` เทียบกับวันที่ที่คำนวณด้วย `cfg.Location` เสมอ) และควรแจ้งทีมผู้ดูแล go-banana
