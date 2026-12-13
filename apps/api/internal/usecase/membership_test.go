@@ -27,7 +27,7 @@ type membershipEnv struct {
 func newMembershipEnv(t *testing.T) *membershipEnv {
 	t.Helper()
 	ce := newCheckInEnv(t)
-	e := &membershipEnv{checkInEnv: ce, members: usecase.NewMembershipUsecase(testConfig(t), ce.clubs, ce.clubs, ce.clock)}
+	e := &membershipEnv{checkInEnv: ce, members: usecase.NewMembershipUsecase(testConfig(t), ce.clubs, ce.clubs, ce.storage, ce.clock)}
 	c, err := e.clubUC.Get(context.Background(), e.ownerID, e.clubID)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestRejoiningKeepsHistoryAndStartsOverE13(t *testing.T) {
 	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
 	e.files = newFakeFiles(e.checkIns)
 	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.files, e.storage, e.clock, zap.NewNop())
-	members := usecase.NewMembershipUsecase(cfg, ce.clubs, ce.clubs, ce.clock)
+	members := usecase.NewMembershipUsecase(cfg, ce.clubs, ce.clubs, e.storage, ce.clock)
 
 	if _, err := ce.uc.Join(ctx, friendID, club.Club.InviteToken); err != nil {
 		t.Fatal(err)

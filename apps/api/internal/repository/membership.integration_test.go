@@ -88,3 +88,77 @@ func TestLeaveSetsLeftAtAndRejoinAddsANewRow(t *testing.T) {
 		t.Fatalf("%d check-ins, want the old one kept", kept)
 	}
 }
+
+func TestRemoveAndInviteResetHappenTogether(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	members := repository.NewMembershipRepository(db)
+	ctx := context.Background()
+	owner := newUser("remove-o-" + utils.NewPublicID() + "@x.com")
+	friend := newUser("remove-f-" + utils.NewPublicID() + "@x.com")
+	other := newUser("remove-x-" + utils.NewPublicID() + "@x.com")
+	for _, u := range []*models.User{owner, friend, other} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", owner.ID)
+		db.Delete(&models.User{}, []uint{owner.ID, friend.ID, other.ID})
+	})
+	day := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	c, g := newClub(owner.ID, day)
+	if err := clubs.CreateForOwner(ctx, c, g, day, 20); err != nil {
+		t.Fatal(err)
+	}
+	joined := time.Date(2026, 11, 2, 3, 0, 0, 0, time.UTC)
+	if err := clubs.Join(ctx, c.ID, friend.ID, joined, 30, 20); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := members.ListActive(ctx, c.ID)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list = %+v %v", list, err)
+	}
+	if list[0].UserID != owner.ID || list[0].Role != models.RoleOwner || list[1].UserPublicID != friend.PublicID ||
+		list[1].DisplayName != friend.DisplayName || !list[1].JoinedAt.Equal(joined) {
+		t.Fatalf("list = %+v, want owner then friend with name and join time", list)
+	}
+	m, err := members.FindActive(ctx, c.ID, friend.PublicID)
+	if err != nil || m.UserID != friend.ID {
+		t.Fatalf("FindActive = %+v %v", m, err)
+	}
+	if _, err := members.FindActive(ctx, c.ID, other.PublicID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("FindActive for a non-member = %v, want ErrNotFound", err)
+	}
+
+	// Nobody to remove → the reset is rolled back with it.
+	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
+	if err := members.Remove(ctx, c.ID, other.ID, at, "never-used-token-xxxxxx"); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("remove a non-member = %v, want ErrNotFound", err)
+	}
+	if err := members.Remove(ctx, c.ID, owner.ID, at, "never-used-token-xxxxxx"); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("remove the owner = %v, want ErrNotFound", err)
+	}
+	var token string
+	db.Gorm().Raw("SELECT invite_token FROM clubs WHERE id = ?", c.ID).Scan(&token)
+	if token != c.InviteToken {
+		t.Fatalf("token changed by a failed removal: %q", token)
+	}
+
+	newToken := utils.NewPublicID()
+	if err := members.Remove(ctx, c.ID, friend.ID, at, newToken); err != nil {
+		t.Fatal(err)
+	}
+	db.Gorm().Raw("SELECT invite_token FROM clubs WHERE id = ?", c.ID).Scan(&token)
+	if token != newToken {
+		t.Fatalf("token = %q, want the new one", token)
+	}
+	if list, _ := members.ListActive(ctx, c.ID); len(list) != 1 {
+		t.Fatalf("%d active after removal, want 1", len(list))
+	}
+	if _, err := clubs.FindForMember(ctx, c.PublicID, friend.ID, day); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("removed member still finds the club: %v", err)
+	}
+}

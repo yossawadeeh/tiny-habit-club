@@ -3,14 +3,27 @@ package repository
 import (
 	"context"
 	"time"
+
+	"tiny-habit-club/api/models"
+	"tiny-habit-club/api/models/composeModel"
 )
 
 // MembershipRepository changes who is in a club (F5). Rows of club_members
-// are never deleted: leaving sets left_at and joining again adds a new row,
-// so history stays and a returning member starts over (BR-M6, E13).
+// are never deleted: leaving or being removed sets left_at and joining again
+// adds a new row, so history stays and a returning member starts over
+// (BR-M6, E13).
 type MembershipRepository interface {
 	// Leave sets left_at on userID's active membership of clubID. Only a
 	// member row is touched, never the owner's (BR-M4). ErrNotFound when there
 	// is no such active member row (already left, never joined, or owner).
 	Leave(ctx context.Context, clubID, userID uint, at time.Time) error
+	// ListActive returns the active members, owner first, then by join time.
+	ListActive(ctx context.Context, clubID uint) ([]composeModel.ClubMemberSummary, error)
+	// FindActive returns the active membership of the user with this public
+	// id, or ErrNotFound.
+	FindActive(ctx context.Context, clubID uint, userPublicID string) (*models.ClubMember, error)
+	// Remove ends a member's membership like Leave and, if newInviteToken is
+	// not "", replaces the invite token in the same transaction (US-5.2 AC4).
+	// ErrNotFound (and no reset) when there is no active member row.
+	Remove(ctx context.Context, clubID, userID uint, at time.Time, newInviteToken string) error
 }

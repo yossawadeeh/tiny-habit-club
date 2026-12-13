@@ -1,13 +1,14 @@
 package handler
 
 import (
+	"tiny-habit-club/api/internal/domain/responseForm"
 	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/shared/middlewares"
 	"tiny-habit-club/api/shared/response"
 )
 
-// MembershipHandler serves F5 (leave a club).
+// MembershipHandler serves F5: the member list, leaving and removing members.
 type MembershipHandler struct{ uc usecase.MembershipUsecase }
 
 // NewMembershipHandler returns the MembershipHandler.
@@ -22,4 +23,33 @@ func (h *MembershipHandler) Leave(c *engine.Context) {
 		return
 	}
 	response.OK(c, nil)
+}
+
+func (h *MembershipHandler) List(c *engine.Context) {
+	p, _ := middlewares.PrincipalFrom(c)
+	list, err := h.uc.ListMembers(c.Request.Context(), p.UserID, c.Param("clubId"))
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	out := make([]responseForm.MemberResponse, 0, len(list))
+	for _, v := range list {
+		out = append(out, responseForm.MemberResponse{
+			UserID: v.Member.UserPublicID, DisplayName: v.Member.DisplayName, AvatarURL: v.AvatarURL,
+			Role: v.Member.Role, JoinedOn: v.JoinedOn.Format(dateLayout), IsMe: v.IsMe,
+		})
+	}
+	response.List(c, out)
+}
+
+// Remove reads resetInvite from the query string ("true" resets; anything
+// else keeps the link) so the DELETE needs no body.
+func (h *MembershipHandler) Remove(c *engine.Context) {
+	p, _ := middlewares.PrincipalFrom(c)
+	club, err := h.uc.Remove(c.Request.Context(), p.UserID, c.Param("clubId"), c.Param("userId"), c.Query("resetInvite") == "true")
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, ToClubResponse(club))
 }
