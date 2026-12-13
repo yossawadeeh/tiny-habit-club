@@ -36,10 +36,10 @@ export function Dialog({
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // Falls back to ✕ when the content has nothing to focus yet (still loading).
+    // Falls back to ✕ when the content has nothing enabled to focus (loading, or every control disabled).
     const first =
       panelRef.current?.querySelector<HTMLElement>(
-        "[data-autofocus], textarea, input, button:not([data-close])",
+        "[data-autofocus], textarea:not(:disabled), input:not(:disabled), button:not([data-close]):not(:disabled)",
       ) ?? panelRef.current?.querySelector<HTMLElement>("[data-close]");
     first?.focus();
     const onKey = (e: KeyboardEvent) => {

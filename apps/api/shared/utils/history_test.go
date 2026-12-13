@@ -222,3 +222,27 @@ func TestHistoryMonthBeforeTheClubIsAllNotMember(t *testing.T) {
 		t.Errorf("periods = %v, want none", periodStarts(h))
 	}
 }
+
+// A period of an earlier membership can no longer be backdated (the member
+// left), so it is judged at once instead of staying "closing": left on
+// Saturday 21 Nov, rejoined Sunday 22 Nov, today is that Sunday.
+func TestHistoryEarlierMembershipHasNoClosingPeriod(t *testing.T) {
+	goals := []GoalChange{weekly(3, "2026-11-01")}
+	ms := []Membership{joinedLeft("2026-11-01", "2026-11-21"), joined("2026-11-22")}
+	missed := history(goals, ms, checkedOn("2026-11-16", "2026-11-17"), "2026-11-01", "2026-11-22")
+	met := history(goals, ms, checkedOn("2026-11-16", "2026-11-17", "2026-11-18"), "2026-11-01", "2026-11-22")
+	for _, c := range []struct {
+		h    History
+		want PeriodStatus
+	}{{missed, PeriodMissed}, {met, PeriodMet}} {
+		var week *Period
+		for i := range c.h.Periods {
+			if ymd(c.h.Periods[i].Start) == "2026-11-15" {
+				week = &c.h.Periods[i]
+			}
+		}
+		if week == nil || week.Status != c.want {
+			t.Errorf("15–21 Nov = %+v, want %s", week, c.want)
+		}
+	}
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatThaiDate, formatThaiMonth, formatThaiTime, parseAppDate } from "@/lib/thai-date";
 import { progressPercent } from "@/lib/progress";
@@ -79,6 +79,20 @@ export function HistoryCalendar({
     chosen.state === "checked_in" &&
     chosen.checkIn !== null;
 
+  // After a cancel the "ยกเลิก" button disappears with the refreshed data.
+  // If it took focus with it, put focus back on the day it belonged to.
+  const gridRef = useRef<HTMLUListElement>(null);
+  const hadCancel = useRef(false);
+  useEffect(() => {
+    if (hadCancel.current && !canCancel && selected) {
+      const active = document.activeElement;
+      if (!active || active === document.body) {
+        gridRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`)?.focus();
+      }
+    }
+    hadCancel.current = canCancel;
+  }, [canCancel, selected]);
+
   const go = (n: number) => {
     setSelected(null);
     onMonthChange(addMonths(month, n));
@@ -123,6 +137,7 @@ export function HistoryCalendar({
         ))}
       </div>
       <ul
+        ref={gridRef}
         aria-label={`ปฏิทิน ${formatThaiMonth(month)}`}
         className="m-0 grid list-none grid-cols-7 gap-1 p-0"
       >
@@ -150,6 +165,7 @@ export function HistoryCalendar({
               ) : (
                 <button
                   type="button"
+                  data-date={d.date}
                   aria-label={label}
                   aria-pressed={isSelected}
                   onClick={() => {
@@ -191,7 +207,7 @@ export function HistoryCalendar({
       ) : null}
 
       <Legend />
-      <PeriodResults periods={history.periods} />
+      <PeriodResults periods={history.periods} month={month} lead={lead} />
     </div>
   );
 }
@@ -238,10 +254,30 @@ function range(p: HistoryPeriod): string {
 }
 
 /**
+ * The calendar row (1-based) a week sits on in this month, so the numbers
+ * match the grid even when a week has no result (a gap between leaving and
+ * rejoining). A week that began last month is week 1.
+ */
+function weekRow(p: HistoryPeriod, month: string, lead: number): number {
+  const first = `${month}-01`;
+  const day = p.start < first ? 1 : dayOfMonth(p.start);
+  return Math.floor((lead + day - 1) / 7) + 1;
+}
+
+/**
  * Per-period results (US-7.2 AC3): a chip per week for a weekly goal, a bar
  * for a monthly goal. A daily goal's periods are the days themselves.
  */
-function PeriodResults({ periods }: { periods: HistoryPeriod[] }) {
+function PeriodResults({
+  periods,
+  month,
+  lead,
+}: {
+  periods: HistoryPeriod[];
+  month: string;
+  /** Blank cells before the 1st (its weekday). */
+  lead: number;
+}) {
   const weeks = periods.filter((p) => p.goalType === "weekly");
   const months = periods.filter((p) => p.goalType === "monthly");
   if (weeks.length === 0 && months.length === 0) return null;
@@ -252,9 +288,10 @@ function PeriodResults({ periods }: { periods: HistoryPeriod[] }) {
           aria-label="ผลรายสัปดาห์"
           className="m-0 flex list-none flex-wrap gap-1.5 p-0 text-xs font-bold"
         >
-          {weeks.map((p, i) => {
+          {weeks.map((p) => {
             const mark = periodMark(p);
-            const name = p.status === "active" ? "สัปดาห์นี้" : `สัปดาห์ ${String(i + 1)}`;
+            const name =
+              p.status === "active" ? "สัปดาห์นี้" : `สัปดาห์ ${String(weekRow(p, month, lead))}`;
             return (
               <li key={p.start} className={cn("rounded-full px-2.5 py-[3px]", mark.tone)}>
                 <span aria-hidden="true">

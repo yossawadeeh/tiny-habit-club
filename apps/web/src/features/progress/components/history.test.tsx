@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
@@ -196,6 +196,112 @@ describe("my history calendar", () => {
     expect(weeks.textContent).toContain("ไม่ถึงเป้า 2/3 ครั้ง");
   });
 
+  it("numbers weeks by their row in the calendar, not by how many results there are", async () => {
+    // Left in week 2 and rejoined on Thu 19 Nov: week 2 has no result.
+    const { calendar } = await renderMyCalendar(
+      november(mind, {
+        periods: [
+          {
+            goalType: "weekly",
+            start: "2026-11-01",
+            end: "2026-11-07",
+            count: 3,
+            target: 3,
+            partial: false,
+            reached: true,
+            status: "met",
+          },
+          {
+            goalType: "weekly",
+            start: "2026-11-19",
+            end: "2026-11-21",
+            count: 2,
+            target: 2,
+            partial: true,
+            reached: true,
+            status: "met",
+          },
+          {
+            goalType: "weekly",
+            start: "2026-11-22",
+            end: "2026-11-28",
+            count: 1,
+            target: 3,
+            partial: false,
+            reached: false,
+            status: "active",
+          },
+        ],
+      }),
+    );
+    const weeks = within(calendar).getByRole("list", { name: "ผลรายสัปดาห์" });
+    expect(
+      within(weeks)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining("สัปดาห์ 1 ✅ 3/3"),
+      expect.stringContaining("สัปดาห์ 3 ✅ 2/2"),
+      expect.stringContaining("สัปดาห์นี้ ⏳ 1/3"),
+    ]);
+  });
+
+  it("counts a week that began last month as this month's first week", async () => {
+    const december: MemberHistory = {
+      ...november(mind),
+      today: "2026-12-09",
+      month: "2026-12",
+      lastMonth: "2026-12",
+      days: Array.from({ length: 31 }, (_, i): HistoryDay => ({
+        date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+        state: i === 8 ? "today" : i > 8 ? "future" : "missed",
+        checkIn: null,
+      })),
+      periods: [
+        {
+          goalType: "weekly",
+          start: "2026-11-29",
+          end: "2026-12-05",
+          count: 3,
+          target: 3,
+          partial: false,
+          reached: true,
+          status: "met",
+        },
+        {
+          goalType: "weekly",
+          start: "2026-12-06",
+          end: "2026-12-12",
+          count: 0,
+          target: 3,
+          partial: false,
+          reached: false,
+          status: "active",
+        },
+      ],
+    };
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(december);
+    renderWithProviders(<ClubToday clubId="c" />);
+    const weeks = await screen.findByRole("list", { name: "ผลรายสัปดาห์" });
+    expect(weeks.textContent).toContain("สัปดาห์ 1 ✅ 3/3");
+    expect(weeks.textContent).toContain("สัปดาห์นี้ ⏳ 0/3");
+  });
+
+  it("checks my calendar again every minute so yesterday's ยกเลิก goes away after midnight", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await renderMyCalendar();
+      const calls = vi.mocked(progressApi.getMemberHistory).mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await waitFor(() => {
+        expect(vi.mocked(progressApi.getMemberHistory).mock.calls.length).toBeGreaterThan(calls);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows a monthly goal as one bar for the month", async () => {
     await renderMyCalendar(
       november(mind, {
@@ -357,6 +463,41 @@ describe("a friend's calendar ([C #34])", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves focus into the modal when reopened from cache with both arrows disabled", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockImplementation((_c, memberId) =>
+      Promise.resolve({
+        ...november(memberId === "u2" ? ton : mind),
+        firstMonth: "2026-11",
+      }),
+    );
+    renderWithProviders(<ClubToday clubId="c" />);
+    const box = await screen.findByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    const user = userEvent.setup();
+    await user.click(within(box).getByRole("button", { name: /ต้น/u }));
+    let dialog = await screen.findByRole("dialog", { name: "📅 ปฏิทินของต้น" });
+    await within(dialog).findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    await user.keyboard("{Escape}");
+
+    await user.click(within(box).getByRole("button", { name: /ต้น/u }));
+    dialog = await screen.findByRole("dialog", { name: "📅 ปฏิทินของต้น" });
+    expect(within(dialog).getByRole("button", { name: "เดือนก่อน" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it("keeps each row button's content to phrasing elements (valid HTML)", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(november(mind));
+    renderWithProviders(<ClubToday clubId="c" />);
+    const box = await screen.findByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    for (const button of within(box).getAllByRole("button")) {
+      expect(button.querySelector("div, p, ul, section")).toBeNull();
+    }
   });
 });
 

@@ -64,8 +64,8 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
           const row = (
             <>
               <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
-              <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-                <div className="flex items-baseline justify-between gap-1.5">
+              <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
+                <span className="flex items-baseline justify-between gap-1.5">
                   <span className="truncate text-sm font-bold">{memberName(member)}</span>
                   <span className="text-[13px] font-extrabold whitespace-nowrap">
                     {badge ? (
@@ -76,14 +76,17 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
                     ) : null}
                     {p.count}/{p.target}
                   </span>
-                </div>
-                <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line-soft">
-                  <div
-                    className={cn("h-2 rounded-full", barColor(p))}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="block h-2 overflow-hidden rounded-full bg-line-soft"
+                >
+                  <span
+                    className={cn("block h-2 rounded-full", barColor(p))}
                     style={{ width: `${String(progressPercent(p.count, p.target))}%` }}
                   />
-                </div>
-              </div>
+                </span>
+              </span>
               <span className="w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
                 <span aria-hidden="true">🔥 {p.streak.current}</span>
                 <span className="sr-only">

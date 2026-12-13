@@ -16,7 +16,10 @@ export interface MemberCalendarProps {
 /** Loads a member's month and keeps which month is shown (starts at this month). */
 export function MemberCalendar({ clubId, memberId, onCancelCheckIn }: MemberCalendarProps) {
   const [month, setMonth] = useState<string | null>(null);
-  const history = useMemberHistory(clubId, memberId, month);
+  // My calendar (the one that can cancel) keeps "yesterday" current.
+  const history = useMemberHistory(clubId, memberId, month, {
+    everyMinute: onCancelCheckIn !== undefined,
+  });
   if (history.isPending) {
     return (
       <div aria-busy="true" aria-label="กำลังโหลดปฏิทิน" className="flex flex-col gap-2">

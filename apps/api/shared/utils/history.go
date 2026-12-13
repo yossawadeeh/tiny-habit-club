@@ -155,6 +155,14 @@ func MonthHistory(in HistoryInput) History {
 			if per.End.Before(monthStart) || per.Start.After(monthEnd) {
 				continue
 			}
+			// An earlier membership can't be backdated any more (the member
+			// left), so its last period is judged now rather than "closing".
+			if !s.to.IsZero() && per.Status == PeriodClosing {
+				per.Status = PeriodMissed
+				if per.Reached {
+					per.Status = PeriodMet
+				}
+			}
 			out.Periods = append(out.Periods, per)
 		}
 		if i == len(spans)-1 && s.to.IsZero() {

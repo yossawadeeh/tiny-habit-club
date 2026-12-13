@@ -23,12 +23,21 @@ export function useClubProgress(clubId: string) {
 /**
  * A member's month in the history calendar; month null = this month on the
  * server. The previous month stays on screen while the next one loads.
+ * everyMinute: refetch each minute (my own calendar).
  */
-export function useMemberHistory(clubId: string, memberId: string, month: string | null) {
+export function useMemberHistory(
+  clubId: string,
+  memberId: string,
+  month: string | null,
+  { everyMinute = false }: { everyMinute?: boolean } = {},
+) {
   return useQuery({
     queryKey: progressKeys.history(clubId, memberId, month),
     queryFn: () => getMemberHistory(clubId, memberId, month ?? undefined),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
+    // My own calendar: "yesterday" (and its ยกเลิก, [C #42]) follows the
+    // server's day soon after midnight, like the backdate bar (BR-C4).
+    refetchInterval: everyMinute ? 60_000 : false,
   });
 }

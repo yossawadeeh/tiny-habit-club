@@ -91,17 +91,30 @@ const responses: Record<string, unknown> = {
 const original = api.defaults.adapter;
 type Adapter = Extract<NonNullable<typeof original>, (...args: never[]) => unknown>;
 
-/** Answers from `responses` and records every request as "METHOD /path". */
+/** Yesterday's check-in is gone once cancelled. */
+const afterCancel = {
+  ...history,
+  days: history.days.map((d) =>
+    d.date === "2026-11-24" ? { ...d, state: "missed", checkIn: null } : d,
+  ),
+};
+
+/**
+ * Answers from `responses` and records every request as "METHOD /path". After
+ * the DELETE, my history comes back without yesterday's check-in.
+ */
 function fakeApi(): string[] {
   const calls: string[] = [];
+  const table = { ...responses };
   const adapter: Adapter = (config) => {
     const key = `${config.method ?? "get"} ${config.url ?? ""}`;
     calls.push(key);
-    if (!(key in responses)) {
+    if (!(key in table)) {
       return Promise.reject(new Error(`unexpected request ${key}`));
     }
+    if (key.startsWith("delete ")) table["get /clubs/c/members/u1/history"] = afterCancel;
     return Promise.resolve({
-      data: { data: { item: responses[key] } },
+      data: { data: { item: table[key] } },
       status: 200,
       statusText: "OK",
       headers: {},
@@ -143,5 +156,12 @@ describe("club page: cancel yesterday from my calendar ([C #42])", () => {
     await waitFor(() => {
       expect(count("get /clubs/c/members/u1/history")).toBeGreaterThan(loads);
     });
+    // The ยกเลิก button is gone: focus lands on yesterday's day instead of the page body.
+    const day = await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(day);
+    });
+    const calendar = screen.getByRole("heading", { name: "📅 ปฏิทินของฉัน" }).closest("section");
+    expect(calendar?.textContent).toContain("ไม่ได้ Check-in");
   });
 });
