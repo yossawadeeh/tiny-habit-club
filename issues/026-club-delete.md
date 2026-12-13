@@ -1,7 +1,7 @@
 ---
 id: 026
 title: Owner ลบ Club (พิมพ์ชื่อยืนยัน) ลบข้อมูลและรูปทั้งหมดถาวร
-status: review
+status: done
 week: 3
 estimate: 0.5d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ (ลบถาวร กู้คืนไม่ได้)
