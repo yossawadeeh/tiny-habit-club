@@ -18,6 +18,7 @@
   /* text */
   --color-ink: #1e1b18;
   --color-ink-strong: #2b2622; /* dark buttons/panels */
+  --color-ink-raised: #4a423b; /* chips on ink-strong panels */
   --color-muted: #6e6a64;
   --color-muted-strong: #5e5a54;
   --color-on-dark-muted: #e6ded6; /* secondary text on ink-strong panels */
@@ -34,6 +35,7 @@
   --color-sun-soft: #fff6d6;
   --color-peach: #fde6d2;
   --color-sage: #5f7f55;
+  --color-apricot: #f4b27a; /* highlighted chip on dark panels (Landing) */
 
   /* status */
   --color-success: #5fa352;
@@ -56,6 +58,9 @@
 
   --shadow-frame: 0 24px 60px rgb(30 25 20 / 0.08);
   --shadow-pop: 0 20px 40px rgb(30 25 20 / 0.14);
+  --shadow-cta: 0 10px 24px rgb(217 112 31 / 0.35); /* big orange CTA (Landing) */
+  --shadow-float: 0 24px 50px rgb(90 70 20 / 0.18); /* app preview cards (Landing) */
+  --shadow-float-dark: 0 24px 50px rgb(30 25 20 / 0.3);
 
   --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
 }
