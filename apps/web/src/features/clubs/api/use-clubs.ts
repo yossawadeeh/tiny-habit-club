@@ -20,12 +20,18 @@ export const clubKeys = {
   invite: (token: string) => [...clubKeys.all, "invite", token] as const,
 };
 
+// Club data carries "today" and my check-in, so refetch when the tab comes
+// back into view: a page left open overnight catches up (E2).
 export function useMyClubs() {
-  return useQuery({ queryKey: clubKeys.list(), queryFn: listClubs });
+  return useQuery({ queryKey: clubKeys.list(), queryFn: listClubs, refetchOnWindowFocus: true });
 }
 
 export function useClub(id: string) {
-  return useQuery({ queryKey: clubKeys.detail(id), queryFn: () => getClub(id) });
+  return useQuery({
+    queryKey: clubKeys.detail(id),
+    queryFn: () => getClub(id),
+    refetchOnWindowFocus: true,
+  });
 }
 
 export function useCreateClub() {

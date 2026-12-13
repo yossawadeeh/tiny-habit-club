@@ -1,12 +1,19 @@
+import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/button";
 import { CardSkeleton } from "@/components/skeleton";
 import { toApiError } from "@/service/api-error";
+import type { Club } from "../api/clubs-api";
 import { useMyClubs } from "../api/use-clubs";
 import { ClubCard } from "./club-card";
 
+export interface ClubListProps {
+  /** Per-club action (the check-in control), supplied by the page. */
+  renderAction?: (club: Club) => ReactNode;
+}
+
 /** Home grid of my clubs with loading / empty / error states (PRD 6.2). */
-export function ClubList() {
+export function ClubList({ renderAction }: ClubListProps) {
   const clubs = useMyClubs();
 
   if (clubs.isPending) {
@@ -56,7 +63,7 @@ export function ClubList() {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]">
       {clubs.data.clubs.map((club) => (
-        <ClubCard key={club.id} club={club} />
+        <ClubCard key={club.id} club={club} action={renderAction?.(club)} />
       ))}
     </div>
   );

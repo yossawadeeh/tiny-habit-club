@@ -21,6 +21,9 @@ type ClubResponse struct {
 	PendingGoal *GoalResponse `json:"pendingGoal"`
 	// InviteToken is only sent to members; every member may copy the link (US-4.1 AC2).
 	InviteToken string `json:"inviteToken"`
+	// Today is the server's date (BR-T); MyCheckIn is my check-in on it, if any.
+	Today     string           `json:"today" example:"2026-11-25"`
+	MyCheckIn *CheckInResponse `json:"myCheckIn"`
 }
 
 // InvitePreviewResponse is what an invite link shows before joining (US-4.3 AC1):

@@ -40,6 +40,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewLoginAttemptRepository,
 					repository.NewRateLimitRepository,
 					repository.NewClubRepository,
+					repository.NewCheckInRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
@@ -47,6 +48,7 @@ func newServeCmd() *cobra.Command {
 					usecase.NewAuthUsecase,
 					usecase.NewProfileUsecase,
 					usecase.NewClubUsecase,
+					usecase.NewCheckInUsecase,
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
 					middlewares.NewRequireAuth,
@@ -56,6 +58,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewAuthHandler,
 					handler.NewProfileHandler,
 					handler.NewClubHandler,
+					handler.NewCheckInHandler,
 				),
 				fx.Invoke(
 
@@ -63,6 +66,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterAuthRoutes,
 					routers.RegisterProfileRoutes,
 					routers.RegisterClubRoutes,
+					routers.RegisterCheckInRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
 				),

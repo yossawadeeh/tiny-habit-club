@@ -61,7 +61,7 @@ func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today tim
 	}
 	out := make([]composeModel.ClubSummary, 0, len(rows))
 	for _, row := range rows {
-		s, err := r.summarize(ctx, row.Club, row.Role, today)
+		s, err := r.summarize(ctx, row.Club, row.Role, userID, today)
 		if err != nil {
 			return nil, err
 		}
@@ -83,17 +83,18 @@ func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string,
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	s, err := r.summarize(ctx, row.Club, row.Role, today)
+	s, err := r.summarize(ctx, row.Club, row.Role, userID, today)
 	if err != nil {
 		return nil, err
 	}
 	return &s, nil
 }
 
-// summarize adds member count, the goal in force on today and any pending goal.
+// summarize adds member count, the goal in force on today, any pending goal
+// and, for a viewer (userID != 0), the viewer's check-in on today.
 // Small N (≤ 20 clubs per user), so a few queries per club are fine for MVP.
-func (r *clubRepository) summarize(ctx context.Context, c models.Club, role string, today time.Time) (composeModel.ClubSummary, error) {
-	s := composeModel.ClubSummary{Club: c, Role: role}
+func (r *clubRepository) summarize(ctx context.Context, c models.Club, role string, userID uint, today time.Time) (composeModel.ClubSummary, error) {
+	s := composeModel.ClubSummary{Club: c, Role: role, Today: today}
 	var members int64
 	if err := r.db.Conn(ctx).Model(&models.ClubMember{}).
 		Where("club_id = ? AND left_at IS NULL", c.ID).Count(&members).Error; err != nil {
@@ -116,6 +117,19 @@ func (r *clubRepository) summarize(ctx context.Context, c models.Club, role stri
 	case ErrNotFound:
 	default:
 		return s, err
+	}
+	if userID != 0 {
+		var mine models.CheckIn
+		err := r.db.Conn(ctx).
+			Where("club_id = ? AND user_id = ? AND check_date = ?", c.ID, userID, day).
+			Take(&mine).Error
+		switch mapErr(err) {
+		case nil:
+			s.MyCheckIn = &mine
+		case ErrNotFound:
+		default:
+			return s, err
+		}
 	}
 	return s, nil
 }
@@ -145,7 +159,7 @@ func (r *clubRepository) FindByInviteToken(ctx context.Context, token string, to
 	if err := r.db.Conn(ctx).Where("invite_token = ?", token).Take(&c).Error; err != nil {
 		return nil, mapErr(err)
 	}
-	s, err := r.summarize(ctx, c, "", today)
+	s, err := r.summarize(ctx, c, "", 0, today)
 	if err != nil {
 		return nil, err
 	}

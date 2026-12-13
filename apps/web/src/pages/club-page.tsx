@@ -1,17 +1,25 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { ClubHeader, ClubLoader, InviteLinkCard } from "@/features/clubs";
+import { CheckInControl } from "@/features/checkins";
+import { ClubHeader, ClubLoader, InviteLinkCard, clubKeys } from "@/features/clubs";
 
-/** Club page. Today's status, activity and chat arrive in weeks 2–4. */
+/** Club page. Progress, activity and chat arrive in weeks 2–4. */
 export function ClubPage() {
   const { clubId = "" } = useParams();
+  const qc = useQueryClient();
+  const refresh = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: clubKeys.all });
+  }, [qc]);
   return (
     <ClubLoader clubId={clubId}>
       {(club) => (
         <>
           <ClubHeader club={club} />
+          <CheckInControl clubId={club.id} checkIn={club.myCheckIn} onChanged={refresh} />
           <InviteLinkCard club={club} />
           <section className="rounded-card border-[1.5px] border-dashed border-line bg-card p-6 text-muted">
-            สถานะวันนี้, Check-in, Activity และ Chat จะมาในสัปดาห์ที่ 2–4
+            สถานะวันนี้ของ Club, Activity และ Chat จะมาในสัปดาห์ที่ 2–4
           </section>
         </>
       )}
