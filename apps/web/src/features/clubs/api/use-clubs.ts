@@ -7,12 +7,15 @@ import {
   joinClub,
   leaveClub,
   listClubs,
+  listMembers,
   previewInvite,
+  removeMember,
   resetInvite,
   updateClub,
   type Club,
   type ClubInfoInput,
   type ClubList,
+  type Member,
 } from "./clubs-api";
 import type { GoalType } from "../utils/goal";
 
@@ -21,6 +24,7 @@ export const clubKeys = {
   list: () => [...clubKeys.all, "list"] as const,
   detail: (id: string) => [...clubKeys.all, "detail", id] as const,
   invite: (token: string) => [...clubKeys.all, "invite", token] as const,
+  members: (id: string) => [...clubKeys.all, "members", id] as const,
 };
 
 // Club data carries "today" and my check-in, so refetch when the tab comes
@@ -124,6 +128,39 @@ export function useLeaveClub(id: string) {
       );
       forgetClub(qc, id);
       void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+  });
+}
+
+export function useMembers(id: string) {
+  return useQuery({ queryKey: clubKeys.members(id), queryFn: () => listMembers(id) });
+}
+
+/**
+ * Owner removes a member (US-5.2). The returned club carries the new member
+ * count and, if reset, the new invite link; every other query about the club
+ * is refetched so the removed member drops out. If the member is already gone
+ * (MEMBER_NOT_FOUND) the list is refetched so the row disappears.
+ */
+export function useRemoveMember(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, resetInvite }: { memberId: string; resetInvite: boolean }) =>
+      removeMember(id, memberId, resetInvite),
+    onSuccess: (club, { memberId }) => {
+      qc.setQueryData(clubKeys.detail(club.id), club);
+      qc.setQueryData<Member[]>(clubKeys.members(id), (list) =>
+        list?.filter((m) => m.id !== memberId),
+      );
+      // Everything else about this club (today card, progress, …) now counts one fewer.
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey.includes(id) });
+      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+    onError: (err) => {
+      if (toApiError(err).code === "MEMBER_NOT_FOUND") {
+        void qc.invalidateQueries({ queryKey: clubKeys.members(id) });
+        void qc.invalidateQueries({ queryKey: clubKeys.detail(id) });
+      }
     },
   });
 }
