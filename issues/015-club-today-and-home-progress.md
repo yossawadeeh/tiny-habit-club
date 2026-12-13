@@ -1,7 +1,7 @@
 ---
 id: 015
 title: การ์ด "วันนี้ของ Club", กล่องเป้าของรอบนี้ และตัวเลขบนหน้า Home
-status: review
+status: done
 week: 2
 estimate: 1d
 risk: medium
