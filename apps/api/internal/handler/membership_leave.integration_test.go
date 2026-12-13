@@ -68,7 +68,7 @@ func newMembershipServer(t *testing.T) (*httptest.Server, *gorm.DB) {
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
 	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), files, st, clock, zap.NewNop())), requireAuth)
 	routers.RegisterFileRoutes(r, handler.NewFileHandler(usecase.NewFileUsecase(cfg, files, limits, st, clock, zap.NewNop())), requireAuth)
-	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs, repository.NewMembershipRepository(db), clock)), requireAuth)
+	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs, repository.NewMembershipRepository(db), st, clock)), requireAuth)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv, db.Gorm()
@@ -211,4 +211,94 @@ func sendList(t *testing.T, c *http.Client, url string, out any) int {
 		t.Fatal(err)
 	}
 	return res.StatusCode
+}
+
+func TestRemoveMemberEndToEnd(t *testing.T) {
+	srv, db := newMembershipServer(t)
+	owner := signUp(t, srv, "มายด์")
+	friend := signUp(t, srv, "จูน")
+	other := signUp(t, srv, "ต้น")
+	outsider := signUp(t, srv, "คนนอก")
+
+	var club struct {
+		ID          string `json:"id"`
+		InviteToken string `json:"inviteToken"`
+		MemberCount int    `json:"memberCount"`
+	}
+	if st, code := send(t, owner, http.MethodPost, srv.URL+"/api/clubs", "application/json",
+		strings.NewReader(`{"name":"วิ่งเช้า","emoji":"🏃","goalType":"daily","goalTarget":1}`), &club); st != 201 {
+		t.Fatalf("create club: %d %s", st, code)
+	}
+	t.Cleanup(func() { db.Exec("DELETE FROM clubs WHERE public_id = ?", club.ID) })
+	base := srv.URL + "/api/clubs/" + club.ID
+	oldToken := club.InviteToken
+	for _, c := range []*http.Client{friend, other} {
+		if st, code := send(t, c, http.MethodPost, srv.URL+"/api/invites/"+oldToken+"/join", "", nil, nil); st != 200 {
+			t.Fatalf("join: %d %s", st, code)
+		}
+	}
+
+	type member struct {
+		ID          string  `json:"id"`
+		DisplayName string  `json:"displayName"`
+		AvatarURL   *string `json:"avatarUrl"`
+		Role        string  `json:"role"`
+		JoinedOn    string  `json:"joinedOn"`
+		IsMe        bool    `json:"isMe"`
+	}
+	var list []member
+	if st := sendList(t, owner, base+"/members", &list); st != 200 || len(list) != 3 {
+		t.Fatalf("members: %d %+v", st, list)
+	}
+	if list[0].Role != "owner" || !list[0].IsMe || list[1].DisplayName != "จูน" || len(list[1].JoinedOn) != 10 {
+		t.Fatalf("members = %+v", list)
+	}
+	ownerID, friendID := list[0].ID, list[1].ID
+	if st, code := send(t, outsider, http.MethodGet, base+"/members", "", nil, nil); st != 404 || code != "CLUB_NOT_FOUND" {
+		t.Fatalf("outsider list: %d %s", st, code)
+	}
+
+	del := func(c *http.Client, userID string, reset bool) (int, string) {
+		q := "false"
+		if reset {
+			q = "true"
+		}
+		return send(t, c, http.MethodDelete, base+"/members/"+userID+"?resetInvite="+q, "", nil, &club)
+	}
+	if st, code := del(other, friendID, true); st != 403 || code != "CLUB_OWNER_ONLY" {
+		t.Fatalf("member removes: %d %s", st, code)
+	}
+	if st, code := del(outsider, friendID, true); st != 404 || code != "CLUB_NOT_FOUND" {
+		t.Fatalf("outsider removes: %d %s", st, code)
+	}
+	if st, code := del(owner, ownerID, true); st != 403 || code != "CLUB_CANNOT_REMOVE_OWNER" {
+		t.Fatalf("owner removes self: %d %s", st, code)
+	}
+
+	if st, code := del(owner, friendID, true); st != 200 || club.MemberCount != 2 || club.InviteToken == oldToken {
+		t.Fatalf("remove with reset: %d %s %+v", st, code, club)
+	}
+	if st, code := del(owner, friendID, true); st != 404 || code != "MEMBER_NOT_FOUND" {
+		t.Fatalf("remove again: %d %s", st, code)
+	}
+	for _, url := range []string{base, base + "/check-ins/today", base + "/members"} {
+		if st, code := send(t, friend, http.MethodGet, url, "", nil, nil); st != 404 || code != "CLUB_NOT_FOUND" {
+			t.Fatalf("removed member GET %s: %d %s", url, st, code)
+		}
+	}
+	// The reset killed the old link (US-4.2 AC1), the new one works.
+	if st, code := send(t, friend, http.MethodPost, srv.URL+"/api/invites/"+oldToken+"/join", "", nil, nil); st != 404 || code != "INVITE_INVALID" {
+		t.Fatalf("old link after reset: %d %s", st, code)
+	}
+	if st, code := send(t, friend, http.MethodPost, srv.URL+"/api/invites/"+club.InviteToken+"/join", "", nil, nil); st != 200 {
+		t.Fatalf("new link: %d %s", st, code)
+	}
+	// Without reset the removed member can use the same link again (US-5.2 AC4).
+	keep := club.InviteToken
+	if st, code := del(owner, friendID, false); st != 200 || club.InviteToken != keep {
+		t.Fatalf("remove without reset: %d %s %+v", st, code, club)
+	}
+	if st, code := send(t, friend, http.MethodPost, srv.URL+"/api/invites/"+keep+"/join", "", nil, nil); st != 200 {
+		t.Fatalf("rejoin with the kept link: %d %s", st, code)
+	}
 }

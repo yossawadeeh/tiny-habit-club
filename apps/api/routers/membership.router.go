@@ -3,12 +3,14 @@ package routers
 import (
 	"net/http"
 
+	"tiny-habit-club/api/internal/domain/requestForm"
+	"tiny-habit-club/api/internal/domain/responseForm"
 	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/internal/handler"
 	"tiny-habit-club/api/shared/middlewares"
 )
 
-// RegisterMembershipRoutes mounts membership changes under /api/clubs/{clubId} (F5).
+// RegisterMembershipRoutes mounts membership under /api/clubs/{clubId} (F5).
 func RegisterMembershipRoutes(r *engine.Engine, h *handler.MembershipHandler, requireAuth middlewares.RequireAuth) {
 	g := r.Group("/api/clubs/:clubId", engine.HandlerFunc(requireAuth))
 	g.POST("/leave", h.Leave).Doc(tag("membership"), sum("Leave a club (members only, not the owner)"),
@@ -17,4 +19,15 @@ func RegisterMembershipRoutes(r *engine.Engine, h *handler.MembershipHandler, re
 			"non-members and leaving twice get CLUB_NOT_FOUND. Joining again with an invite link starts over. "+
 			"US-5.1, BR-M4, BR-M6, E13, E20"),
 		item[struct{}](http.StatusOK), errOf(http.StatusForbidden), errOf(http.StatusNotFound))
+	g.GET("/members", h.List).Doc(tag("membership"), sum("Active members (members only)"),
+		desc("Owner first, then by latest join. joinedOn is the day of the latest join in the server timezone. "+
+			"avatarUrl is a short-lived presigned URL. Non-members get CLUB_NOT_FOUND. US-5.2, PRD 10"),
+		items[responseForm.ClubMemberResponse](http.StatusOK), errOf(http.StatusNotFound))
+	g.DELETE("/members/:userId", h.Remove).Doc(tag("membership"), sum("Remove a member (owner only)"),
+		desc("Same outcome as leaving: access ends at once and the member's data stays (US-5.2 AC2, BR-M6). "+
+			"resetInvite=true also replaces the invite link in the same transaction (AC4); otherwise the "+
+			"removed member can come back with the old link. Members get CLUB_OWNER_ONLY, the owner can't be "+
+			"removed (CLUB_CANNOT_REMOVE_OWNER), someone not in the club is MEMBER_NOT_FOUND. Returns the club. PRD 10"),
+		body[requestForm.RemoveMemberRequest](), item[responseForm.ClubResponse](http.StatusOK),
+		errOf(http.StatusForbidden), errOf(http.StatusNotFound))
 }
