@@ -55,6 +55,8 @@ prd: [ADR-0001]
 - **MinIO pull ไม่ได้แล้ว** ทั้ง `minio/minio`, `minio/mc` บน Docker Hub และ `quay.io/minio/*` (ได้ access denied/unauthorized) และ `bitnami/minio` ก็ไม่มีแล้ว
 - ตัวแทนที่ pull ได้: `chrislusf/seaweedfs`, `dxflrs/garage`, `localstack/localstack` เสนอให้ใช้ **SeaweedFS** (Container เดียว เปิด S3 API ได้) แต่การรัน Container นี้ถูกระบบสิทธิ์ของ Claude Code ปฏิเสธ จึงต้องรอผู้ใช้อนุญาต
 
-**ค้างอยู่ (ต้องให้ผู้ใช้ตัดสินใจ):**
+**อัปเดต (อา. 13 ธ.ค. 2569):** ผู้ใช้เลือก MinIO แบบ build จาก source ส่วน Storage ที่ค้างอยู่ย้ายไปทำใน Issue 017 ดู ADR 0002
+
+**ค้างอยู่ (เดิม):**
 
 - อนุญาตให้ใช้ SeaweedFS (หรือเลือกตัวอื่น) แล้วเพิ่ม Service Storage + สร้าง Bucket แบบ Private และอัปเดต ADR 0001 ส่วน "Dev = MinIO" ด้วย ADR ใหม่
