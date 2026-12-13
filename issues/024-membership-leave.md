@@ -1,7 +1,7 @@
 ---
 id: 024
 title: ออกจาก Club (ยืนยันก่อน) และเสียสิทธิ์เข้าถึงทันที
-status: review
+status: done
 week: 3
 estimate: 0.5d
 risk: medium
