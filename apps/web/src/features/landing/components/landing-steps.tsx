@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { title: "🌱 สร้าง Club", hint: "เลือก Emoji และเป้า", accent: false },
-  { title: "🔗 ส่งลิงก์ชวนเพื่อน", hint: "กดแล้วเข้าได้เลย", accent: false },
-  { title: "✅ Check-in ทุกครั้ง", hint: "แล้วดู Streak โต", accent: true },
+  { icon: "🌱", title: "สร้าง Club", hint: "เลือก Emoji และเป้า", accent: false },
+  { icon: "🔗", title: "ส่งลิงก์ชวนเพื่อน", hint: "กดแล้วเข้าได้เลย", accent: false },
+  { icon: "✅", title: "Check-in ทุกครั้ง", hint: "แล้วดู Streak โต", accent: true },
 ] as const;
 
 export function LandingSteps() {
@@ -32,7 +32,9 @@ export function LandingSteps() {
               {i + 1}
             </span>
             <span className="flex flex-col text-base font-bold">
-              {step.title}
+              <span>
+                <span aria-hidden="true">{step.icon}</span> {step.title}
+              </span>
               <span className="text-sm font-medium text-muted">{step.hint}</span>
             </span>
           </li>

@@ -41,7 +41,7 @@ const MEMBERS = [
 /** Look D bento: what the app does, one card per core idea. */
 export function LandingFeatures() {
   return (
-    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 p-0">
+    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 p-0">
       <FeatureCard
         icon="🎯"
         title="ตั้งเป้าแบบชีวิตจริง"

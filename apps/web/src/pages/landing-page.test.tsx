@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "@/app";
 import { makeApiError } from "@/service/api-error";
@@ -28,6 +29,11 @@ async function renderLanding() {
     expect(result.client.getQueryState(["auth", "me"])?.fetchStatus).toBe("idle");
   });
   return result;
+}
+
+function NavigationProbe() {
+  const location = useLocation();
+  return <p>{`${useNavigationType()} ${location.pathname}`}</p>;
 }
 
 function hrefOf(name: string) {
@@ -81,6 +87,14 @@ describe("landing page for a guest", () => {
     expect(screen.queryByRole("navigation", { name: "เมนูหลัก" })).toBeNull();
   });
 
+  it("shows the landing page while the session check is still running", () => {
+    getMock.mockReturnValue(new Promise(() => undefined));
+    renderWithProviders(<AppRoutes />, { path: "/" });
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("มีคนเห็น");
+    expect(screen.getByRole("link", { name: "เริ่มสร้าง Club ฟรี" })).toBeTruthy();
+  });
+
   it("still shows the landing page when the session check fails", async () => {
     getMock.mockRejectedValue(makeApiError(500, "INTERNAL", "เกิดข้อผิดพลาด"));
     await renderLanding();
@@ -91,11 +105,18 @@ describe("landing page for a guest", () => {
 });
 
 describe("landing page for a signed-in user", () => {
-  it("goes straight to /home", async () => {
+  it("goes straight to /home, replacing / in the history", async () => {
     signedIn();
-    renderWithProviders(<AppRoutes />, { path: "/" });
+    renderWithProviders(
+      <>
+        <AppRoutes />
+        <NavigationProbe />
+      </>,
+      { path: "/" },
+    );
 
     expect(await screen.findByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+    expect(screen.getByText("REPLACE /home")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "เริ่มสร้าง Club ฟรี" })).toBeNull();
   });
 });

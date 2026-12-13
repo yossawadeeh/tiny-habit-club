@@ -14,7 +14,7 @@ export function LandingHeader() {
         </span>
         <span className="text-xl font-extrabold">Tiny Habit Club</span>
       </div>
-      <div className="flex items-center gap-2.5">
+      <div className="ml-auto flex items-center gap-2.5">
         <Link
           to="/login"
           className={cn(buttonVariants({ intent: "ghost", size: "sm" }), "text-[15px]")}

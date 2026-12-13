@@ -38,7 +38,8 @@ prd: [Q3, "C #23", "7.2 Responsive", F1]
 - [x] Page: Guest เห็นหัวข้อ h1 เดียวและปุ่มทั้ง 5 พร้อม href ที่ถูกต้อง
 - [x] Page: Guest ยังอยู่ที่ Landing หลังโหลดสถานะ Login เสร็จ (401)
 - [x] Page: โหลดสถานะ Login ไม่สำเร็จ (500) ยังเห็น Landing
-- [x] Page: ผู้ที่ Login แล้วถูกพาไป `/home`
+- [x] Page: ผู้ที่ Login แล้วถูกพาไป `/home` แบบ replace
+- [x] Page: แสดง Landing ระหว่างรอผลตรวจ Session
 - [x] Page: มี landmark `banner` และ `main`
 
 ## นอก Scope
@@ -66,6 +67,16 @@ prd: [Q3, "C #23", "7.2 Responsive", F1]
 - `pnpm test:web` ผ่าน 131/131 (22 files) · `pnpm typecheck:web` ผ่าน · `pnpm lint:web` ผ่าน
 - `frontend-review`: 🔴 0 · 🟡 1 แก้แล้ว (ใช้ `cn()` แทน template string ใน `landing-final-cta.tsx`)
 - ดูภาพจาก Headless Chrome ที่ 360 / 768 / 1280 px แล้ว ไม่มีส่วนล้นจอ ภาพตัวอย่างอยู่ใต้ข้อความบนจอแคบ ยังต้องให้ผู้ใช้ดูเทียบ Mockup เอง
+
+**แก้ตามรีวิว (จ. 14 ธ.ค. 2569):**
+
+- ปุ่ม CTA ใหญ่สูง 58px ตาม Mockup จริง: ใช้ `min-h-[58px]!` เพราะ `tailwind-merge` ไม่รู้จัก `min-h-touch` ของ `buttonVariants` และ `.min-h-touch` อยู่หลังใน CSS จึงชนะ ต้นเหตุจริงแยกไปเป็น Issue 030 (กระทบปุ่ม md/lg ทั้งแอป) ไม่แก้ `button.tsx` / `lib/utils.ts` ใน Issue นี้
+- ปุ่ม "สร้าง Club แรก" บนพื้นเข้มมีกรอบ Focus สีขาว (`focus-visible:outline-white`) แทนสีเข้มที่มองไม่เห็น
+- Emoji ใน 3 ขั้นตอน (🌱 🔗 ✅) แยกเป็น `aria-hidden` ไม่ให้ Screen reader อ่าน
+- การ์ด Feature ใช้ `minmax(min(280px,100%),1fr)` กันล้นจอที่แคบมาก · ปุ่มในส่วนหัวชิดขวา (`ml-auto`) เมื่อขึ้นบรรทัดใหม่บนมือถือ
+- **ไม่ได้ใส่ `role="list"`** ใน `ul`/`ol`: กฎ `jsx-a11y/no-redundant-roles` (strict) ห้ามไว้ ถ้าต้องการต้องตั้งค่า Rule ให้ยกเว้น `ul`/`ol` ซึ่งเป็นการเปลี่ยน Lint ของทั้งโปรเจกต์ (preflight ของ Tailwind ตั้ง `list-style: none` ให้ทุก list ในแอปอยู่แล้ว ปัญหา VoiceOver ของ Safari จึงเป็นเรื่องทั้งแอป)
+- Test เพิ่ม: แสดง Landing ระหว่างรอผลตรวจ Session และการพาไป `/home` ใช้ replace (ลองเอา `replace` ออกแล้ว Test นี้ Fail)
+- `pnpm test:web` ผ่าน 132/132 (22 files) · `pnpm typecheck:web` ผ่าน · `pnpm lint:web` ผ่าน
 
 **ต้องให้ผู้ใช้ตัดสินใจ:**
 
