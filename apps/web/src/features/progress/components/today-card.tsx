@@ -58,7 +58,13 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
           {done === 0 ? (
             <p className="m-0 text-sm text-warn-ink">ยังไม่มีใครทำวันนี้ เป็นคนแรกเลย!</p>
           ) : (
-            <ul className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1">
+            <ul
+              aria-label="รายชื่อคนที่ทำแล้ววันนี้"
+              // Focusable so keyboard users can scroll it (Safari doesn't focus scroll boxes).
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+              tabIndex={0}
+              className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1"
+            >
               {progress.checkedIn.map(({ member, checkIn }) => (
                 <li key={member.id} className="flex min-h-11 items-center gap-2.5">
                   <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
@@ -100,7 +106,7 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
             <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
               {progress.notCheckedIn.map((member) => (
                 <li key={member.id} className="opacity-75">
-                  <Avatar name={memberName(member)} src={member.avatarUrl} size="sm" />
+                  <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
                 </li>
               ))}
             </ul>

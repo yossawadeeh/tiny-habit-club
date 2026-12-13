@@ -50,7 +50,13 @@ export function GoalBox({ progress }: GoalBoxProps) {
           </span>
         ) : null}
       </div>
-      <ul className="m-0 flex max-h-[300px] list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1.5">
+      <ul
+        aria-label={`ความคืบหน้า${period}ของสมาชิก`}
+        // Focusable so keyboard users can scroll 30 rows (Safari doesn't focus scroll boxes).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+        className="m-0 flex max-h-[300px] list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1.5"
+      >
         {progress.members.map(({ member, progress: p }) => {
           const badge = p.badge ? BADGES[p.badge] : null;
           return (

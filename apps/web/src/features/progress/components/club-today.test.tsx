@@ -105,7 +105,7 @@ describe("club today", () => {
     expect(today.textContent).toContain("ต้นทำแล้ว เมื่อ 06:31 น.");
     expect(today.textContent).toContain("แฟนทำแล้ว เมื่อ 06:58 น.");
     expect(within(today).getByRole("img", { name: "จูน" })).toBeTruthy();
-    expect(within(today).getByRole("img", { name: "มายด์ (คุณ)" })).toBeTruthy();
+    expect(within(today).getByRole("img", { name: "มายด์" })).toBeTruthy();
     expect(today.textContent).toContain("🎯 ถึงเป้าสัปดาห์นี้ 1/4 คน · เหลือ 4 วัน");
   });
 

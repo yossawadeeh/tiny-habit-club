@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/button";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
+import { formatThaiTime } from "@/lib/thai-date";
 import { cn } from "@/lib/utils";
 import type { PeriodProgress } from "@/types/progress";
 import type { Club } from "../api/clubs-api";
@@ -18,9 +19,17 @@ interface Status {
   tone: string;
 }
 
+/**
+ * A daily club is "at risk" whenever today isn't done yet ([C #29]); on Home
+ * that is just "วันนี้ยังไม่ทำ", so the warning is kept for weekly/monthly.
+ */
+function isAtRisk(p: PeriodProgress): boolean {
+  return p.badge === "at_risk" && p.goalType !== "daily";
+}
+
 /** The chip beside "สัปดาห์นี้ของฉัน" (Look D DailyHome); risk outranks done-today. */
-function statusOf(p: PeriodProgress): Status {
-  if (p.badge === "at_risk") {
+function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
+  if (isAtRisk(p)) {
     return {
       text: `${BADGES.at_risk.emoji} เสี่ยง · เหลือ ${String(p.daysLeft)} วัน`,
       tone: "bg-danger-soft text-danger-ink",
@@ -32,7 +41,12 @@ function statusOf(p: PeriodProgress): Status {
       tone: "bg-danger-soft text-danger-ink",
     };
   }
-  if (p.checkedInToday) return { text: "✓ วันนี้ทำแล้ว", tone: "bg-success-soft text-success-ink" };
+  if (p.checkedInToday) {
+    return {
+      text: checkedInAt ? `✓ ทำแล้ว เมื่อ ${formatThaiTime(new Date(checkedInAt))}` : "✓ วันนี้ทำแล้ว",
+      tone: "bg-success-soft text-success-ink",
+    };
+  }
   if (p.reached) {
     return {
       text: `${BADGES.reached.emoji} ${BADGES.reached.label}`,
@@ -45,12 +59,13 @@ function statusOf(p: PeriodProgress): Status {
 /**
  * Home card (Look D DailyHome, US-3.3 AC1): goal, my progress this period
  * with its status, my streak with its unit, and how many checked in today.
- * Clubs still to check in today stand out in yellow.
+ * Clubs still to check in today stand out in yellow, unless at risk or
+ * already failed (white, as the mockup's at-risk card).
  */
 export function ClubCard({ club, action }: ClubCardProps) {
   const p = club.myProgress;
-  const highlight = p ? !p.checkedInToday : false;
-  const status = p ? statusOf(p) : null;
+  const highlight = p ? !p.checkedInToday && !isAtRisk(p) && p.badge !== "failed" : false;
+  const status = p ? statusOf(p, club.myCheckIn?.createdAt) : null;
   return (
     <section
       className={cn(
@@ -104,7 +119,7 @@ export function ClubCard({ club, action }: ClubCardProps) {
                 "h-2.5 rounded-full",
                 p.reached
                   ? "bg-success"
-                  : p.badge === "at_risk" || p.badge === "failed"
+                  : isAtRisk(p) || p.badge === "failed"
                     ? "bg-danger"
                     : "bg-brand",
               )}

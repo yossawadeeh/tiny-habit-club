@@ -35,3 +35,5 @@ prd: [US-3.3]
 ## Notes
 
 พบระหว่างทำ 015 (Integration test นับ Query): หน้า Club ใช้ 10 Query คงที่ทั้ง 2 และ 30 คน แต่หน้า Home ใช้ 10 Query สำหรับ 1 Club และ 18 สำหรับ 3 Club ส่วนที่ 015 เพิ่มเข้าไปไม่ทำ Query ต่อ Club
+
+เพิ่มจากรีวิว 015: `ClubToday` และ Home โหลด Check-in ทั้งหมดตั้งแต่วันเข้าร่วมเพื่อคำนวณ Streak (Club รายวัน 30 คนครบปี ≈ 11,000 แถวต่อครั้ง และ refetch ทุกครั้งที่กลับมาที่แท็บ) ถ้าช้าให้จำกัดช่วงหรือเก็บ Streak ไว้ล่วงหน้า · `ClubToday` โหลดเป้าซ้ำกับ `FindForMember` 1 Query · `ClubUsecase.ListMine` ไม่มีผู้เรียกแล้ว

@@ -182,3 +182,113 @@ func TestHomeProgressQueriesDoNotGrowWithClubs(t *testing.T) {
 	}
 	t.Logf("home: %d queries for 1 club, %d for 3", oneN, threeN)
 }
+
+// Against real SQL (two club_members rows): a member who left is in no count
+// or row, and after rejoining starts again from the new join (US-5.1 AC5,
+// US-5.4, BR-S4) while the check-in already made today still counts.
+func TestProgressExcludesLeftMembersAndRestartsOnRejoin(t *testing.T) {
+	srv, db := newMembershipServer(t)
+	owner := signUp(t, srv, "มายด์")
+	friend := signUp(t, srv, "บอส")
+	var club struct {
+		ID          string `json:"id"`
+		InviteToken string `json:"inviteToken"`
+	}
+	if st, code := send(t, owner, http.MethodPost, srv.URL+"/api/clubs", "application/json",
+		strings.NewReader(`{"name":"ออกแล้วกลับ","emoji":"🏃","goalType":"daily","goalTarget":1}`), &club); st != 201 {
+		t.Fatalf("create club: %d %s", st, code)
+	}
+	t.Cleanup(func() { db.Exec("DELETE FROM clubs WHERE public_id = ?", club.ID) })
+	join := func() {
+		if st, code := send(t, friend, http.MethodPost, srv.URL+"/api/invites/"+club.InviteToken+"/join", "", nil, nil); st != 200 && st != 201 {
+			t.Fatalf("join: %d %s", st, code)
+		}
+	}
+	join()
+
+	type row struct {
+		Member   struct{ DisplayName string } `json:"member"`
+		Progress struct {
+			Count  int                   `json:"count"`
+			Streak struct{ Current int } `json:"streak"`
+		} `json:"progress"`
+	}
+	type progress struct {
+		Today        string                                          `json:"today"`
+		MemberCount  int                                             `json:"memberCount"`
+		CheckedIn    []struct{ Member struct{ DisplayName string } } `json:"checkedIn"`
+		NotCheckedIn []struct{ DisplayName string }                  `json:"notCheckedIn"`
+		Members      []row                                           `json:"members"`
+	}
+	get := func() progress {
+		var p progress
+		if st, code := send(t, owner, http.MethodGet, srv.URL+"/api/clubs/"+club.ID+"/progress", "", nil, &p); st != 200 {
+			t.Fatalf("progress: %d %s", st, code)
+		}
+		return p
+	}
+	homeCount := func() int {
+		var clubs []struct {
+			CheckedInCount int `json:"checkedInCount"`
+		}
+		sendList(t, owner, srv.URL+"/api/clubs", &clubs)
+		return clubs[0].CheckedInCount
+	}
+	friendRow := func(p progress) *row {
+		for i := range p.Members {
+			if p.Members[i].Member.DisplayName == "บอส" {
+				return &p.Members[i]
+			}
+		}
+		return nil
+	}
+
+	// Five days in the club, checked in on every one of them, today included.
+	today := get().Today
+	for _, q := range []string{
+		"UPDATE clubs SET start_date = ?::date - 4 WHERE public_id = ?",
+		`UPDATE club_goals SET effective_from = ?::date - 4
+			WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?)`,
+		`UPDATE club_members SET joined_at = (?::date - 4)::timestamp AT TIME ZONE 'Asia/Bangkok'
+			WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?)`,
+	} {
+		if err := db.Exec(q, today, club.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for d := 0; d <= 4; d++ {
+		if err := db.Exec(`INSERT INTO check_ins (public_id, club_id, user_id, check_date, created_at)
+			SELECT ?, c.id, m.user_id, ?::date - ?::int, now() FROM clubs c
+			JOIN club_members m ON m.club_id = c.id AND m.role = 'member'
+			WHERE c.public_id = ?`, utils.NewPublicID(), today, d, club.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := friendRow(get()); r == nil || r.Progress.Streak.Current != 5 {
+		t.Fatalf("before leaving: %+v", r)
+	}
+	if n := homeCount(); n != 1 {
+		t.Fatalf("home checkedInCount before leaving = %d", n)
+	}
+
+	if st, code := send(t, friend, http.MethodPost, srv.URL+"/api/clubs/"+club.ID+"/leave", "", nil, nil); st != 200 {
+		t.Fatalf("leave: %d %s", st, code)
+	}
+	p := get()
+	if p.MemberCount != 1 || len(p.Members) != 1 || len(p.CheckedIn) != 0 || len(p.NotCheckedIn) != 1 || friendRow(p) != nil {
+		t.Fatalf("after leaving: %+v", p)
+	}
+	if n := homeCount(); n != 0 {
+		t.Fatalf("home checkedInCount after leaving = %d", n)
+	}
+
+	join()
+	p = get()
+	r := friendRow(p)
+	if p.MemberCount != 2 || r == nil || r.Progress.Count != 1 || r.Progress.Streak.Current != 1 || len(p.CheckedIn) != 1 {
+		t.Fatalf("after rejoining: %+v", p)
+	}
+	if n := homeCount(); n != 1 {
+		t.Fatalf("home checkedInCount after rejoining = %d", n)
+	}
+}

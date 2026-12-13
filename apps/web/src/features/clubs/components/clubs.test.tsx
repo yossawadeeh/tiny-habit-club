@@ -139,6 +139,46 @@ describe("Home card progress", () => {
     expect(cardOf(/วิ่งเช้า/).textContent).toContain(chip);
   });
 
+  it("shows the time of today's check-in", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          myCheckIn: {
+            id: "ci1",
+            date: "2026-11-25",
+            message: null,
+            isBackdated: false,
+            hasPhoto: false,
+            editedAt: null,
+            createdAt: "2026-11-25T00:42:00Z",
+          },
+          myProgress: { ...mine, checkedInToday: true },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    expect(cardOf(/วิ่งเช้า/).textContent).toContain("✓ ทำแล้ว เมื่อ 07:42 น.");
+  });
+
+  it("doesn't call a daily club at risk just because today isn't done yet", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          goal: { type: "daily", target: 1, effectiveFrom: "2026-11-25" },
+          myProgress: { ...mine, goalType: "daily", target: 1, count: 0, badge: "at_risk" },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    const text = cardOf(/วิ่งเช้า/).textContent;
+    expect(text).toContain("วันนี้ยังไม่ทำ");
+    expect(text).not.toContain("เสี่ยง");
+  });
+
   it("uses the daily wording for a daily club", async () => {
     vi.mocked(clubsApi.listClubs).mockResolvedValue({
       clubs: [

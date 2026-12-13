@@ -30,7 +30,7 @@ func RegisterClubRoutes(r *engine.Engine, h *handler.ClubHandler, requireAuth mi
 		errOf(http.StatusBadRequest), errOf(http.StatusConflict), errOf(http.StatusTooManyRequests))
 	g.GET("", h.List).Doc(tag("clubs"), sum("My clubs (Home)"),
 		desc("Each club carries myProgress (this period, streak, badge) and checkedInCount today. "+
-			"Order: at risk first, then not checked in today, then the rest; newest joined first within a group. US-3.3 AC1"),
+			"Order: at risk first, then not checked in today, then the rest; within a group in the order the clubs were created. US-3.3 AC1"),
 		items[responseForm.ClubResponse](http.StatusOK))
 	g.GET("/:clubId", h.Get).Doc(tag("clubs"), sum("One club (members only)"),
 		item[responseForm.ClubResponse](http.StatusOK), errOf(http.StatusNotFound))

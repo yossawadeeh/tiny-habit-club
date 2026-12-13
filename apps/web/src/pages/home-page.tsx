@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useSession } from "@/features/auth";
 import { CheckInControl } from "@/features/checkins";
 import { ClubList, ClubsLeftToday, clubKeys } from "@/features/clubs";
+import { progressKeys } from "@/features/progress";
 import { TodayGreeting } from "@/components/today-greeting";
 import { useServerToday } from "@/hooks/use-server-today";
 
@@ -13,6 +14,7 @@ export function HomePage() {
   const qc = useQueryClient();
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: clubKeys.all });
+    void qc.invalidateQueries({ queryKey: progressKeys.all });
   }, [qc]);
   return (
     <>
