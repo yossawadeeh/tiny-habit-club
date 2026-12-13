@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/button";
 import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
+import type { CheckIn } from "@/types/check-in";
 import { checkInKeys, useCheckInDay } from "../api/use-check-ins";
 import { CancelCheckInDialog } from "./cancel-check-in-dialog";
 import { CheckInDialog } from "./check-in-dialog";
@@ -21,16 +22,36 @@ export interface BackdateBarProps {
 export function BackdateBar({ clubId, onChanged }: BackdateBarProps) {
   const { data } = useCheckInDay(clubId);
   const qc = useQueryClient();
-  const [open, setOpen] = useState<"check-in" | "cancel" | null>(null);
+  const [backdating, setBackdating] = useState<string | null>(null);
+  // Kept here, not read from the latest data, so a dialog stays as opened even
+  // if a refetch changes or removes the bar meanwhile.
+  const [cancelling, setCancelling] = useState<CheckIn | null>(null);
   const close = useCallback(() => {
-    setOpen(null);
+    setBackdating(null);
+    setCancelling(null);
   }, []);
   const changed = useCallback(() => {
     void qc.invalidateQueries({ queryKey: checkInKeys.day(clubId) });
     onChanged();
   }, [qc, clubId, onChanged]);
 
-  if (!data) return null;
+  const dialogs = (
+    <>
+      {backdating ? (
+        <CheckInDialog clubId={clubId} backdate={backdating} onClose={close} onChanged={changed} />
+      ) : null}
+      {cancelling ? (
+        <CancelCheckInDialog
+          clubId={clubId}
+          checkIn={cancelling}
+          yesterday
+          onClose={close}
+          onChanged={changed}
+        />
+      ) : null}
+    </>
+  );
+  if (!data) return dialogs;
   const { date, canBackdate, checkIn } = data.yesterday;
   const when = `เมื่อวาน (${formatThaiDate(parseAppDate(date))})`;
 
@@ -42,24 +63,16 @@ export function BackdateBar({ clubId, onChanged }: BackdateBarProps) {
           intent="ghost"
           size="sm"
           onClick={() => {
-            setOpen("cancel");
+            setCancelling(checkIn);
           }}
         >
           ยกเลิก
         </Button>
-        {open === "cancel" ? (
-          <CancelCheckInDialog
-            clubId={clubId}
-            checkIn={checkIn}
-            yesterday
-            onClose={close}
-            onChanged={changed}
-          />
-        ) : null}
+        {dialogs}
       </div>
     );
   }
-  if (checkIn || !canBackdate) return null;
+  if (checkIn || !canBackdate) return dialogs;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-input bg-warn-soft px-4 py-3">
       <span className="text-sm font-bold text-warn-ink">
@@ -69,14 +82,12 @@ export function BackdateBar({ clubId, onChanged }: BackdateBarProps) {
         intent="secondary"
         size="sm"
         onClick={() => {
-          setOpen("check-in");
+          setBackdating(date);
         }}
       >
         Check-in ย้อนหลัง
       </Button>
-      {open === "check-in" ? (
-        <CheckInDialog clubId={clubId} backdate={date} onClose={close} onChanged={changed} />
-      ) : null}
+      {dialogs}
     </div>
   );
 }

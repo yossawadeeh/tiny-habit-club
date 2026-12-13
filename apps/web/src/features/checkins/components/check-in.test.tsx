@@ -58,6 +58,22 @@ describe("checking in", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("says it was saved as backdated when it lands after midnight ([C #43])", async () => {
+    vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
+      today: "2026-11-25",
+      checkIn: null,
+      yesterday: noYesterday,
+    });
+    vi.mocked(checkInsApi.createCheckIn).mockResolvedValue({ ...done, isBackdated: true });
+    const { user } = renderControl(null);
+
+    await user.click(screen.getByRole("button", { name: "✓ Check-in วันนี้" }));
+    const dialog = await screen.findByRole("dialog", { name: "Check-in วันนี้" });
+    await within(dialog).findByText("พ. 25 พ.ย. 2569");
+    await user.click(within(dialog).getByRole("button", { name: "✓ Check-in" }));
+    expect(await screen.findByText("Check-in ย้อนหลังสำเร็จ")).toBeTruthy();
+  });
+
   it("asks the server for today every time the sheet opens", async () => {
     vi.mocked(checkInsApi.getTodayCheckIn)
       .mockResolvedValueOnce({ today: "2026-11-25", checkIn: null, yesterday: noYesterday })

@@ -76,14 +76,22 @@ export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInD
         ? { date: day, message, fileId: photo.fileId }
         : { date: day, message },
       {
-        onSuccess: () => {
-          toast.show(backdate ? "Check-in ย้อนหลังสำเร็จ" : "Check-in สำเร็จ");
+        onSuccess: (c) => {
+          // Saved after midnight lands on yesterday as backdated ([C #43]): say so.
+          toast.show(c.isBackdated ? "Check-in ย้อนหลังสำเร็จ" : "Check-in สำเร็จ");
           onChanged();
           onClose();
         },
         onError: (err) => {
+          const { code, message: text } = toApiError(err);
           // The photo was used up or removed meanwhile: pick it again.
-          if (toApiError(err).code === "CHECKIN_FILE_INVALID") remove();
+          if (code === "CHECKIN_FILE_INVALID") remove();
+          // The day moved on while the sheet was open: its date is out of reach.
+          if (code === "CHECKIN_DATE_INVALID" || code === "CHECKIN_BACKDATE_TOO_EARLY") {
+            toast.show(text);
+            onChanged();
+            onClose();
+          }
         },
       },
     );
@@ -122,7 +130,7 @@ export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInD
             render={({ field }) => (
               <MessageField
                 {...field}
-                placeholder="วันนี้เป็นยังไงบ้าง"
+                placeholder={backdate ? "เมื่อวานเป็นยังไงบ้าง" : "วันนี้เป็นยังไงบ้าง"}
                 error={errors.message?.message}
               />
             )}

@@ -1,7 +1,7 @@
 ---
 id: 014
 title: Check-in ย้อนหลังเมื่อวาน และยกเลิกภายในช่วงย้อนหลัง
-status: review
+status: done
 week: 2
 estimate: 0.5d
 risk: medium
@@ -45,7 +45,7 @@ prd: [US-6.2, US-6.3, BR-C3, BR-C4, BR-G3, E3, E16.1]
   - `POST check-ins` รับ `date` = วันนี้หรือเมื่อวาน (อย่างอื่น `CHECKIN_DATE_INVALID`)
   - เมื่อวานต้องไม่ก่อน `clubs.start_date` และไม่ก่อนวันของ `club_members.joined_at` แถวที่ active (= เข้าร่วมครั้งล่าสุด) ไม่งั้นได้ `CHECKIN_BACKDATE_TOO_EARLY` "ย้อนหลังไปก่อนวันที่เข้าร่วม Club ไม่ได้" ใช้ข้อความเดียวกันสำหรับก่อนวันสร้าง Club เพราะวันสร้าง ≤ วันเข้าร่วมเสมอ
   - เทียบวันเป็น string `2006-01-02` เพราะ `start_date` เป็น DATE (UTC midnight) ส่วน `joined_at` เป็นเวลาจริง
-- `is_backdated` = วันที่ Check-in ก่อนวันนี้ของ server ดังนั้นแผงที่เปิดก่อนเที่ยงคืนแล้วกดหลังเที่ยงคืน (E19) จะถูกบันทึกเป็นของเมื่อวานแบบ "ย้อนหลัง" ตาม E19 ที่บอกว่าอยู่ในช่วงย้อนหลัง
+- `is_backdated` = วันที่ Check-in ก่อนวันนี้ของ server ดังนั้นแผงที่เปิดก่อนเที่ยงคืนแล้วกดหลังเที่ยงคืน (E19) จะถูกบันทึกเป็นของเมื่อวานแบบ "ย้อนหลัง" → ผู้ใช้ยืนยัน [C #43] (ติดป้ายเสมอ) และ toast บอก "Check-in ย้อนหลังสำเร็จ"
 - ส่งเมื่อวานซ้ำทับ Check-in ปกติของเมื่อวาน → ได้อันเดิม (ไม่ถูกเปลี่ยนเป็นย้อนหลัง, BR-C1)
 - `GET check-ins/today` เพิ่ม `yesterday: {date, canBackdate, checkIn}` ให้แถบใช้ (`ClubSummary.JoinedAt` มาจาก `FindForMember`)
 - Web:
@@ -61,4 +61,26 @@ prd: [US-6.2, US-6.3, BR-C3, BR-C4, BR-G3, E3, E16.1]
   - `test:api` 0, `lint:api` 0, integration 0 (9 ok)
   - `test:web` 123 passed, typecheck 0, `lint:web` 0
   - smoke 8099: Club ที่สร้างวันนี้ได้ `canBackdate: false` และ `CHECKIN_BACKDATE_TOO_EARLY` · docs มี field ใหม่
-- ยังไม่มีใน Mockup: แถบทั้ง 2 สถานะ (กำลังเพิ่มในงานอัปเดต Mockup)
+- Mockup: แถบทั้ง 2 สถานะอยู่ใน `DailyStates` / `DailyClubUpdates` (branch `docs/design-mockup-sync`) ข้อความยืนยันยกเลิกของเมื่อวานใช้ตาม Mockup
+
+### Review (agent อิสระ, จ. 14 ธ.ค. 2569)
+
+- ไม่มีข้อ blocking: วันที่ฝั่ง server, ช่วงยกเลิก และสิทธิ์ถูกต้อง
+- แก้ตามที่แนะนำ:
+  1. E19 ติดป้ายย้อนหลังโดยไม่ได้ถาม → ถามผู้ใช้แล้ว ได้ [C #43] (ติดป้ายเสมอ) และลง PRD E19
+  2. test วันเข้าร่วมตามเวลาไทย (เข้าร่วม 00:30 = 17:30 UTC ของวันก่อน)
+  3. integration test เข้าร่วมใหม่ (แถวเก่าที่ออกแล้ว + แถวใหม่วันนี้ → ใช้ครั้งล่าสุด)
+  4. แผงย้อนหลังที่ค้างข้ามเที่ยงคืนได้ `CHECKIN_DATE_INVALID` / `CHECKIN_BACKDATE_TOO_EARLY` → แจ้งข้อความ ปิดแผง และ refresh (มี web test)
+- nit ที่แก้:
+  - แถบ refetch ทุก 1 นาที (เดิม 5)
+  - Dialog ของแถบเก็บ Check-in ที่เปิดไว้ใน state เลยไม่เด้งขึ้นเองหลัง refetch
+  - test E3 ตรวจ `IsBackdated`
+  - `canBackdate` คืน false ถ้าไม่มี `JoinedAt`
+  - placeholder แผงย้อนหลัง "เมื่อวานเป็นยังไงบ้าง"
+  - test ย้อนหลังพร้อมรูป (AC3.1)
+- ไม่แก้:
+  - คนที่เข้าร่วมใหม่วันนี้แล้วส่งเมื่อวานซ้ำ ได้ `TOO_EARLY` แทน Check-in ของการเป็นสมาชิกครั้งก่อน → ถูกต้องตาม BR-S4
+  - E16.1 สิ้นเดือนทดสอบที่ engine แล้ว
+- ผลตรวจหลังแก้:
+  - `test:api` 0, `lint:api` 0, integration test ย้อนหลัง ok
+  - `test:web` 125 passed, typecheck 0, `lint:web` 0

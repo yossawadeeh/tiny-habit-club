@@ -239,6 +239,9 @@ func (u *checkInUsecase) checkInDay(date string, today time.Time) (time.Time, er
 // the member's latest join. Days are compared as "2006-01-02" strings: the
 // start date is a DATE column (UTC midnight from Postgres), the join an instant.
 func canBackdate(club *composeModel.ClubSummary, day time.Time, loc *time.Location) bool {
+	if club.JoinedAt.IsZero() { // not loaded (only FindForMember sets it): never allow
+		return false
+	}
 	d := day.Format(dateLayout)
 	return d >= club.Club.StartDate.Format(dateLayout) && d >= utils.DateIn(club.JoinedAt, loc).Format(dateLayout)
 }

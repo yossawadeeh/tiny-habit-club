@@ -13,15 +13,15 @@ export const checkInKeys = {
 };
 
 /**
- * Today and yesterday for the backdate bar. Refetched on focus and every few
- * minutes so the bar goes away once the backdate window ends (BR-C3).
+ * Today and yesterday for the backdate bar. Refetched on focus and every
+ * minute so the bar goes away soon after the backdate window ends (BR-C3).
  */
 export function useCheckInDay(clubId: string) {
   return useQuery({
     queryKey: checkInKeys.day(clubId),
     queryFn: () => getTodayCheckIn(clubId),
     staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
 }

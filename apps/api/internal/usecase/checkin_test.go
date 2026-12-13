@@ -322,8 +322,9 @@ func TestBackdateJustAfterMidnightE3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !created || c.CheckDate.Format("2006-01-02") != "2026-11-25" {
-		t.Fatalf("created=%v date=%s", created, c.CheckDate.Format("2006-01-02"))
+	// [C #43]: saved after the day ended, so it is backdated even if the sheet was opened before midnight.
+	if !created || c.CheckDate.Format("2006-01-02") != "2026-11-25" || !c.IsBackdated {
+		t.Fatalf("created=%v date=%s backdated=%v", created, c.CheckDate.Format("2006-01-02"), c.IsBackdated)
 	}
 }
 
@@ -340,6 +341,15 @@ func TestBackdateNotBeforeJoining(t *testing.T) {
 	if _, _, err := e.uc.Create(context.Background(), 8, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-26"}); err != nil {
 		t.Fatalf("backdate the join day: %v", err)
 	}
+}
+
+// The join day is a Bangkok day: 00:30 on the 26th is 17:30 UTC on the 25th.
+func TestBackdateJoinDayIsTheBangkokDay(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clubs.addMemberAt(1, 8, time.Date(2026, 11, 25, 17, 30, 0, 0, time.UTC))
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	_, _, err := e.uc.Create(context.Background(), 8, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	wantCode(t, err, "CHECKIN_BACKDATE_TOO_EARLY")
 }
 
 // The club page needs yesterday's state for the backdate bar (PRD 6.2).

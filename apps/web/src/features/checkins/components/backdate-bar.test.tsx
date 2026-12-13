@@ -3,6 +3,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
+import { makeApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import * as checkInsApi from "../api/checkins-api";
 import type { TodayCheckIn } from "../api/checkins-api";
@@ -88,6 +89,26 @@ describe("yesterday not checked in yet", () => {
   });
 });
 
+describe("the day moves on while the sheet is open", () => {
+  it("closes the sheet, says why and refreshes when the date is out of reach", async () => {
+    vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue(day());
+    vi.mocked(checkInsApi.createCheckIn).mockRejectedValue(
+      makeApiError(400, "CHECKIN_DATE_INVALID", "Check-in ได้เฉพาะวันนี้ หรือย้อนหลังเมื่อวาน"),
+    );
+    const { onChanged, user } = renderBar();
+
+    await user.click(await screen.findByRole("button", { name: "Check-in ย้อนหลัง" }));
+    const sheet = await screen.findByRole("dialog", { name: "Check-in ย้อนหลัง" });
+    await user.click(within(sheet).getByRole("button", { name: "✓ Check-in" }));
+
+    expect(await screen.findByText("Check-in ได้เฉพาะวันนี้ หรือย้อนหลังเมื่อวาน")).toBeTruthy();
+    await vi.waitFor(() => {
+      expect(onChanged).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("no bar", () => {
   it("hides when yesterday is before the club started or I joined", async () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue(day({ canBackdate: false }));
@@ -119,7 +140,7 @@ describe("yesterday backdated", () => {
 
     expect(await screen.findByText("↩️ เมื่อวาน (อ. 24 พ.ย. 2569) Check-in ย้อนหลังแล้ว")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "ยกเลิก" }));
-    const confirm = await screen.findByRole("dialog", { name: "ยกเลิก Check-in เมื่อวานไหม?" });
+    const confirm = await screen.findByRole("dialog", { name: "ยกเลิก Check-in ของเมื่อวานไหม?" });
     expect(checkInsApi.cancelCheckIn).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole("button", { name: "ยกเลิก Check-in" }));
 

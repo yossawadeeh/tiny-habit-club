@@ -75,9 +75,15 @@ func TestCheckInBackdateEndToEnd(t *testing.T) {
 		t.Fatalf("today after backdating: %+v", today.Yesterday)
 	}
 
+	// The friend was a member before (joined two days ago, left yesterday) and
+	// rejoined today: the latest join counts (BR-S4, US-6.2 AC2).
+	db.Exec(`INSERT INTO club_members (club_id, user_id, role, joined_at, left_at)
+		SELECT club_id, user_id, 'member', ?, ? FROM club_members
+		WHERE role = 'member' AND club_id = (SELECT id FROM clubs WHERE public_id = ?)`,
+		twoDaysAgo, time.Now().Add(-24*time.Hour), club.ID)
 	if st, code := send(t, friend, http.MethodPost, base, "application/json",
 		strings.NewReader(`{"date":"`+yesterday+`"}`), nil); st != 400 || code != "CHECKIN_BACKDATE_TOO_EARLY" {
-		t.Fatalf("friend backdating before joining: %d %s", st, code)
+		t.Fatalf("friend backdating before the latest join: %d %s", st, code)
 	}
 
 	if st, code := send(t, owner, http.MethodDelete, base+"/"+ci.ID, "", nil, nil); st != 200 {
