@@ -1,7 +1,7 @@
 ---
 id: 028
 title: หน้า Landing สาธารณะที่ `/`
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low
