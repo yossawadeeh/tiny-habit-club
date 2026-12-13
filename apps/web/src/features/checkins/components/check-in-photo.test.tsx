@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
@@ -161,6 +161,9 @@ describe("when the upload fails (AC1.5)", () => {
     await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), photo);
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("อัปโหลดรูปได้ไม่เกิน 30 ครั้งต่อวัน");
+    // Any other photo would be refused too until tomorrow.
+    expect(within(alert).queryByRole("button", { name: "ลองใหม่" })).toBeNull();
+    expect(within(alert).queryByRole("button", { name: "เลือกรูปอื่น" })).toBeNull();
 
     await user.click(within(alert).getByRole("button", { name: "ไม่ใส่รูป" }));
     await user.click(within(dialog).getByRole("button", { name: "✓ Check-in" }));
@@ -173,7 +176,60 @@ describe("when the upload fails (AC1.5)", () => {
   });
 });
 
+describe("an unsupported file", () => {
+  it("offers to pick another photo instead of retrying the same one", async () => {
+    vi.mocked(checkInsApi.uploadCheckInPhoto).mockRejectedValue(
+      makeApiError(400, "PHOTO_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP"),
+    );
+    const { dialog, user } = await openSheet();
+
+    await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), photo);
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("รับเฉพาะไฟล์ JPG, PNG และ WebP");
+    expect(within(alert).getByRole("button", { name: "เลือกรูปอื่น" })).toBeTruthy();
+    expect(within(alert).queryByRole("button", { name: "ลองใหม่" })).toBeNull();
+  });
+});
+
+describe("abandoning an upload", () => {
+  it("cancels the request when the photo is removed mid-upload", async () => {
+    vi.mocked(checkInsApi.uploadCheckInPhoto).mockReturnValue(new Promise(() => undefined));
+    const { dialog, user } = await openSheet();
+
+    await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), photo);
+    const signal = vi.mocked(checkInsApi.uploadCheckInPhoto).mock.calls[0]?.[1];
+    expect(signal?.aborted).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: "ลบรูป" }));
+
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("cancels the request when the sheet is closed mid-upload", async () => {
+    vi.mocked(checkInsApi.uploadCheckInPhoto).mockReturnValue(new Promise(() => undefined));
+    const { dialog, user } = await openSheet();
+
+    await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), photo);
+    await user.click(within(dialog).getByRole("button", { name: "ปิด" }));
+
+    expect(vi.mocked(checkInsApi.uploadCheckInPhoto).mock.calls[0]?.[1]?.aborted).toBe(true);
+  });
+});
+
 describe("seeing the photo", () => {
+  it("says so when the photo can't be loaded", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CheckInControl clubId="c1" checkIn={withPhoto} onChanged={vi.fn()} />);
+
+    fireEvent.error(screen.getByRole("img", { name: "รูป Check-in" }));
+    expect(screen.getByRole("img", { name: "รูป Check-in" }).textContent).toContain("🖼️");
+
+    await user.click(screen.getByRole("button", { name: "ดูรูป Check-in" }));
+    const viewer = await screen.findByRole("dialog", { name: "ดูรูป Check-in" });
+    fireEvent.error(within(viewer).getByRole("img", { name: "รูป Check-in เต็มจอ" }));
+    expect(within(viewer).getByText("โหลดรูปไม่ได้ ลองปิดแล้วเปิดใหม่อีกครั้ง")).toBeTruthy();
+  });
+
   it("shows a thumbnail that opens the full photo", async () => {
     const user = userEvent.setup();
     renderWithProviders(<CheckInControl clubId="c1" checkIn={withPhoto} onChanged={vi.fn()} />);

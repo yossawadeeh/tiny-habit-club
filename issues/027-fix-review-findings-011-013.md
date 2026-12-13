@@ -1,0 +1,41 @@
+---
+id: 027
+title: แก้สิ่งที่ Review ย้อนหลังพบใน 011–013 (Streak ข้ามรอบที่ยังไม่ตัดสิน, rate limit พร้อมกัน, คำทักทาย Home)
+status: todo
+week: 2
+estimate: 0.5d
+risk: medium
+depends_on: [011, 012, 013]
+branch: fix/progress-review-findings
+prd: [BR-S, BR-G3, BR-T, BR-L, US-7.2 AC5]
+---
+
+## เป้าหมาย
+
+แก้ bug ที่ agent review อิสระพบหลัง merge 011/012 และงานที่ review 013 ชี้ว่าใช้รูปแบบเดียวกันแต่อยู่นอก Scope ของ 013
+
+## Scope
+
+- [ ] **Streak ข้ามรอบที่ยังไม่ถึงเป้าแต่ยังย้อนหลังได้** (`shared/utils/progress.go` `streaks`): ตอนนี้รอบนั้นถูกข้ามแล้วรอบถัดไปที่ถึงเป้าถูกนับต่อจาก run ก่อนหน้า เช่น daily ทำ 1–5 ธ.ค. ขาด 6, ทำ 7 → วันที่ 7 แสดง Current = Longest = 6 ทั้งที่ไม่เคยทำติดกัน 6 วัน (และ Longest ไหลไปที่ "Streak ยาวที่สุดใน Club" ของ 016) → ระหว่างที่รอบที่ยังไม่ถึงเป้ายังเปิดอยู่ ให้ Streak ค้างที่ run ก่อนหน้า (ไม่ตัด ไม่บวกรอบหลัง) จนรอบนั้นถูกตัดสิน
+- [ ] **Rate limit แบบ count แล้วค่อย insert** ของรูปโปรไฟล์และการสร้าง Club → ใช้ `RateLimitRepository.Consume` (มาจาก 013)
+- [ ] **CreateOnce แข่งกับการยกเลิก** (`checkin.implem.go` repository): ON CONFLICT ไม่ insert แล้วแถวเดิมถูกลบก่อนอ่าน → 500 → ลอง insert ใหม่ 1 ครั้ง
+- [ ] **คำทักทาย Home ใช้นาฬิกาเครื่องผู้ใช้** (`apps/web/src/pages/home-page.tsx` `new Date()`) ผิดกฎ "ห้ามคำนวณวันนี้จาก Client" → ใช้ `today` จาก Server
+- [ ] Engine รับวันที่จาก DB เป็น instant แล้ว `DateIn` อีกรอบ ถูกเฉพาะ timezone ที่อยู่ตะวันออกของ UTC (Bangkok ใช้ได้) → แปลง DATE จาก DB ด้วย `ParseInLocation(cfg.Location)` ตอนส่งเข้า engine (015 เป็นคนแรกที่ป้อนข้อมูลจาก DB) และเพิ่ม test timezone ตะวันตก
+
+## Acceptance Criteria
+
+- [ ] ตัวอย่าง daily ข้างบน: วันที่ 7 Current = 5, Longest = 5 · ย้อนหลังวันที่ 6 แล้ว Current = 7 · วันที่ 8 ไม่ได้ย้อน → Current = 1 (หรือ 2 ถ้าวันที่ 8 ทำแล้ว)
+- [ ] ยิงสร้าง Club / อัปโหลดรูปโปรไฟล์พร้อมกันเกินเพดาน ผ่านไม่เกินเพดาน
+
+## Test ที่ต้องมี
+
+- [ ] Engine: รอบที่ยังไม่ถึงเป้าที่ยังเปิดอยู่ตามด้วยรอบที่ถึงเป้า (daily และ weekly)
+- [ ] Integration: Consume ของ avatar และ club create
+
+## นอก Scope
+
+- Sheet ที่เปิดก่อนเที่ยงคืนแล้วกดหลังเที่ยงคืนได้ `CHECKIN_DATE_INVALID` ค้าง → แก้ใน 014 (รับเมื่อวานตาม BR-C3/E19) พร้อม test ที่ส่ง `date` จริงแบบ sheet
+
+## Notes
+
+- ที่มา: agent review ย้อนหลัง 011/012 และ review 013 (อา. 13 ธ.ค. 2569) ข้อแรกตีความจากการตัดสินใจของผู้ใช้ใน 011 ("รอบที่ยังย้อนหลังได้ไม่ตัด Streak จนกว่าจะตัดสิน") ว่าค้างไว้ ไม่ใช่บวกต่อ — ถ้าผู้ใช้อยากให้แสดงแบบอื่นแก้ได้ที่ฟังก์ชันเดียว

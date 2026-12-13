@@ -48,12 +48,18 @@ export async function cancelCheckIn(clubId: string, checkInId: string): Promise<
  * Uploads a check-in photo before checking in (ADR 0004). The server checks
  * the type from its content, shrinks it and strips EXIF/GPS.
  */
-export async function uploadCheckInPhoto(file: File): Promise<{ id: string }> {
+export async function uploadCheckInPhoto(
+  file: File,
+  signal?: AbortSignal,
+): Promise<{ id: string }> {
   const form = new FormData();
   form.append("purpose", "checkin");
   form.append("file", file);
   // Phones on slow networks need longer than the default 10 seconds.
-  const res = await api.post<ItemEnvelope<{ id: string }>>("/files", form, { timeout: 60_000 });
+  const res = await api.post<ItemEnvelope<{ id: string }>>("/files", form, {
+    timeout: 60_000,
+    signal,
+  });
   return res.data.data.item;
 }
 

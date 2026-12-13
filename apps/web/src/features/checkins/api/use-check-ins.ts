@@ -4,7 +4,6 @@ import {
   createCheckIn,
   editCheckInMessage,
   getTodayCheckIn,
-  uploadCheckInPhoto,
   type CreateCheckInInput,
 } from "./checkins-api";
 
@@ -20,10 +19,6 @@ export function useCreateCheckIn(clubId: string) {
   return useMutation({
     mutationFn: (input: CreateCheckInInput) => createCheckIn(clubId, input),
   });
-}
-
-export function useUploadCheckInPhoto() {
-  return useMutation({ mutationFn: (file: File) => uploadCheckInPhoto(file) });
 }
 
 export function useEditCheckInMessage(clubId: string, checkInId: string) {

@@ -24,6 +24,8 @@ const AvatarMaxSide = 256
 var (
 	ErrImageType     = errors.New("unsupported image")
 	ErrImageTooLarge = errors.New("image too large")
+	// ErrImageDimensions: more pixels than we are willing to decode.
+	ErrImageDimensions = errors.New("image has too many pixels")
 )
 
 // ProcessedImage is an image ready to store.
@@ -31,6 +33,36 @@ type ProcessedImage struct {
 	Data          []byte
 	ContentType   string
 	Width, Height int
+}
+
+// MaxImagePixels caps what we decode (~200 MB as RGBA). The byte limits only
+// cap the compressed size: a 1 MB PNG can claim 16000×16000 pixels and need
+// gigabytes once decoded, so dimensions are read from the header first.
+const MaxImagePixels = 50_000_000
+
+// decodeSlots limits how many uploads are decoded at the same time, so a burst
+// of large photos can't exhaust memory.
+var decodeSlots = make(chan struct{}, 2)
+
+// decodeImage checks the header's dimensions, then decodes.
+func decodeImage(data []byte) (image.Image, string, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, "", ErrImageType
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, "", ErrImageType
+	}
+	if int64(cfg.Width)*int64(cfg.Height) > MaxImagePixels {
+		return nil, "", ErrImageDimensions
+	}
+	decodeSlots <- struct{}{}
+	defer func() { <-decodeSlots }()
+	src, format, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, "", ErrImageType
+	}
+	return src, format, nil
 }
 
 // allowedTypes are sniffed from the bytes, never taken from the file name.
@@ -47,9 +79,9 @@ func ProcessAvatar(data []byte) (ProcessedImage, error) {
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
 		return ProcessedImage{}, ErrImageType
 	}
-	src, _, err := image.Decode(bytes.NewReader(data))
+	src, _, err := decodeImage(data)
 	if err != nil {
-		return ProcessedImage{}, ErrImageType
+		return ProcessedImage{}, err
 	}
 	square := centerSquare(src.Bounds())
 	side := square.Dx()
@@ -97,9 +129,9 @@ func ProcessCheckInPhoto(data []byte) (ProcessedImage, error) {
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
 		return ProcessedImage{}, ErrImageType
 	}
-	src, format, err := image.Decode(bytes.NewReader(data))
+	src, format, err := decodeImage(data)
 	if err != nil {
-		return ProcessedImage{}, ErrImageType
+		return ProcessedImage{}, err
 	}
 	if format == "jpeg" {
 		src = applyOrientation(src, jpegOrientation(data))

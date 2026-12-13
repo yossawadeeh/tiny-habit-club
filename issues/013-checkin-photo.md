@@ -27,7 +27,8 @@ prd: [US-6.1, BR-L, E15, E18, E19, E20, E21, ADR-0001]
 
 ## Acceptance Criteria
 
-- [x] US-6.1 AC1 (รูป), AC1.2, AC1.5, AC1.6, AC1.7 · E15, E18, E19, E20
+- [x] US-6.1 AC1 (รูป), AC1.2, AC1.5, AC1.6 · E15, E18, E19, E20
+- [ ] US-6.1 AC1.7: ทำแล้วเฉพาะ Thumbnail + ดูรูปเต็มของ Check-in ตัวเอง · ส่วน "สถานะวันนี้" ย้ายไป 015 และ Activity Feed อยู่ใน 021 (จาก Review)
 - [x] ไม่มีกรณีที่มี Check-in แต่รูปหาย หรือมีรูปค้างใน Storage โดยไม่มี Check-in (ยกเว้น orphan ที่ log ไว้)
 
 ## Test ที่ต้องมี
@@ -73,3 +74,16 @@ prd: [US-6.1, BR-L, E15, E18, E19, E20, E21, ADR-0001]
 - Integration (Postgres + MinIO จริง, `TestCheckInPhotoEndToEnd`): ย่อ 2000×1500 → 1280×960, เพื่อนใช้ไฟล์เราไม่ได้, สมาชิกได้ 302 + 60 วินาที + no-store, GET ไม่มีลายเซ็น 403, คนนอก/คนที่ออกแล้ว 404, ยกเลิกแล้ว object 404 และแถว files หาย
 - Smoke HTTP บน :8099 (binary จริง + fx wiring): files ไม่ login 401 → upload 3000×2000 ได้ 1280×853 → check-in 201 hasPhoto → photo 302 no-store Expires=60 → presigned 200 image/jpeg → club myCheckIn.hasPhoto → docs มีทั้งสอง path → cancel 200 → presigned 404
 - `pnpm test:api` exit 0 · `pnpm lint:api` exit 0 · `pnpm test:api:integration` exit 0 (9 packages ok) · `pnpm test:web` 18 files / 110 passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+
+**Review อิสระ (agent, อา. 13 ธ.ค. 2569) และการแก้:**
+
+- 🔴 **Blocking — แก้แล้ว:** PNG เล็ก ๆ ประกาศ 16000×16000 ทำให้ decode กินหน่วยความจำหลาย GB (agent วัดได้ 1.7 GB จากไฟล์ 1 MB) → `decodeImage` อ่าน `DecodeConfig` ก่อน ปฏิเสธเกิน 50 ล้านพิกเซล (`PHOTO_DIMENSIONS`, `AVATAR_DIMENSIONS`) และจำกัด decode พร้อมกัน 2 งาน · ใช้กับรูปโปรไฟล์ด้วยเพราะเป็นฟังก์ชันเดียวกัน · test: PNG ปลอม 256 MP ถูกปฏิเสธก่อน decode
+- 🟡 **แก้แล้ว:** rate limit หลุดเมื่อยิงพร้อมกัน (count กับ insert แยกกัน) → `RateLimitRepository.Consume` นับ + บันทึกใน transaction ภายใต้ `pg_advisory_xact_lock` ต่อคนต่อ action · integration: ยิง 40 พร้อมกัน ผ่านพอดี 30 (ถอด lock ออกแล้วผ่าน 37 = test จับได้) · รูปโปรไฟล์และสร้าง Club ยังใช้แบบเดิม → Issue 027
+- 🟡 **แก้แล้ว:** AC1.7 ติ๊กเกินจริง → แยกส่วนที่เหลือไป 015 (สถานะวันนี้) และ 021 (Feed)
+- 🟡 **แก้แล้ว:** รูปโหลดไม่ได้เห็นไอคอนรูปแตก → `CheckInPhotoImage` แสดง "🖼️" ใน Thumbnail และ "โหลดรูปไม่ได้ ลองปิดแล้วเปิดใหม่อีกครั้ง" ในหน้าดูรูป
+- 🟡 **แก้แล้ว:** 429 แนะนำ "เลือกรูปอื่น" ทั้งที่รูปไหนก็ไม่ผ่านจนพรุ่งนี้ → เหลือแค่ "ไม่ใส่รูป" (ล้มเหลวแบบเครือข่าย/5xx = ลองใหม่, 4xx อื่น = เลือกรูปอื่น)
+- 🟢 **แก้แล้ว:** ลบรูปหรือปิด sheet ระหว่างอัปโหลด → abort request (`AbortController`) · ลบ `useUploadCheckInPhoto` ที่ไม่ได้ใช้ · test "5 MB ผ่าน" ใช้รูปจริงขนาด 5 MB พอดีแทนไบต์ศูนย์
+- 🟢 **ไม่แก้ (ยอมรับ):** body เกิน 5 MB + 64 KB ถูกตัดที่ handler ก่อนนับ rate limit → ไม่มีการ decode และ `MaxBytesReader` จำกัด bandwidth อยู่แล้ว
+- นอก branch นี้: ยกเลิก Check-in เมื่อวาน (BR-C4) → ทำใน 014 ตามที่ผู้ใช้ตัดสิน
+
+**ผลตรวจหลังแก้ Review:** `pnpm test:api` exit 0 · `pnpm lint:api` exit 0 · `pnpm test:api:integration` exit 0 (9 packages ok) · `pnpm test:web` 18 files / 114 passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0

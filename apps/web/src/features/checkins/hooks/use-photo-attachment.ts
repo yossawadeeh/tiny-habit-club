@@ -14,19 +14,38 @@ export type PhotoAttachment =
       file: File;
       preview: string | null;
       message: string;
-      /** Network or server trouble: the same file may work on a retry. */
-      retryable: boolean;
+      /**
+       * What can still help: "retry" the same file (network or server
+       * trouble), "pick" another file (this one was refused), or "none"
+       * (daily limit reached: only checking in without a photo is left).
+       */
+      next: "retry" | "pick" | "none";
     };
+
+function nextStep(status: number | null): "retry" | "pick" | "none" {
+  if (status === null || status >= 500) return "retry";
+  return status === 429 ? "none" : "pick";
+}
 
 /**
  * The photo of the check-in sheet (ADR 0004): uploaded as soon as it is
  * picked, so a failure shows before anything is saved (AC1.5). Only the
- * latest pick counts; a slow answer for a removed photo is ignored.
+ * latest pick counts: removing the photo or closing the sheet aborts the
+ * request, and a late answer for an old pick is ignored.
  */
 export function usePhotoAttachment() {
   const [photo, setPhoto] = useState<PhotoAttachment>({ status: "none" });
   const attempt = useRef(0);
+  const inFlight = useRef<AbortController | null>(null);
   const previewRef = useRef<string | null>(null);
+
+  /** Starts a new attempt: aborts the previous request, if any. */
+  const nextAttempt = useCallback(() => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+    attempt.current += 1;
+    return attempt.current;
+  }, []);
 
   const setPreview = useCallback((next: string | null) => {
     if (previewRef.current && previewRef.current !== next) {
@@ -37,45 +56,49 @@ export function usePhotoAttachment() {
 
   useEffect(
     () => () => {
-      attempt.current += 1;
+      nextAttempt();
       setPreview(null);
     },
-    [setPreview],
+    [nextAttempt, setPreview],
   );
 
-  const upload = useCallback((file: File, preview: string) => {
-    attempt.current += 1;
-    const mine = attempt.current;
-    setPhoto({ status: "uploading", file, preview });
-    uploadCheckInPhoto(file).then(
-      ({ id }) => {
-        if (attempt.current === mine) setPhoto({ status: "ready", file, preview, fileId: id });
-      },
-      (err: unknown) => {
-        if (attempt.current !== mine) return;
-        const e = toApiError(err);
-        setPhoto({
-          status: "failed",
-          file,
-          preview,
-          message: e.message,
-          retryable: e.status === null || e.status >= 500,
-        });
-      },
-    );
-  }, []);
+  const upload = useCallback(
+    (file: File, preview: string) => {
+      const mine = nextAttempt();
+      const controller = new AbortController();
+      inFlight.current = controller;
+      setPhoto({ status: "uploading", file, preview });
+      uploadCheckInPhoto(file, controller.signal).then(
+        ({ id }) => {
+          if (attempt.current === mine) setPhoto({ status: "ready", file, preview, fileId: id });
+        },
+        (err: unknown) => {
+          if (attempt.current !== mine) return;
+          const e = toApiError(err);
+          setPhoto({
+            status: "failed",
+            file,
+            preview,
+            message: e.message,
+            next: nextStep(e.status),
+          });
+        },
+      );
+    },
+    [nextAttempt],
+  );
 
   const pick = useCallback(
     (file: File) => {
       if (file.size > MAX_PHOTO_BYTES) {
-        attempt.current += 1;
+        nextAttempt();
         setPreview(null);
         setPhoto({
           status: "failed",
           file,
           preview: null,
           message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB",
-          retryable: false,
+          next: "pick",
         });
         return;
       }
@@ -83,20 +106,20 @@ export function usePhotoAttachment() {
       setPreview(preview);
       upload(file, preview);
     },
-    [setPreview, upload],
+    [nextAttempt, setPreview, upload],
   );
 
   const retry = useCallback(() => {
-    if (photo.status === "failed" && photo.retryable && photo.preview) {
+    if (photo.status === "failed" && photo.next === "retry" && photo.preview) {
       upload(photo.file, photo.preview);
     }
   }, [photo, upload]);
 
   const remove = useCallback(() => {
-    attempt.current += 1;
+    nextAttempt();
     setPreview(null);
     setPhoto({ status: "none" });
-  }, [setPreview]);
+  }, [nextAttempt, setPreview]);
 
   return { photo, pick, retry, remove };
 }

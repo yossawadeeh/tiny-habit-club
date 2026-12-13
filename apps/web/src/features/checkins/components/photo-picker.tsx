@@ -68,19 +68,26 @@ export function PhotoPicker({ photo, onPick, onRetry, onRemove }: PhotoPickerPro
       {photo.status === "failed" ? (
         <div role="alert" className="flex flex-col gap-2 rounded-input bg-danger-soft px-4 py-3">
           <p className="m-0 font-bold text-danger-ink">📸⚠️ อัปโหลดรูปไม่สำเร็จ</p>
-          {photo.retryable ? null : <p className="m-0 text-sm text-ink-strong">{photo.message}</p>}
+          {photo.next === "retry" ? null : (
+            <p className="m-0 text-sm text-ink-strong">{photo.message}</p>
+          )}
           <p className="m-0 text-sm text-ink-strong">
-            ยังไม่ได้ Check-in {photo.retryable ? "ลองใหม่" : "เลือกรูปอื่น"} หรือ Check-in โดยไม่มีรูป
+            ยังไม่ได้ Check-in{" "}
+            {photo.next === "retry"
+              ? "ลองใหม่ หรือ Check-in โดยไม่มีรูป"
+              : photo.next === "pick"
+                ? "เลือกรูปอื่น หรือ Check-in โดยไม่มีรูป"
+                : "Check-in โดยไม่มีรูปได้"}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button intent="secondary" size="sm" onClick={onRemove}>
               ไม่ใส่รูป
             </Button>
-            {photo.retryable ? (
+            {photo.next === "retry" ? (
               <Button size="sm" onClick={onRetry}>
                 ลองใหม่
               </Button>
-            ) : (
+            ) : photo.next === "pick" ? (
               <Button
                 size="sm"
                 onClick={() => {
@@ -89,7 +96,7 @@ export function PhotoPicker({ photo, onPick, onRetry, onRemove }: PhotoPickerPro
               >
                 เลือกรูปอื่น
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
       ) : null}

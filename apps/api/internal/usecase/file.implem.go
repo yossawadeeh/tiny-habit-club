@@ -19,6 +19,7 @@ var (
 	ErrFilePurposeInvalid = apperror.BadRequest("FILE_PURPOSE_INVALID", "ไม่รองรับไฟล์ประเภทนี้")
 	ErrPhotoType          = apperror.BadRequest("PHOTO_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP")
 	ErrPhotoTooLarge      = apperror.BadRequest("PHOTO_TOO_LARGE", "ไฟล์ต้องมีขนาดไม่เกิน 5 MB")
+	ErrPhotoDimensions    = apperror.BadRequest("PHOTO_DIMENSIONS", "รูปละเอียดเกินไป (เกิน 50 ล้านพิกเซล) กรุณาย่อรูปก่อน")
 	ErrPhotoRateLimit     = apperror.TooManyRequests("PHOTO_RATE_LIMIT", "อัปโหลดรูปได้ไม่เกิน 30 ครั้งต่อวัน ลองใหม่พรุ่งนี้")
 )
 
@@ -48,16 +49,13 @@ func (u *fileUsecase) Upload(ctx context.Context, userID uint, purpose string, d
 	now := u.clock.Now()
 	// The day is the Bangkok calendar day (BR-T), counted from its midnight.
 	dayStart := utils.DateIn(now, u.cfg.Location).Add(-time.Nanosecond)
-	n, err := u.limits.CountSince(ctx, userID, rateActionCheckInPhoto, dayStart)
+	// Consumed before the file is checked, so failed tries count too (BR-L).
+	ok, err := u.limits.Consume(ctx, userID, rateActionCheckInPhoto, dayStart, checkInPhotosPerDay, now)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
-	if n >= checkInPhotosPerDay {
+	if !ok {
 		return nil, ErrPhotoRateLimit
-	}
-	// Recorded before the file is checked, so failed tries count too (BR-L).
-	if err := u.limits.Record(ctx, userID, rateActionCheckInPhoto, now); err != nil {
-		return nil, apperror.Internal(err)
 	}
 
 	img, err := utils.ProcessCheckInPhoto(data)
@@ -66,6 +64,8 @@ func (u *fileUsecase) Upload(ctx context.Context, userID uint, purpose string, d
 		return nil, ErrPhotoTooLarge
 	case errors.Is(err, utils.ErrImageType):
 		return nil, ErrPhotoType
+	case errors.Is(err, utils.ErrImageDimensions):
+		return nil, ErrPhotoDimensions
 	case err != nil:
 		return nil, apperror.Internal(err)
 	}

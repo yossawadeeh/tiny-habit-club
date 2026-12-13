@@ -2,9 +2,9 @@ import { useCallback, useState } from "react";
 import { Button } from "@/components/button";
 import { formatThaiTime } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
-import { checkInPhotoUrl } from "../api/checkins-api";
 import { CancelCheckInDialog } from "./cancel-check-in-dialog";
 import { CheckInDialog } from "./check-in-dialog";
+import { CheckInPhotoImage } from "./check-in-photo-image";
 import { EditMessageDialog } from "./edit-message-dialog";
 import { PhotoViewer } from "./photo-viewer";
 
@@ -71,9 +71,11 @@ export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInCon
                   }}
                   className="size-16 shrink-0 overflow-hidden rounded-input bg-subtle"
                 >
-                  <img
-                    src={checkInPhotoUrl(clubId, checkIn.id)}
+                  <CheckInPhotoImage
+                    clubId={clubId}
+                    checkInId={checkIn.id}
                     alt="รูป Check-in"
+                    fallback="🖼️"
                     className="size-full object-cover"
                   />
                 </button>

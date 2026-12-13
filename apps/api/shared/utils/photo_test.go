@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"testing"
 )
 
@@ -70,11 +72,7 @@ func TestCheckInPhotoRejectsAFakeJPEG(t *testing.T) {
 	}
 }
 
-func TestCheckInPhotoSizeLimitIs5MB(t *testing.T) {
-	// Exactly 5 MB is not "too large" (it fails later as not an image); one byte more is.
-	if _, err := ProcessCheckInPhoto(make([]byte, MaxCheckInPhotoBytes)); !errors.Is(err, ErrImageType) {
-		t.Fatalf("5 MB: err = %v, want ErrImageType", err)
-	}
+func TestCheckInPhotoOver5MBIsTooLarge(t *testing.T) {
 	if _, err := ProcessCheckInPhoto(make([]byte, MaxCheckInPhotoBytes+1)); !errors.Is(err, ErrImageTooLarge) {
 		t.Fatalf("5 MB + 1: err = %v, want ErrImageTooLarge", err)
 	}
@@ -146,5 +144,39 @@ func TestCheckInPhotoOrientationCounterClockwise(t *testing.T) {
 	// Orientation 8 turns counter-clockwise: the red left edge ends up at the bottom.
 	if r, _, b, _ := img.At(20, 75).RGBA(); r < b {
 		t.Fatalf("bottom is not red (r=%d b=%d)", r>>8, b>>8)
+	}
+}
+
+// hugePNG is a valid PNG header that claims w×h pixels, followed by almost no
+// pixel data: a tiny file that would make a full decode allocate w*h*4 bytes.
+func hugePNG(t *testing.T, w, h uint32) []byte {
+	t.Helper()
+	var small bytes.Buffer
+	if err := png.Encode(&small, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	data := small.Bytes()
+	// IHDR data starts at byte 16 (8 signature + 4 length + 4 type); CRC follows its 13 bytes.
+	binary.BigEndian.PutUint32(data[16:], w)
+	binary.BigEndian.PutUint32(data[20:], h)
+	binary.BigEndian.PutUint32(data[29:], crc32.ChecksumIEEE(data[12:29]))
+	return data
+}
+
+func TestImagesWithTooManyPixelsAreRejectedBeforeDecoding(t *testing.T) {
+	huge := hugePNG(t, 16000, 16000) // 256 MP in a few bytes
+	if _, err := ProcessCheckInPhoto(huge); !errors.Is(err, ErrImageDimensions) {
+		t.Fatalf("check-in photo: err = %v, want ErrImageDimensions", err)
+	}
+	if _, err := ProcessAvatar(huge); !errors.Is(err, ErrImageDimensions) {
+		t.Fatalf("avatar: err = %v, want ErrImageDimensions", err)
+	}
+}
+
+func TestCheckInPhotoOfExactly5MBIsAccepted(t *testing.T) {
+	jpg := encodeJPEG(t, 400, 300)
+	padded := append(jpg, make([]byte, MaxCheckInPhotoBytes-len(jpg))...) // decoders ignore bytes after EOI
+	if _, err := ProcessCheckInPhoto(padded); err != nil {
+		t.Fatalf("a real 5 MB image: %v", err)
 	}
 }

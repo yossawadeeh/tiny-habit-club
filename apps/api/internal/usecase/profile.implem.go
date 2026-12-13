@@ -15,9 +15,10 @@ import (
 )
 
 var (
-	ErrAvatarType      = apperror.BadRequest("AVATAR_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP")
-	ErrAvatarTooLarge  = apperror.BadRequest("AVATAR_TOO_LARGE", "ไฟล์ต้องมีขนาดไม่เกิน 2 MB")
-	ErrAvatarRateLimit = apperror.TooManyRequests("AVATAR_RATE_LIMIT", "อัปโหลดรูปโปรไฟล์ได้ไม่เกิน 10 ครั้งต่อชั่วโมง")
+	ErrAvatarType       = apperror.BadRequest("AVATAR_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP")
+	ErrAvatarTooLarge   = apperror.BadRequest("AVATAR_TOO_LARGE", "ไฟล์ต้องมีขนาดไม่เกิน 2 MB")
+	ErrAvatarDimensions = apperror.BadRequest("AVATAR_DIMENSIONS", "รูปละเอียดเกินไป (เกิน 50 ล้านพิกเซล) กรุณาย่อรูปก่อน")
+	ErrAvatarRateLimit  = apperror.TooManyRequests("AVATAR_RATE_LIMIT", "อัปโหลดรูปโปรไฟล์ได้ไม่เกิน 10 ครั้งต่อชั่วโมง")
 )
 
 const (
@@ -73,6 +74,8 @@ func (u *profileUsecase) SetAvatar(ctx context.Context, userID uint, data []byte
 		return nil, ErrAvatarTooLarge
 	case errors.Is(err, utils.ErrImageType):
 		return nil, ErrAvatarType
+	case errors.Is(err, utils.ErrImageDimensions):
+		return nil, ErrAvatarDimensions
 	case err != nil:
 		return nil, apperror.Internal(err)
 	}
