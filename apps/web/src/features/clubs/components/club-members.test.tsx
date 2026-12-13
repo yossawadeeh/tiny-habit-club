@@ -29,7 +29,7 @@ const club: Club = {
 
 const members: Member[] = [
   {
-    userId: "u-mind",
+    id: "u-mind",
     displayName: "มายด์",
     avatarUrl: null,
     role: "owner",
@@ -37,7 +37,7 @@ const members: Member[] = [
     isMe: true,
   },
   {
-    userId: "u-june",
+    id: "u-june",
     displayName: "จูน",
     avatarUrl: null,
     role: "member",
@@ -45,7 +45,7 @@ const members: Member[] = [
     isMe: false,
   },
   {
-    userId: "u-ton",
+    id: "u-ton",
     displayName: "ต้น",
     avatarUrl: null,
     role: "member",
@@ -54,7 +54,7 @@ const members: Member[] = [
   },
 ];
 
-const withoutJune = members.filter((m) => m.userId !== "u-june");
+const withoutJune = members.filter((m) => m.id !== "u-june");
 
 afterEach(() => {
   cleanup();
@@ -70,7 +70,7 @@ function rowOf(name: string): HTMLElement {
 async function openRemoveDialog(name: string) {
   const user = userEvent.setup();
   await screen.findByText(name);
-  await user.click(within(rowOf(name)).getByRole("button", { name: `ลบ ${name} ออก` }));
+  await user.click(within(rowOf(name)).getByRole("button", { name: `ลบออก ${name}` }));
   return { user, dialog: screen.getByRole("dialog", { name: `ลบ ${name} ออกจาก Club?` }) };
 }
 
@@ -84,7 +84,7 @@ describe("member list in settings (Look D DailyClubSettings)", () => {
     expect(within(rowOf("มายด์ (คุณ)")).getByText("👑 Owner")).toBeTruthy();
     expect(within(rowOf("มายด์ (คุณ)")).queryByRole("button")).toBeNull();
     expect(within(rowOf("จูน")).getByText("เข้าร่วม จ. 2 พ.ย. 2569")).toBeTruthy();
-    expect(within(rowOf("ต้น")).getByRole("button", { name: "ลบ ต้น ออก" })).toBeTruthy();
+    expect(within(rowOf("ต้น")).getByRole("button", { name: "ลบออก ต้น" })).toBeTruthy();
     expect(vi.mocked(clubsApi.listMembers).mock.calls[0]?.[0]).toBe("c1");
   });
 
@@ -119,6 +119,7 @@ describe("remove member dialog (US-5.2)", () => {
     await user.click(within(dialog).getByRole("button", { name: "ยกเลิก" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(vi.mocked(clubsApi.removeMember)).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "ลบออก จูน" }));
   });
 
   it("removes with a new link, updates the list, the club and shows a toast", async () => {
@@ -191,6 +192,13 @@ describe("remove member dialog (US-5.2)", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toContain("ไม่พบสมาชิกคนนี้ใน Club");
     await vi.waitFor(() => {
       expect(vi.mocked(clubsApi.listMembers)).toHaveBeenCalledTimes(2);
+    });
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("button", { name: "ลบออก จูน" })).toBeNull();
+    });
+    await user.click(within(dialog).getByRole("button", { name: "ยกเลิก" }));
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "👥 สมาชิก 3/30" }));
     });
   });
 });

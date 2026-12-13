@@ -30,11 +30,10 @@ func (r *membershipRepository) Leave(ctx context.Context, clubID, userID uint, a
 	return nil
 }
 
-func (r *membershipRepository) ListActive(ctx context.Context, clubID uint) ([]composeModel.ClubMemberSummary, error) {
-	var out []composeModel.ClubMemberSummary
+func (r *membershipRepository) ListActive(ctx context.Context, clubID uint) ([]composeModel.Member, error) {
+	var out []composeModel.Member
 	err := r.db.Conn(ctx).Table("club_members").
-		Select(`club_members.user_id, users.public_id AS user_public_id, users.display_name,
-			users.avatar_key, club_members.role, club_members.joined_at`).
+		Select("users.id AS user_id, users.public_id, users.display_name, users.avatar_key, club_members.role, club_members.joined_at").
 		Joins("JOIN users ON users.id = club_members.user_id").
 		Where("club_members.club_id = ? AND club_members.left_at IS NULL", clubID).
 		Order("club_members.role = 'owner' DESC, club_members.joined_at, club_members.id").

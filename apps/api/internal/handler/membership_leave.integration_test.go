@@ -239,7 +239,7 @@ func TestRemoveMemberEndToEnd(t *testing.T) {
 	}
 
 	type member struct {
-		UserID      string  `json:"userId"`
+		ID          string  `json:"id"`
 		DisplayName string  `json:"displayName"`
 		AvatarURL   *string `json:"avatarUrl"`
 		Role        string  `json:"role"`
@@ -253,7 +253,7 @@ func TestRemoveMemberEndToEnd(t *testing.T) {
 	if list[0].Role != "owner" || !list[0].IsMe || list[1].DisplayName != "จูน" || len(list[1].JoinedOn) != 10 {
 		t.Fatalf("members = %+v", list)
 	}
-	ownerID, friendID := list[0].UserID, list[1].UserID
+	ownerID, friendID := list[0].ID, list[1].ID
 	if st, code := send(t, outsider, http.MethodGet, base+"/members", "", nil, nil); st != 404 || code != "CLUB_NOT_FOUND" {
 		t.Fatalf("outsider list: %d %s", st, code)
 	}

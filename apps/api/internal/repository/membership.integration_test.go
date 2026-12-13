@@ -121,7 +121,7 @@ func TestRemoveAndInviteResetHappenTogether(t *testing.T) {
 	if err != nil || len(list) != 2 {
 		t.Fatalf("list = %+v %v", list, err)
 	}
-	if list[0].UserID != owner.ID || list[0].Role != models.RoleOwner || list[1].UserPublicID != friend.PublicID ||
+	if list[0].UserID != owner.ID || list[0].Role != models.RoleOwner || list[1].PublicID != friend.PublicID ||
 		list[1].DisplayName != friend.DisplayName || !list[1].JoinedAt.Equal(joined) {
 		t.Fatalf("list = %+v, want owner then friend with name and join time", list)
 	}

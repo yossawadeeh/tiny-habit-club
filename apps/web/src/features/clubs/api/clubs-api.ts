@@ -103,7 +103,8 @@ export async function leaveClub(id: string): Promise<void> {
 
 /** An active member as the settings list shows them (US-5.2). */
 export interface Member {
-  userId: string;
+  /** The member's public user id. */
+  id: string;
   displayName: string;
   avatarUrl: string | null;
   role: "owner" | "member";
@@ -112,7 +113,7 @@ export interface Member {
   isMe: boolean;
 }
 
-/** Active members, owner first then by join. */
+/** Active members, owner first then by latest join. */
 export async function listMembers(id: string): Promise<Member[]> {
   const res = await api.get<ItemsEnvelope<Member>>(`/clubs/${encodeURIComponent(id)}/members`);
   return res.data.data.items;
@@ -121,11 +122,11 @@ export async function listMembers(id: string): Promise<Member[]> {
 /** Owner removes a member; resetInvite also issues a new link (US-5.2 AC4). */
 export async function removeMember(
   id: string,
-  userId: string,
+  memberId: string,
   resetInvite: boolean,
 ): Promise<Club> {
   const res = await api.delete<ItemEnvelope<Club>>(
-    `/clubs/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
+    `/clubs/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`,
     { params: { resetInvite } },
   );
   return res.data.data.item;

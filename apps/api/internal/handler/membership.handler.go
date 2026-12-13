@@ -35,8 +35,10 @@ func (h *MembershipHandler) List(c *engine.Context) {
 	out := make([]responseForm.ClubMemberResponse, 0, len(list))
 	for _, v := range list {
 		out = append(out, responseForm.ClubMemberResponse{
-			UserID: v.Member.UserPublicID, DisplayName: v.Member.DisplayName, AvatarURL: v.AvatarURL,
-			Role: v.Member.Role, JoinedOn: v.JoinedOn.Format(dateLayout), IsMe: v.IsMe,
+			MemberResponse: responseForm.MemberResponse{
+				ID: v.Member.PublicID, DisplayName: v.Member.DisplayName, AvatarURL: v.AvatarURL, IsMe: v.IsMe,
+			},
+			Role: v.Member.Role, JoinedOn: v.JoinedOn.Format(dateLayout),
 		})
 	}
 	response.List(c, out)

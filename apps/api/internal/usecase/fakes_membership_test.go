@@ -42,14 +42,14 @@ func (f *fakeClubs) memberRows(clubID, userID uint) []models.ClubMember {
 // fakeUserPublicID is the public id the fake gives user n ("u7" for user 7).
 func fakeUserPublicID(n uint) string { return fmt.Sprintf("u%d", n) }
 
-func (f *fakeClubs) ListActive(_ context.Context, clubID uint) ([]composeModel.ClubMemberSummary, error) {
+func (f *fakeClubs) ListActive(_ context.Context, clubID uint) ([]composeModel.Member, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []composeModel.ClubMemberSummary
+	var out []composeModel.Member
 	for _, m := range f.members {
 		if m.ClubID == clubID && m.LeftAt == nil {
-			out = append(out, composeModel.ClubMemberSummary{
-				UserID: m.UserID, UserPublicID: fakeUserPublicID(m.UserID), DisplayName: fmt.Sprintf("user %d", m.UserID),
+			out = append(out, composeModel.Member{
+				UserID: m.UserID, PublicID: fakeUserPublicID(m.UserID), DisplayName: fmt.Sprintf("user %d", m.UserID),
 				Role: m.Role, JoinedAt: m.JoinedAt,
 			})
 		}

@@ -107,6 +107,8 @@ func (u *membershipUsecase) Remove(ctx context.Context, userID uint, clubPublicI
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+	// Re-read after the commit: if this fails the client gets 500 although the
+	// removal succeeded; a retry then answers MEMBER_NOT_FOUND and the list reloads.
 	return u.memberClub(ctx, userID, clubPublicID)
 }
 

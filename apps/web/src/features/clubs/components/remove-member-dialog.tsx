@@ -8,22 +8,15 @@ import { useRemoveMember } from "../api/use-clubs";
 
 export interface RemoveMemberDialogProps {
   clubId: string;
-  member: Pick<Member, "userId" | "displayName">;
+  member: Pick<Member, "id" | "displayName">;
   onClose: () => void;
-  /** After a successful removal, once the dialog has closed. */
-  onRemoved?: () => void;
 }
 
 /**
  * US-5.2 AC1, AC4: removing needs a confirmation, and resetting the invite link
  * comes ticked by default ([C #38]). It can't be closed while the request runs.
  */
-export function RemoveMemberDialog({
-  clubId,
-  member,
-  onClose,
-  onRemoved,
-}: RemoveMemberDialogProps) {
+export function RemoveMemberDialog({ clubId, member, onClose }: RemoveMemberDialogProps) {
   const remove = useRemoveMember(clubId);
   const toast = useToast();
   const [resetInvite, setResetInvite] = useState(true);
@@ -79,13 +72,11 @@ export function RemoveMemberDialog({
           disabled={remove.isPending}
           onClick={() => {
             remove.mutate(
-              { userId: member.userId, resetInvite },
+              { memberId: member.id, resetInvite },
               {
                 onSuccess: () => {
                   toast.show(`ลบ ${name} ออกจาก Club แล้ว`);
                   onClose();
-                  // After the dialog's own cleanup hands focus back (to the removed row's button).
-                  window.setTimeout(() => onRemoved?.(), 0);
                 },
               },
             );

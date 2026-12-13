@@ -9,7 +9,7 @@ import (
 
 // MemberView is one row of the club's member list.
 type MemberView struct {
-	Member    composeModel.ClubMemberSummary
+	Member    composeModel.Member
 	JoinedOn  time.Time // the day of the latest join in the server timezone (BR-T)
 	AvatarURL *string   // short-lived presigned URL, nil without a picture
 	IsMe      bool

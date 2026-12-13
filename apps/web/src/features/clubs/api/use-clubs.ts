@@ -145,12 +145,12 @@ export function useMembers(id: string) {
 export function useRemoveMember(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, resetInvite }: { userId: string; resetInvite: boolean }) =>
-      removeMember(id, userId, resetInvite),
-    onSuccess: (club, { userId }) => {
+    mutationFn: ({ memberId, resetInvite }: { memberId: string; resetInvite: boolean }) =>
+      removeMember(id, memberId, resetInvite),
+    onSuccess: (club, { memberId }) => {
       qc.setQueryData(clubKeys.detail(club.id), club);
       qc.setQueryData<Member[]>(clubKeys.members(id), (list) =>
-        list?.filter((m) => m.userId !== userId),
+        list?.filter((m) => m.id !== memberId),
       );
       // Everything else about this club (today card, progress, …) now counts one fewer.
       void qc.invalidateQueries({ predicate: (q) => q.queryKey.includes(id) });

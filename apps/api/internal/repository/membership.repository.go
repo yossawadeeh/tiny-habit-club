@@ -17,8 +17,9 @@ type MembershipRepository interface {
 	// member row is touched, never the owner's (BR-M4). ErrNotFound when there
 	// is no such active member row (already left, never joined, or owner).
 	Leave(ctx context.Context, clubID, userID uint, at time.Time) error
-	// ListActive returns the active members, owner first, then by join time.
-	ListActive(ctx context.Context, clubID uint) ([]composeModel.ClubMemberSummary, error)
+	// ListActive returns the active members, owner first, then by latest join.
+	// Same row shape as progressRepository.ActiveMembers; the order differs.
+	ListActive(ctx context.Context, clubID uint) ([]composeModel.Member, error)
 	// FindActive returns the active membership of the user with this public
 	// id, or ErrNotFound.
 	FindActive(ctx context.Context, clubID uint, userPublicID string) (*models.ClubMember, error)

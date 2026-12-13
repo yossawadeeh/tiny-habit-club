@@ -55,7 +55,7 @@ export function ClubMembers({ club }: ClubMembersProps) {
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {members.data.map((m) => (
-            <li key={m.userId} className="flex items-center gap-3 py-1.5">
+            <li key={m.id} className="flex items-center gap-3 py-1.5">
               <Avatar name={m.displayName} src={m.avatarUrl} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[15px] font-bold">
@@ -72,7 +72,7 @@ export function ClubMembers({ club }: ClubMembersProps) {
                   intent="secondary"
                   className="border-0 bg-danger-soft text-danger-ink hover:bg-danger-soft hover:text-danger-deep"
                   size="sm"
-                  aria-label={`ลบ ${m.displayName} ออก`}
+                  aria-label={`ลบออก ${m.displayName}`}
                   onClick={() => {
                     setRemoving(m);
                   }}
@@ -90,10 +90,14 @@ export function ClubMembers({ club }: ClubMembersProps) {
           member={removing}
           onClose={() => {
             setRemoving(null);
-          }}
-          onRemoved={() => {
-            // The row and its button are gone: keep focus in the section.
-            titleRef.current?.focus();
+            // The dialog hands focus back to the row's "ลบออก". If that row is
+            // gone (removed, or MEMBER_NOT_FOUND and the list reloaded), keep
+            // focus in the section instead of losing it to the page.
+            window.setTimeout(() => {
+              const active = document.activeElement;
+              if (!active || active === document.body || !active.isConnected)
+                titleRef.current?.focus();
+            }, 0);
           }}
         />
       ) : null}
