@@ -1,7 +1,16 @@
 import axios from "axios";
 
-// Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
-const baseURL = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/+$/, "");
+/**
+ * API base URL from VITE_API_BASE_URL. Trailing slashes are trimmed so
+ * `${baseURL}/path` never produces a double slash; a value left blank (or only
+ * slashes) counts as unset, so requests never lose the /api prefix.
+ */
+export function resolveBaseURL(value: string | undefined): string {
+  const trimmed = (value ?? "").trim().replace(/\/+$/, "");
+  return trimmed === "" ? "/api" : trimmed;
+}
+
+const baseURL = resolveBaseURL(import.meta.env.VITE_API_BASE_URL);
 
 /**
  * Shared singleton axios instance — the only place the app touches the

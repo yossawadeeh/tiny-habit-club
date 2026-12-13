@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import axios, { type AxiosAdapter, type InternalAxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/service/api";
+import { api, resolveBaseURL } from "@/service/api";
 
 interface Reply {
   status: number;
@@ -95,5 +95,23 @@ describe("api 401 handling", () => {
     await expect(api.post("/auth/login", {})).rejects.toBeTruthy();
     expect(refresh).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("api base URL", () => {
+  it("falls back to /api when VITE_API_BASE_URL is unset or blank", () => {
+    expect(resolveBaseURL(undefined)).toBe("/api");
+    expect(resolveBaseURL("")).toBe("/api");
+    expect(resolveBaseURL("   ")).toBe("/api");
+  });
+
+  it("falls back to /api when VITE_API_BASE_URL is only slashes", () => {
+    expect(resolveBaseURL("/")).toBe("/api");
+    expect(resolveBaseURL(" // ")).toBe("/api");
+  });
+
+  it("uses the configured URL without a trailing slash", () => {
+    expect(resolveBaseURL("/api")).toBe("/api");
+    expect(resolveBaseURL("https://api.example.com/")).toBe("https://api.example.com");
   });
 });
