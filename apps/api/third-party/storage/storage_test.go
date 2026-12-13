@@ -90,8 +90,9 @@ func TestDeleteManyReportsTheKeysS3Refused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(failed, []string{"fail/2.jpg", "fail/4.jpg"}) {
-		t.Fatalf("failed = %v", failed)
+	want := []storage.DeleteFailure{{Key: "fail/2.jpg", Reason: "AccessDenied: denied"}, {Key: "fail/4.jpg", Reason: "AccessDenied: denied"}}
+	if !slices.Equal(failed, want) {
+		t.Fatalf("failed = %v, want %v", failed, want)
 	}
 }
 
@@ -101,8 +102,9 @@ func TestDeleteManyReportsEveryKeyOfACallThatFailed(t *testing.T) {
 	cancel()
 	keys := []string{"a.jpg", "b.jpg"}
 	failed, err := st.DeleteMany(ctx, keys)
-	if err == nil || !slices.Equal(failed, keys) {
-		t.Fatalf("failed=%v err=%v, want every key and an error", failed, err)
+	if err == nil || len(failed) != 2 || failed[0].Key != "a.jpg" || failed[1].Key != "b.jpg" ||
+		!strings.Contains(failed[0].Reason, "context canceled") {
+		t.Fatalf("failed=%v err=%v, want every key with the call's error and an error", failed, err)
 	}
 	if len(batches()) != 0 {
 		t.Fatal("a cancelled context still reached S3")

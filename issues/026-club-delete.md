@@ -101,3 +101,11 @@ Owner ลบ Club ได้หลังพิมพ์ชื่อ Club ให�
 - **ตัดช่องว่างชุดเดียวกันทั้งสองฝั่ง:** `utils.TrimText` (API) และ `trimText` ใน `src/lib/text.ts` (Web) ตัดตัวอักษรเดียวกับ `String.prototype.trim()` รวม U+FEFF บวก U+0085 · ใช้ตอนสร้าง/แก้ชื่อและคำอธิบาย Club และตอนเทียบชื่อเพื่อลบ · มี test ชุดเดียวกันทั้งสองฝั่ง
 - **Focus:** ระหว่างส่ง ปุ่มใช้ `aria-disabled` แทน `disabled` (กดซ้ำไม่ส่งซ้ำ) จึงไม่หลุด focus ไปที่หน้า และหลัง Error focus ยังอยู่ที่ปุ่ม
 - ผลตรวจหลังแก้: `pnpm test:web` 27 files / 182 tests ผ่าน · `typecheck:web` / `lint:web` ผ่าน · `test:api` / `lint:api` ผ่าน · `vet -tags integration` ผ่าน · `test:api:integration` ผ่านทุก package (รวม `TestDeleteManyAgainstMinIO` 1,003 object สองรอบ) · `go test -race` ของ usecase และ storage ผ่าน
+
+### แก้ตามรีวิวรอบสอง (จ. 14 ธ.ค. 2569)
+
+- ช่องชื่อเป็น `readOnly` + `aria-disabled` ระหว่างส่ง (ไม่ใช้ `disabled`) กด Enter แล้ว focus ไม่หลุด และพิมพ์ต่อได้หลัง Error · ตัด assertion เรื่อง focus ที่ jsdom พิสูจน์ไม่ได้ (jsdom ไม่ย้าย focus ออกจาก element ที่ถูก disable) เหลือการตรวจ `readOnly` / `aria-disabled` / ไม่ส่งซ้ำ
+- goroutine ลบรูปมี `recover` แล้ว log error `photo cleanup panicked` พร้อม `club` (test ด้วย Storage ปลอมที่ panic)
+- `DeleteMany` คืน `[]storage.DeleteFailure{Key, Reason}` โดย Reason คือ Code/Message จาก S3 หรือ Error ของทั้งคำขอ และ log orphan มี field `reason`
+- ฟอร์มสร้าง/แก้ Club ใช้ `overwrite(trimText)` แทน `trim()` ของ zod จึงตัดชุดเดียวกับ API (ชื่อที่มีแค่ U+0085 ถูกปฏิเสธบนเว็บ)
+- จุด Graceful shutdown (ยังไม่รอการลบที่ค้าง) จดไว้ใน Issue 032

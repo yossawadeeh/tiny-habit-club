@@ -66,8 +66,8 @@ func (s *s3Storage) Delete(ctx context.Context, key string) error {
 // maxDeleteKeys is the S3 limit of keys per DeleteObjects call.
 const maxDeleteKeys = 1000
 
-func (s *s3Storage) DeleteMany(ctx context.Context, keys []string) ([]string, error) {
-	var failed []string
+func (s *s3Storage) DeleteMany(ctx context.Context, keys []string) ([]DeleteFailure, error) {
+	var failed []DeleteFailure
 	var errs []error
 	for start := 0; start < len(keys); start += maxDeleteKeys {
 		batch := keys[start:min(start+maxDeleteKeys, len(keys))]
@@ -80,12 +80,15 @@ func (s *s3Storage) DeleteMany(ctx context.Context, keys []string) ([]string, er
 			Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
 		})
 		if err != nil {
-			failed = append(failed, batch...)
-			errs = append(errs, fmt.Errorf("storage delete %d keys: %w", len(batch), err))
+			err = fmt.Errorf("storage delete %d keys: %w", len(batch), err)
+			for _, k := range batch {
+				failed = append(failed, DeleteFailure{Key: k, Reason: err.Error()})
+			}
+			errs = append(errs, err)
 			continue
 		}
 		for _, e := range out.Errors {
-			failed = append(failed, aws.ToString(e.Key))
+			failed = append(failed, DeleteFailure{Key: aws.ToString(e.Key), Reason: aws.ToString(e.Code) + ": " + aws.ToString(e.Message)})
 		}
 	}
 	return failed, errors.Join(errs...)

@@ -9,6 +9,7 @@ import (
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/models/composeModel"
+	"tiny-habit-club/api/third-party/storage"
 )
 
 // fakeClubs also serves as the in-memory MembershipRepository: memberships
@@ -147,17 +148,25 @@ func (f *failingStorage) Delete(ctx context.Context, key string) error {
 	return f.fakeStorage.Delete(ctx, key)
 }
 
-func (f *failingStorage) DeleteMany(ctx context.Context, keys []string) ([]string, error) {
-	var failed, ok []string
+func (f *failingStorage) DeleteMany(ctx context.Context, keys []string) ([]storage.DeleteFailure, error) {
+	var failed []storage.DeleteFailure
+	var ok []string
 	for _, k := range keys {
 		if f.fail[k] {
-			failed = append(failed, k)
+			failed = append(failed, storage.DeleteFailure{Key: k, Reason: "AccessDenied: denied"})
 		} else {
 			ok = append(ok, k)
 		}
 	}
 	more, err := f.fakeStorage.DeleteMany(ctx, ok)
 	return append(failed, more...), err
+}
+
+// panickingStorage panics when asked to delete many keys.
+type panickingStorage struct{ *fakeStorage }
+
+func (panickingStorage) DeleteMany(context.Context, []string) ([]storage.DeleteFailure, error) {
+	panic("boom")
 }
 
 // cancelAfterDelete cancels the request context as soon as the club rows are

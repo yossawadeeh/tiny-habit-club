@@ -157,11 +157,17 @@ func (u *membershipUsecase) deletePhotos(ctx context.Context, clubPublicID strin
 	u.cleanup.Add(1)
 	go func() {
 		defer u.cleanup.Done()
+		// Nothing recovers panics outside the request: one here would stop the API.
+		defer func() {
+			if r := recover(); r != nil {
+				u.log.Error("photo cleanup panicked", zap.String("club", clubPublicID), zap.Any("panic", r))
+			}
+		}()
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storageCleanupTimeout)
 		defer cancel()
-		failed, err := u.storage.DeleteMany(ctx, keys)
-		for _, key := range failed {
-			u.log.Warn("orphan storage object", zap.String("club", clubPublicID), zap.String("key", key), zap.Error(err))
+		failed, _ := u.storage.DeleteMany(ctx, keys) // every failure is in failed, with its reason
+		for _, f := range failed {
+			u.log.Warn("orphan storage object", zap.String("club", clubPublicID), zap.String("key", f.Key), zap.String("reason", f.Reason))
 		}
 	}()
 }

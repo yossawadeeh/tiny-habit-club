@@ -44,5 +44,6 @@ prd: [E21, US-5.3, US-6.3, BR-L]
 ## Notes
 
 - เกิดจากรีวิว Issue 026 (จ. 14 ธ.ค. 2569): 026 ลบรูปหลัง commit ใน goroutine ที่แยกจาก request (`context.WithoutCancel` + timeout 2 นาที) จึงไม่หยุดเมื่อ Owner ปิดแท็บ แต่ยังหายได้ถ้า process ตายกลางทาง
-- **ระหว่างที่ยังไม่มี Issue นี้:** ค้น log ระดับ warn ที่ข้อความ `orphan storage object` (field `key` และสำหรับการลบ Club มี `club` เป็น public id) แล้วลบ Object เหล่านั้นด้วยมือ เช่น `mc rm` หรือ `aws s3 rm`
+- **Shutdown:** ตอนนี้ API ไม่รอการลบรูปที่ยังทำอยู่ตอนปิด process (goroutine ของ `membershipUsecase.deletePhotos` ถูกตัดกลางทาง) ทางชั่วคราวที่ช่วยได้ก่อนมี Outbox คือรอ `cleanup.Wait()` แบบมีเพดานเวลาใน fx `OnStop` ของ membership usecase · เมื่อมี Outbox แล้ว Worker ต้องหยุดรับงานใหม่ใน `OnStop` และงานที่ค้างจะถูกหยิบต่อหลัง Restart
+- **ระหว่างที่ยังไม่มี Issue นี้:** ค้น log ระดับ warn ที่ข้อความ `orphan storage object` (field `key` และสำหรับการลบ Club มี `club` เป็น public id กับ `reason` จาก Storage) และ log ระดับ error `photo cleanup panicked` แล้วลบ Object เหล่านั้นด้วยมือ เช่น `mc rm` หรือ `aws s3 rm`
 - รวมงาน "Cleanup job สำหรับไฟล์กำพร้า" ที่ Notes ของ 026 และ ADR 0004 บอกว่าจะแยกเป็น Issue ภายหลัง

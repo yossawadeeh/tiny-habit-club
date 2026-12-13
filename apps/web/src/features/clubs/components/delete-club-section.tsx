@@ -57,9 +57,11 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="bg-card"
+          className="bg-card aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           value={typed}
-          disabled={remove.isPending}
+          // readOnly, not disabled, while sending: Enter-submit keeps focus here.
+          readOnly={remove.isPending}
+          aria-disabled={remove.isPending || undefined}
           onChange={(e) => {
             setTyped(e.target.value);
           }}
@@ -70,7 +72,7 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
           </p>
         ) : null}
         {/* While sending the button stays focusable (aria-disabled): a disabled
-            button would drop focus to the page, and it is lost after an error. */}
+            button would drop focus to the page. */}
         <Button
           type="submit"
           intent="danger"

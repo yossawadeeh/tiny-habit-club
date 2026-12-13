@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { charCount } from "@/lib/text";
+import { charCount, trimText } from "@/lib/text";
 import { CLUB_EMOJIS } from "./club-emojis";
 import { GOAL_RANGE } from "./goal";
 
+// overwrite(trimText) rather than trim(): trims exactly what the API trims (TrimText).
 const emojis = CLUB_EMOJIS.map((e) => e.emoji) as [string, ...string[]];
 
 export const clubSchema = z
@@ -10,11 +11,11 @@ export const clubSchema = z
     emoji: z.enum(emojis),
     name: z
       .string()
-      .trim()
+      .overwrite(trimText)
       .refine((v) => charCount(v) >= 1 && charCount(v) <= 50, "ชื่อ Club ต้องยาว 1–50 ตัวอักษร"),
     description: z
       .string()
-      .trim()
+      .overwrite(trimText)
       .refine((v) => charCount(v) <= 300, "คำอธิบายต้องยาวไม่เกิน 300 ตัวอักษร"),
     goalType: z.enum(["daily", "weekly", "monthly"]),
     goalTarget: z.number().int(),
@@ -29,11 +30,11 @@ export const clubInfoSchema = z.object({
   emoji: z.enum(emojis),
   name: z
     .string()
-    .trim()
+    .overwrite(trimText)
     .refine((v) => charCount(v) >= 1 && charCount(v) <= 50, "ชื่อ Club ต้องยาว 1–50 ตัวอักษร"),
   description: z
     .string()
-    .trim()
+    .overwrite(trimText)
     .refine((v) => charCount(v) <= 300, "คำอธิบายต้องยาวไม่เกิน 300 ตัวอักษร"),
 });
 export type ClubInfoForm = z.infer<typeof clubInfoSchema>;

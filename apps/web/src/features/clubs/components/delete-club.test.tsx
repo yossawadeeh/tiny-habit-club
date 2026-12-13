@@ -147,12 +147,37 @@ describe("delete club section (US-5.3)", () => {
     // aria-disabled, not disabled: a disabled button would drop focus to the page.
     expect(busy.getAttribute("aria-disabled")).toBe("true");
     expect(busy.disabled).toBe(false);
-    expect(document.activeElement).toBe(busy);
-    expect(input.disabled).toBe(true);
+    expect(input.readOnly).toBe(true);
     await user.click(busy);
     expect(vi.mocked(clubsApi.deleteClub)).toHaveBeenCalledTimes(1);
     finish?.();
     expect(await screen.findByRole("heading", { name: "หน้าแรก" })).toBeTruthy();
+  });
+
+  it("keeps the name field focusable while sending with Enter, and editable after an error", async () => {
+    let fail: ((err: unknown) => void) | undefined;
+    vi.mocked(clubsApi.deleteClub).mockReturnValue(
+      new Promise<void>((_, reject) => {
+        fail = reject;
+      }),
+    );
+    renderSettings();
+    const user = userEvent.setup();
+    const { section, input } = await deleteSection();
+    await user.type(input, "วิ่งเช้า 3 กม.{Enter}");
+
+    // readOnly, not disabled: a browser drops focus to the page when the
+    // focused field becomes disabled (jsdom doesn't, so check the attributes).
+    expect(input.disabled).toBe(false);
+    expect(input.readOnly).toBe(true);
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    await user.type(input, "x");
+    expect(input.value).toBe("วิ่งเช้า 3 กม.");
+
+    fail?.(makeApiError(500, "INTERNAL", "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง"));
+    expect(await within(section).findByRole("alert")).toBeTruthy();
+    expect(input.readOnly).toBe(false);
+    expect(input.getAttribute("aria-disabled")).toBeNull();
   });
 
   it("goes home too when the club was already deleted in another tab", async () => {
@@ -188,6 +213,5 @@ describe("delete club section (US-5.3)", () => {
     expect((await within(section).findByRole("alert")).textContent).toContain("ชื่อ Club ไม่ตรง");
     expect(screen.queryByRole("heading", { name: "หน้าแรก" })).toBeNull();
     expect(button.disabled).toBe(false);
-    expect(document.activeElement).toBe(button);
   });
 });

@@ -104,8 +104,8 @@ func TestFailedPhotoDeleteIsLoggedAndDoesNotRollBack(t *testing.T) {
 	if len(orphans) != 1 {
 		t.Fatalf("orphan logs = %+v, want one", orphans)
 	}
-	if f := orphans[0].ContextMap(); f["key"] != key || f["club"] != e.clubID {
-		t.Fatalf("orphan log fields = %v, want key %s and club %s", f, key, e.clubID)
+	if f := orphans[0].ContextMap(); f["key"] != key || f["club"] != e.clubID || f["reason"] != "AccessDenied: denied" {
+		t.Fatalf("orphan log fields = %v, want key %s, club %s and the reason", f, key, e.clubID)
 	}
 }
 
@@ -127,6 +127,22 @@ func TestPhotosAreDeletedEvenIfTheRequestIsCancelledE21(t *testing.T) {
 	}
 	if n := logs.Len(); n != 0 {
 		t.Fatalf("%d warnings, want none", n)
+	}
+}
+
+func TestAPanicInPhotoCleanupIsLoggedNotACrash(t *testing.T) {
+	e := newMembershipEnv(t)
+	e.withPhotos(t)
+	core, logs := observer.New(zap.WarnLevel)
+	uc := usecase.NewMembershipUsecase(testConfig(t), e.clubs, e.repo, panickingStorage{e.storage}, e.clock, zap.New(core))
+
+	if err := uc.DeleteClub(context.Background(), e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
+		t.Fatal(err)
+	}
+	usecase.WaitForStorageCleanup(uc) // the test binary would die here without recover
+	got := logs.FilterMessage("photo cleanup panicked").All()
+	if len(got) != 1 || got[0].Level != zap.ErrorLevel || got[0].ContextMap()["club"] != e.clubID {
+		t.Fatalf("panic logs = %+v", got)
 	}
 }
 
