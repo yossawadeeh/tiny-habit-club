@@ -81,7 +81,7 @@ const mine: PeriodProgress = {
   reached: false,
   badge: "",
   checkedInToday: false,
-  streak: { current: 5, goalType: "weekly" },
+  streak: { current: 5, longest: 7, goalType: "weekly" },
 };
 
 const withProgress = (over: Partial<Club> = {}): Club => ({
@@ -189,7 +189,7 @@ describe("Home card progress", () => {
             goalType: "daily",
             target: 1,
             count: 0,
-            streak: { current: 31, goalType: "daily" },
+            streak: { current: 31, longest: 31, goalType: "daily" },
           },
         }),
       ],

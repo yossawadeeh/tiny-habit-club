@@ -16,5 +16,6 @@ export interface PeriodProgress {
   reached: boolean;
   badge: ProgressBadge;
   checkedInToday: boolean;
-  streak: { current: number; goalType: GoalType };
+  /** Since the latest join; longest is in the same unit (US-7.2 AC1–AC2). */
+  streak: { current: number; longest: number; goalType: GoalType };
 }

@@ -2,11 +2,13 @@ import { Avatar } from "@/components/avatar";
 import { cn } from "@/lib/utils";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import type { PeriodProgress } from "@/types/progress";
-import type { ClubProgress } from "../api/progress-api";
+import type { ClubProgress, MemberSummary } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
 
 export interface GoalBoxProps {
   progress: ClubProgress;
+  /** A friend's row opens their calendar ([C #34]); my own calendar is on the page. */
+  onOpenMember?: (member: MemberSummary, progress: PeriodProgress) => void;
 }
 
 function barColor(p: PeriodProgress): string {
@@ -20,7 +22,7 @@ function barColor(p: PeriodProgress): string {
  * reached it, then one row per member, most check-ins missing first
  * ([C #33]). Scrolls inside the box for 30 members (AC5).
  */
-export function GoalBox({ progress }: GoalBoxProps) {
+export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
   const { goal } = progress;
   const period = thisPeriod(goal.type);
   const notStarted = progress.members.filter((m) => m.progress.badge === "not_started").length;
@@ -59,8 +61,8 @@ export function GoalBox({ progress }: GoalBoxProps) {
       >
         {progress.members.map(({ member, progress: p }) => {
           const badge = p.badge ? BADGES[p.badge] : null;
-          return (
-            <li key={member.id} className="flex items-center gap-3">
+          const row = (
+            <>
               <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
               <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
                 <div className="flex items-baseline justify-between gap-1.5">
@@ -88,6 +90,31 @@ export function GoalBox({ progress }: GoalBoxProps) {
                   Streak {p.streak.current} {periodUnit(p.streak.goalType)}
                 </span>
               </span>
+            </>
+          );
+          if (member.isMe || !onOpenMember) {
+            return (
+              <li key={member.id} className="flex items-center gap-3">
+                {row}
+              </li>
+            );
+          }
+          return (
+            <li key={member.id}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  onOpenMember(member, p);
+                }}
+                className="flex min-h-touch w-full items-center gap-3 rounded-[14px] text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink"
+              >
+                {row}
+                <span aria-hidden="true" className="text-muted">
+                  ›
+                </span>
+                <span className="sr-only">ดูปฏิทิน</span>
+              </button>
             </li>
           );
         })}

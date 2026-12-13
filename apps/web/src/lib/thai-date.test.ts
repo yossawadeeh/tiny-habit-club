@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatThaiDate, formatThaiTime } from "@/lib/thai-date";
+import { formatThaiDate, formatThaiMonth, formatThaiTime } from "@/lib/thai-date";
 
 describe("formatThaiDate", () => {
   it("formats the PRD example with short weekday, short month and Buddhist year", () => {
@@ -35,5 +35,12 @@ describe("formatThaiTime", () => {
 
   it("shows midnight in Bangkok as 00:00", () => {
     expect(formatThaiTime(new Date("2026-11-25T17:00:00Z"))).toBe("00:00 น.");
+  });
+});
+
+describe("formatThaiMonth", () => {
+  it("names the month in full with the Buddhist year (calendar heading)", () => {
+    expect(formatThaiMonth("2026-11")).toBe("พฤศจิกายน 2569");
+    expect(formatThaiMonth("2027-02")).toBe("กุมภาพันธ์ 2570");
   });
 });

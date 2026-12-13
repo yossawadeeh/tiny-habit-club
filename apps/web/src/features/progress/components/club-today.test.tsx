@@ -32,7 +32,7 @@ const prog = (count: number, extra: Partial<PeriodProgress> = {}): PeriodProgres
   reached: count >= 3,
   badge: "",
   checkedInToday: false,
-  streak: { current: 2, goalType: "weekly" },
+  streak: { current: 2, longest: 4, goalType: "weekly" },
   ...extra,
 });
 
@@ -64,6 +64,7 @@ const base: ClubProgress = {
     { member: ton, progress: prog(2, { checkedInToday: true }) },
     { member: fan, progress: prog(3, { badge: "reached", checkedInToday: true }) },
   ],
+  longestStreak: { member: fan, longest: 9, goalType: "weekly" },
 };
 
 afterEach(() => {

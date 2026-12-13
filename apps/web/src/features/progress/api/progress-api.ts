@@ -26,11 +26,64 @@ export interface ClubProgress {
   notCheckedIn: MemberSummary[];
   /** Most check-ins still missing first, then by name ([C #33]). */
   members: { member: MemberSummary; progress: PeriodProgress }[];
+  /** "Streak ยาวที่สุดใน Club" (US-7.2 AC5); null while nobody has a streak ([C #34]). */
+  longestStreak: { member: MemberSummary; longest: number; goalType: GoalType } | null;
 }
 
 export async function getClubProgress(clubId: string): Promise<ClubProgress> {
   const res = await api.get<ItemEnvelope<ClubProgress>>(
     `/clubs/${encodeURIComponent(clubId)}/progress`,
+  );
+  return res.data.data.item;
+}
+
+/**
+ * A calendar day (US-7.2 AC3): ✅ checked_in, ↩ backdated, ⏳ today,
+ * ➖ not_member (before the club, before joining or between leaving and
+ * rejoining), missed, future.
+ */
+export type DayState = "checked_in" | "backdated" | "today" | "not_member" | "missed" | "future";
+
+/** BR-G3: active = in progress, closing = over but its last day can still be backdated today. */
+export type PeriodStatus = "active" | "closing" | "met" | "missed";
+
+export interface HistoryPeriod {
+  goalType: GoalType;
+  start: string;
+  end: string;
+  count: number;
+  /** Prorated in a partial period (BR-G5). */
+  target: number;
+  partial: boolean;
+  reached: boolean;
+  status: PeriodStatus;
+}
+
+export interface MemberHistory {
+  member: MemberSummary;
+  /** The server's today (BR-T). */
+  today: string;
+  /** "YYYY-MM" shown. */
+  month: string;
+  /** The calendar moves between firstMonth and lastMonth (this month). */
+  firstMonth: string;
+  lastMonth: string;
+  days: { date: string; state: DayState; checkIn: CheckIn | null }[];
+  /** Goal periods overlapping the month, each judged by its own goal (AC3.1). */
+  periods: HistoryPeriod[];
+  /** Since the latest join (E13). */
+  streak: { current: number; longest: number; goalType: GoalType };
+}
+
+/** A current member's month; without `month` the server picks this month. */
+export async function getMemberHistory(
+  clubId: string,
+  memberId: string,
+  month?: string,
+): Promise<MemberHistory> {
+  const res = await api.get<ItemEnvelope<MemberHistory>>(
+    `/clubs/${encodeURIComponent(clubId)}/members/${encodeURIComponent(memberId)}/history`,
+    { params: month ? { month } : undefined },
   );
   return res.data.data.item;
 }

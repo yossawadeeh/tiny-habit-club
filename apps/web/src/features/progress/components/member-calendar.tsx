@@ -1,0 +1,52 @@
+import { useState } from "react";
+import { Button } from "@/components/button";
+import { Skeleton } from "@/components/skeleton";
+import { toApiError } from "@/service/api-error";
+import type { CheckIn } from "@/types/check-in";
+import { useMemberHistory } from "../api/use-progress";
+import { HistoryCalendar } from "./history-calendar";
+
+export interface MemberCalendarProps {
+  clubId: string;
+  memberId: string;
+  /** My own calendar only ([C #42]). */
+  onCancelCheckIn?: (checkIn: CheckIn) => void;
+}
+
+/** Loads a member's month and keeps which month is shown (starts at this month). */
+export function MemberCalendar({ clubId, memberId, onCancelCheckIn }: MemberCalendarProps) {
+  const [month, setMonth] = useState<string | null>(null);
+  const history = useMemberHistory(clubId, memberId, month);
+  if (history.isPending) {
+    return (
+      <div aria-busy="true" aria-label="กำลังโหลดปฏิทิน" className="flex flex-col gap-2">
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-[230px] w-full" />
+      </div>
+    );
+  }
+  if (history.isError) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p className="m-0 text-sm">โหลดปฏิทินไม่สำเร็จ: {toApiError(history.error).message}</p>
+        <Button
+          intent="secondary"
+          size="sm"
+          onClick={() => {
+            void history.refetch();
+          }}
+        >
+          ลองใหม่
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <HistoryCalendar
+      history={history.data}
+      loadingMonth={history.isPlaceholderData}
+      onMonthChange={setMonth}
+      onCancelCheckIn={onCancelCheckIn}
+    />
+  );
+}

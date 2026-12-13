@@ -36,9 +36,11 @@ export function Dialog({
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const first = panelRef.current?.querySelector<HTMLElement>(
-      "[data-autofocus], textarea, input, button:not([data-close])",
-    );
+    // Falls back to ✕ when the content has nothing to focus yet (still loading).
+    const first =
+      panelRef.current?.querySelector<HTMLElement>(
+        "[data-autofocus], textarea, input, button:not([data-close])",
+      ) ?? panelRef.current?.querySelector<HTMLElement>("[data-close]");
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
