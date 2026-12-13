@@ -142,7 +142,11 @@ func ToClubResponse(s *composeModel.ClubSummary) responseForm.ClubResponse {
 		ID: s.Club.PublicID, Name: s.Club.Name, Description: s.Club.Description, Emoji: s.Club.Emoji,
 		Role: s.Role, MemberCount: s.MemberCount, MaxMembers: constants.MaxMembersPerClub,
 		StartDate: s.Club.StartDate.Format(dateLayout), Goal: toGoalResponse(s.Goal),
-		InviteToken: s.Club.InviteToken,
+		InviteToken: s.Club.InviteToken, Today: s.Today.Format(dateLayout),
+	}
+	if s.MyCheckIn != nil {
+		ci := ToCheckInResponse(s.MyCheckIn)
+		out.MyCheckIn = &ci
 	}
 	if s.PendingGoal != nil {
 		g := toGoalResponse(*s.PendingGoal)

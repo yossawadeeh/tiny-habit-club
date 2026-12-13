@@ -23,6 +23,8 @@ const club: Club = {
   goal: { type: "weekly", target: 3, effectiveFrom: "2026-11-25" },
   pendingGoal: null,
   inviteToken: "tok123",
+  today: "2026-11-25",
+  myCheckIn: null,
 };
 
 afterEach(() => {
@@ -41,6 +43,14 @@ describe("Home club list", () => {
     expect(within(card).getByRole("link", { name: "ดู Club" }).getAttribute("href")).toBe(
       "/clubs/c1",
     );
+  });
+
+  it("shows the action the page passes for each card", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [club], maxClubs: 20 });
+    renderWithProviders(
+      <ClubList renderAction={(c) => <button type="button">check in {c.name}</button>} />,
+    );
+    expect(await screen.findByRole("button", { name: "check in วิ่งเช้า 3 กม." })).toBeTruthy();
   });
 
   it("invites the user to create a first club when there are none", async () => {

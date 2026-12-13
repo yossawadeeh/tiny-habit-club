@@ -50,7 +50,7 @@ func (f *fakeClubs) CreateForOwner(_ context.Context, c *models.Club, g *models.
 }
 
 func (f *fakeClubs) summary(c *models.Club, m *models.ClubMember, today time.Time) composeModel.ClubSummary {
-	s := composeModel.ClubSummary{Club: *c, Role: m.Role}
+	s := composeModel.ClubSummary{Club: *c, Role: m.Role, Today: today}
 	for _, x := range f.members {
 		if x.ClubID == c.ID && x.LeftAt == nil {
 			s.MemberCount++

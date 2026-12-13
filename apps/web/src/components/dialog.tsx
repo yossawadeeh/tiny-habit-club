@@ -1,0 +1,72 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+export interface DialogProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Small text under the title. */
+  description?: ReactNode;
+  className?: string;
+}
+
+/**
+ * Modal shell: a bottom sheet on mobile, centred on wider screens. Escape and
+ * the ✕ button close it; focus moves into it and back to where it was.
+ */
+export function Dialog({ title, onClose, children, description, className }: DialogProps) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const first = panelRef.current?.querySelector<HTMLElement>(
+      "[data-autofocus], textarea, input, button:not([data-close])",
+    );
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-4">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={cn(
+          "flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-card bg-card p-6 shadow-pop md:max-w-md md:rounded-card",
+          className,
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 id={titleId} className="m-0 text-xl font-extrabold">
+              {title}
+            </h2>
+            {description ? <div className="text-sm text-muted-strong">{description}</div> : null}
+          </div>
+          <button
+            type="button"
+            data-close
+            aria-label="ปิด"
+            onClick={onClose}
+            className="flex size-touch shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-subtle"
+          >
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

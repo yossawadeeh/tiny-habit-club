@@ -1,0 +1,26 @@
+import { useMutation } from "@tanstack/react-query";
+import { cancelCheckIn, createCheckIn, editCheckInMessage, getTodayCheckIn } from "./checkins-api";
+
+/**
+ * The sheet asks the server for "today" each time it opens (not cached), so a
+ * page left open past midnight still checks in on the right day (E2, E19).
+ */
+export function useTodayCheckIn(clubId: string) {
+  return useMutation({ mutationFn: () => getTodayCheckIn(clubId) });
+}
+
+export function useCreateCheckIn(clubId: string) {
+  return useMutation({
+    mutationFn: (input: { date: string; message: string }) => createCheckIn(clubId, input),
+  });
+}
+
+export function useEditCheckInMessage(clubId: string, checkInId: string) {
+  return useMutation({
+    mutationFn: (message: string) => editCheckInMessage(clubId, checkInId, message),
+  });
+}
+
+export function useCancelCheckIn(clubId: string, checkInId: string) {
+  return useMutation({ mutationFn: () => cancelCheckIn(clubId, checkInId) });
+}

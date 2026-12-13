@@ -18,3 +18,6 @@ const (
 	MaxMembersPerClub       = 30 // BR-M2
 	MaxClubCreatesPerDay    = 10 // BR-L
 )
+
+// CheckInMessageMaxChars is the longest check-in message (US-6.1 AC1.1).
+const CheckInMessageMaxChars = 500

@@ -1,5 +1,6 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope, ItemsEnvelope } from "@/service/envelope";
+import type { CheckIn } from "@/types/check-in";
 import type { ClubForm } from "../utils/club-schema";
 import type { Goal } from "../utils/goal";
 
@@ -16,6 +17,10 @@ export interface Club {
   pendingGoal: Goal | null;
   /** Every member can copy the invite link (US-4.1 AC2). */
   inviteToken: string;
+  /** The server's today, "YYYY-MM-DD" (BR-T). */
+  today: string;
+  /** My check-in on today, if any (F6). */
+  myCheckIn: CheckIn | null;
 }
 
 export interface ClubList {

@@ -1,7 +1,7 @@
 ---
 id: 011
 title: Engine คำนวณรอบ เป้าตามสัดส่วน และ Streak (ไม่มี UI)
-status: review
+status: done
 week: 2
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
