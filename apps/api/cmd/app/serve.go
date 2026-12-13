@@ -42,6 +42,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewClubRepository,
 					repository.NewCheckInRepository,
 					repository.NewFileRepository,
+					repository.NewProgressRepository,
 					repository.NewMembershipRepository,
 					// third-party
 					storage.NewS3Storage,
@@ -53,6 +54,7 @@ func newServeCmd() *cobra.Command {
 					usecase.NewCheckInUsecase,
 					usecase.NewFileUsecase,
 					usecase.NewCalendarUsecase,
+					usecase.NewProgressUsecase,
 					usecase.NewMembershipUsecase,
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
@@ -66,6 +68,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewCheckInHandler,
 					handler.NewFileHandler,
 					handler.NewCalendarHandler,
+					handler.NewProgressHandler,
 					handler.NewMembershipHandler,
 				),
 				fx.Invoke(
@@ -77,6 +80,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterCheckInRoutes,
 					routers.RegisterFileRoutes,
 					routers.RegisterCalendarRoutes,
+					routers.RegisterProgressRoutes,
 					routers.RegisterMembershipRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,

@@ -32,9 +32,9 @@ func (h *MembershipHandler) List(c *engine.Context) {
 		response.Fail(c, err)
 		return
 	}
-	out := make([]responseForm.MemberResponse, 0, len(list))
+	out := make([]responseForm.ClubMemberResponse, 0, len(list))
 	for _, v := range list {
-		out = append(out, responseForm.MemberResponse{
+		out = append(out, responseForm.ClubMemberResponse{
 			UserID: v.Member.UserPublicID, DisplayName: v.Member.DisplayName, AvatarURL: v.AvatarURL,
 			Role: v.Member.Role, JoinedOn: v.JoinedOn.Format(dateLayout), IsMe: v.IsMe,
 		})

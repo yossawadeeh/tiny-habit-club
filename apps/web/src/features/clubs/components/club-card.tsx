@@ -1,6 +1,10 @@
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/button";
+import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
+import { formatThaiTime } from "@/lib/thai-date";
+import { cn } from "@/lib/utils";
+import type { PeriodProgress } from "@/types/progress";
 import type { Club } from "../api/clubs-api";
 import { goalLabel } from "../utils/goal";
 
@@ -10,17 +14,72 @@ export interface ClubCardProps {
   action?: ReactNode;
 }
 
+interface Status {
+  text: string;
+  tone: string;
+}
+
 /**
- * Home card (Look D DailyHome). Today's status, progress, streak and the
- * check-in button arrive with F6/F7 in week 2 (US-3.3 AC1–AC3).
+ * A daily club is "at risk" whenever today isn't done yet ([C #29]); on Home
+ * that is just "วันนี้ยังไม่ทำ", so the warning is kept for weekly/monthly.
+ */
+function isAtRisk(p: PeriodProgress): boolean {
+  return p.badge === "at_risk" && p.goalType !== "daily";
+}
+
+/** The chip beside "สัปดาห์นี้ของฉัน" (Look D DailyHome); risk outranks done-today. */
+function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
+  if (isAtRisk(p)) {
+    return {
+      text: `${BADGES.at_risk.emoji} เสี่ยง · เหลือ ${String(p.daysLeft)} วัน`,
+      tone: "bg-danger-soft text-danger-ink",
+    };
+  }
+  if (p.badge === "failed") {
+    return {
+      text: `${BADGES.failed.emoji} ${BADGES.failed.label}`,
+      tone: "bg-danger-soft text-danger-ink",
+    };
+  }
+  if (p.checkedInToday) {
+    return {
+      text: checkedInAt ? `✓ ทำแล้ว เมื่อ ${formatThaiTime(new Date(checkedInAt))}` : "✓ วันนี้ทำแล้ว",
+      tone: "bg-success-soft text-success-ink",
+    };
+  }
+  if (p.reached) {
+    return {
+      text: `${BADGES.reached.emoji} ${BADGES.reached.label}`,
+      tone: "bg-success-soft text-success-ink",
+    };
+  }
+  return { text: "วันนี้ยังไม่ทำ", tone: "bg-card text-danger-ink" };
+}
+
+/**
+ * Home card (Look D DailyHome, US-3.3 AC1): goal, my progress this period
+ * with its status, my streak with its unit, and how many checked in today.
+ * Clubs still to check in today stand out in yellow, unless at risk or
+ * already failed (white, as the mockup's at-risk card).
  */
 export function ClubCard({ club, action }: ClubCardProps) {
+  const p = club.myProgress;
+  const highlight = p ? !p.checkedInToday && !isAtRisk(p) && p.badge !== "failed" : false;
+  const status = p ? statusOf(p, club.myCheckIn?.createdAt) : null;
   return (
-    <section className="flex flex-col gap-[18px] rounded-card border-[1.5px] border-dashed border-line bg-card p-5">
+    <section
+      className={cn(
+        "flex flex-col gap-[18px] rounded-card p-5",
+        highlight ? "bg-sun" : "border-[1.5px] border-dashed border-line bg-card",
+      )}
+    >
       <div className="flex items-center gap-3.5">
         <span
           aria-hidden="true"
-          className="flex size-[52px] shrink-0 items-center justify-center rounded-input bg-subtle text-[26px]"
+          className={cn(
+            "flex size-[52px] shrink-0 items-center justify-center rounded-input text-[26px]",
+            highlight ? "bg-card" : "bg-subtle",
+          )}
         >
           {club.emoji}
         </span>
@@ -34,12 +93,66 @@ export function ClubCard({ club, action }: ClubCardProps) {
           <span className="text-[13px] text-muted-strong">🎯 {goalLabel(club.goal)}</span>
         </div>
       </div>
+      {p && status ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-[13px] font-semibold text-muted-strong">
+              {thisPeriod(p.goalType)}ของฉัน
+            </span>
+            <span className={cn("rounded-full px-2.5 py-[3px] text-xs font-bold", status.tone)}>
+              {status.text}
+            </span>
+          </div>
+          <span className="text-[34px] leading-none font-extrabold">
+            {p.count}/{p.target}{" "}
+            <span className="text-[15px] font-semibold text-muted-strong">ครั้ง</span>
+          </span>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "h-2.5 overflow-hidden rounded-full",
+              highlight ? "bg-sun-strong" : "bg-line-soft",
+            )}
+          >
+            <div
+              className={cn(
+                "h-2.5 rounded-full",
+                p.reached
+                  ? "bg-success"
+                  : isAtRisk(p) || p.badge === "failed"
+                    ? "bg-danger"
+                    : "bg-brand",
+              )}
+              style={{ width: `${String(progressPercent(p.count, p.target))}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
-        <span className="rounded-full bg-subtle px-2.5 py-[5px]">
-          👥 สมาชิก {club.memberCount}/{club.maxMembers}
-        </span>
+        {p ? (
+          <span
+            className={cn("rounded-full px-2.5 py-[5px]", highlight ? "bg-sun-soft" : "bg-subtle")}
+          >
+            🔥 Streak {p.streak.current} {periodUnit(p.streak.goalType)}
+          </span>
+        ) : null}
+        {club.checkedInCount !== undefined ? (
+          <span
+            className={cn("rounded-full px-2.5 py-[5px]", highlight ? "bg-sun-soft" : "bg-subtle")}
+          >
+            👥 วันนี้ทำแล้ว {club.checkedInCount}/{club.memberCount} คน
+          </span>
+        ) : (
+          <span className="rounded-full bg-subtle px-2.5 py-[5px]">
+            👥 สมาชิก {club.memberCount}/{club.maxMembers}
+          </span>
+        )}
         {club.role === "owner" ? (
-          <span className="rounded-full bg-subtle px-2.5 py-[5px]">👑 เจ้าของ</span>
+          <span
+            className={cn("rounded-full px-2.5 py-[5px]", highlight ? "bg-sun-soft" : "bg-subtle")}
+          >
+            👑 เจ้าของ
+          </span>
         ) : null}
       </div>
       <div className="mt-auto flex flex-col gap-2">

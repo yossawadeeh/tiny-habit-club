@@ -48,10 +48,11 @@ func (r *clubRepository) CreateForOwner(ctx context.Context, c *models.Club, g *
 func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today time.Time) ([]composeModel.ClubSummary, error) {
 	var rows []struct {
 		models.Club
-		Role string
+		Role     string
+		JoinedAt time.Time
 	}
 	err := r.db.Conn(ctx).Table("clubs").
-		Select("clubs.*, club_members.role").
+		Select("clubs.*, club_members.role, club_members.joined_at").
 		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
 		Where("club_members.user_id = ?", userID).
 		Order("clubs.created_at").
@@ -65,6 +66,7 @@ func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today tim
 		if err != nil {
 			return nil, err
 		}
+		s.JoinedAt = row.JoinedAt
 		out = append(out, s)
 	}
 	return out, nil

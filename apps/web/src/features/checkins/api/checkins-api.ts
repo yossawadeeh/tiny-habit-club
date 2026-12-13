@@ -69,11 +69,3 @@ export async function uploadCheckInPhoto(
   });
   return res.data.data.item;
 }
-
-/**
- * The photo route checks membership on every request and redirects to a URL
- * that expires a minute later (AC1.6, E20), so it is safe to use as <img src>.
- */
-export function checkInPhotoUrl(clubId: string, checkInId: string): string {
-  return `${api.defaults.baseURL ?? ""}${base(clubId)}/${encodeURIComponent(checkInId)}/photo`;
-}

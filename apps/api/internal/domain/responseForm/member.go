@@ -1,7 +1,7 @@
 package responseForm
 
-// MemberResponse is one active member in the club's member list (US-5.2).
-type MemberResponse struct {
+// ClubMemberResponse is one active member in the club's member list (US-5.2).
+type ClubMemberResponse struct {
 	UserID      string  `json:"userId" example:"01JD7Q2YQ8Z6W3V1X5N4M2K0AB"`
 	DisplayName string  `json:"displayName" example:"จูน"`
 	AvatarURL   *string `json:"avatarUrl"`

@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
 import { makeApiError } from "@/service/api-error";
 import { ClubList } from "./club-list";
+import { ClubsLeftToday } from "./clubs-left-today";
 import { CreateClubForm } from "./create-club-form";
 import * as clubsApi from "../api/clubs-api";
 import type { Club } from "../api/clubs-api";
+import type { PeriodProgress } from "@/types/progress";
 
 vi.mock("../api/clubs-api");
 
@@ -67,6 +69,161 @@ describe("Home club list", () => {
     renderWithProviders(<ClubList />);
     expect((await screen.findByRole("alert")).textContent).toContain("โหลดรายการ Club ไม่สำเร็จ");
     expect(screen.getByRole("button", { name: "ลองใหม่" })).toBeTruthy();
+  });
+});
+
+const mine: PeriodProgress = {
+  goalType: "weekly",
+  count: 1,
+  target: 3,
+  missing: 2,
+  daysLeft: 4,
+  reached: false,
+  badge: "",
+  checkedInToday: false,
+  streak: { current: 5, goalType: "weekly" },
+};
+
+const withProgress = (over: Partial<Club> = {}): Club => ({
+  ...club,
+  memberCount: 5,
+  checkedInCount: 3,
+  myProgress: mine,
+  ...over,
+});
+
+function cardOf(name: RegExp) {
+  const card = screen.getByRole("heading", { name }).closest("section");
+  if (!card) throw new Error("card not found");
+  return card;
+}
+
+describe("Home card progress", () => {
+  it("shows my progress this period, my streak with its unit and today's count", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [withProgress()], maxClubs: 20 });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    const text = cardOf(/วิ่งเช้า/).textContent;
+    expect(text).toContain("สัปดาห์นี้ของฉัน");
+    expect(text).toContain("วันนี้ยังไม่ทำ");
+    expect(text).toContain("1/3 ครั้ง");
+    expect(text).toContain("🔥 Streak 5 สัปดาห์");
+    expect(text).toContain("👥 วันนี้ทำแล้ว 3/5 คน");
+  });
+
+  it("marks a club at risk with the days left, even after today's check-in", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          myProgress: { ...mine, badge: "at_risk", daysLeft: 2, checkedInToday: true },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    expect(cardOf(/วิ่งเช้า/).textContent).toContain("⚠️ เสี่ยง · เหลือ 2 วัน");
+  });
+
+  it.each([
+    [{ checkedInToday: true }, "✓ วันนี้ทำแล้ว"],
+    [{ badge: "failed" as const }, "❌ ไม่ถึงเป้ารอบนี้แล้ว"],
+    [{ badge: "reached" as const, reached: true, count: 3 }, "🎉 ถึงเป้าแล้ว"],
+  ])("shows the status chip %o", async (over, chip) => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [withProgress({ myProgress: { ...mine, ...over } })],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    expect(cardOf(/วิ่งเช้า/).textContent).toContain(chip);
+  });
+
+  it("shows the time of today's check-in", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          myCheckIn: {
+            id: "ci1",
+            date: "2026-11-25",
+            message: null,
+            isBackdated: false,
+            hasPhoto: false,
+            editedAt: null,
+            createdAt: "2026-11-25T00:42:00Z",
+          },
+          myProgress: { ...mine, checkedInToday: true },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    expect(cardOf(/วิ่งเช้า/).textContent).toContain("✓ ทำแล้ว เมื่อ 07:42 น.");
+  });
+
+  it("doesn't call a daily club at risk just because today isn't done yet", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          goal: { type: "daily", target: 1, effectiveFrom: "2026-11-25" },
+          myProgress: { ...mine, goalType: "daily", target: 1, count: 0, badge: "at_risk" },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    const text = cardOf(/วิ่งเช้า/).textContent;
+    expect(text).toContain("วันนี้ยังไม่ทำ");
+    expect(text).not.toContain("เสี่ยง");
+  });
+
+  it("uses the daily wording for a daily club", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [
+        withProgress({
+          goal: { type: "daily", target: 1, effectiveFrom: "2026-11-25" },
+          myProgress: {
+            ...mine,
+            goalType: "daily",
+            target: 1,
+            count: 0,
+            streak: { current: 31, goalType: "daily" },
+          },
+        }),
+      ],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubList />);
+    await screen.findByRole("heading", { name: /วิ่งเช้า/ });
+    const text = cardOf(/วิ่งเช้า/).textContent;
+    expect(text).toContain("วันนี้ของฉัน");
+    expect(text).toContain("🔥 Streak 31 วัน");
+  });
+});
+
+describe("clubs left today", () => {
+  it("counts the clubs I haven't checked in today", async () => {
+    const done = withProgress({
+      id: "c2",
+      myProgress: { ...mine, checkedInToday: true },
+    });
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [withProgress(), done],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubsLeftToday />);
+    expect(await screen.findByText("วันนี้เหลืออีก 1 Club ที่ยังไม่ได้ Check-in")).toBeTruthy();
+  });
+
+  it("cheers when every club is done", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({
+      clubs: [withProgress({ myProgress: { ...mine, checkedInToday: true } })],
+      maxClubs: 20,
+    });
+    renderWithProviders(<ClubsLeftToday />);
+    expect(await screen.findByText("วันนี้ Check-in ครบทุก Club แล้ว 🎉")).toBeTruthy();
   });
 });
 

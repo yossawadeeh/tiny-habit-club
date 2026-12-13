@@ -22,7 +22,7 @@ func RegisterMembershipRoutes(r *engine.Engine, h *handler.MembershipHandler, re
 	g.GET("/members", h.List).Doc(tag("membership"), sum("Active members (members only)"),
 		desc("Owner first, then by latest join. joinedOn is the day of the latest join in the server timezone. "+
 			"avatarUrl is a short-lived presigned URL. Non-members get CLUB_NOT_FOUND. US-5.2, PRD 10"),
-		items[responseForm.MemberResponse](http.StatusOK), errOf(http.StatusNotFound))
+		items[responseForm.ClubMemberResponse](http.StatusOK), errOf(http.StatusNotFound))
 	g.DELETE("/members/:userId", h.Remove).Doc(tag("membership"), sum("Remove a member (owner only)"),
 		desc("Same outcome as leaving: access ends at once and the member's data stays (US-5.2 AC2, BR-M6). "+
 			"resetInvite=true also replaces the invite link in the same transaction (AC4); otherwise the "+

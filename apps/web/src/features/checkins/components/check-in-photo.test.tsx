@@ -8,10 +8,8 @@ import type { CheckIn } from "@/types/check-in";
 import * as checkInsApi from "../api/checkins-api";
 import { CheckInControl } from "./check-in-control";
 
-vi.mock("../api/checkins-api", async (importOriginal) => {
-  const actual = await importOriginal<typeof checkInsApi>();
+vi.mock("../api/checkins-api", () => {
   return {
-    checkInPhotoUrl: actual.checkInPhotoUrl,
     getTodayCheckIn: vi.fn(),
     createCheckIn: vi.fn(),
     editCheckInMessage: vi.fn(),

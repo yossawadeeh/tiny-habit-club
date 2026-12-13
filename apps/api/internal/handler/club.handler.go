@@ -16,10 +16,15 @@ import (
 const dateLayout = "2006-01-02"
 
 // ClubHandler serves clubs (F3).
-type ClubHandler struct{ uc usecase.ClubUsecase }
+type ClubHandler struct {
+	uc       usecase.ClubUsecase
+	progress usecase.ProgressUsecase
+}
 
 // NewClubHandler returns the ClubHandler.
-func NewClubHandler(uc usecase.ClubUsecase) *ClubHandler { return &ClubHandler{uc: uc} }
+func NewClubHandler(uc usecase.ClubUsecase, progress usecase.ProgressUsecase) *ClubHandler {
+	return &ClubHandler{uc: uc, progress: progress}
+}
 
 func (h *ClubHandler) Create(c *engine.Context) {
 	var req requestForm.CreateClubRequest
@@ -40,14 +45,17 @@ func (h *ClubHandler) Create(c *engine.Context) {
 
 func (h *ClubHandler) List(c *engine.Context) {
 	p, _ := middlewares.PrincipalFrom(c)
-	list, err := h.uc.ListMine(c.Request.Context(), p.UserID)
+	list, err := h.progress.Home(c.Request.Context(), p.UserID)
 	if err != nil {
 		response.Fail(c, err)
 		return
 	}
 	out := make([]responseForm.ClubResponse, 0, len(list))
 	for i := range list {
-		out = append(out, ToClubResponse(&list[i]))
+		r := ToClubResponse(&list[i].Club)
+		mine := toPeriodProgress(list[i].Mine)
+		r.MyProgress, r.CheckedInCount = &mine, &list[i].CheckedInCount
+		out = append(out, r)
 	}
 	response.List(c, out)
 }
