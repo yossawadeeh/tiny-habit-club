@@ -59,27 +59,32 @@ Member ออกจาก Club ได้เองหลังกดยืนย�
 - `MembershipRepository.Leave` เป็น `UPDATE ... WHERE left_at IS NULL AND role = 'member'` คำสั่งเดียว: ออกซ้ำพร้อมกันสำเร็จได้ครั้งเดียว และแถว Owner ไม่ถูกแตะแม้ usecase ถูกข้าม ไม่ลบแถว (BR-M6) กลับเข้าใหม่ได้แถวใหม่ (`joined_at` ใหม่ → Streak/เป้าตามสัดส่วน/ย้อนหลังเริ่มจากวันกลับเข้า)
 - Owner ได้ `403 CLUB_OWNER_CANNOT_LEAVE` "เจ้าของ Club ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน" · คนนอก/ออกซ้ำ/Club ไม่มีจริง ได้ `404 CLUB_NOT_FOUND` เหมือนกัน (PRD 10)
 - ไม่มี migration ใหม่ (`left_at` มีอยู่แล้วตั้งแต่ 008)
-- Web: เมนู "⋯" + Dialog อยู่ใน `features/clubs` (`club-member-menu.tsx`, `leave-club-dialog.tsx`) แสดงจาก `ClubHeader` จึงไม่ต้องแก้ `club-page.tsx` หลังออก: เอา Club ออกจาก cache รายการทันที, ลบ cache รายละเอียด, refetch รายการ, ไป `/home` (replace) พร้อม Toast "ออกจาก Club แล้ว"
+- Web: ปุ่ม "⋯" + Dialog อยู่ใน `features/clubs` (`club-member-menu.tsx`, `leave-club-dialog.tsx`) แสดงจาก `ClubHeader` จึงไม่ต้องแก้ `club-page.tsx` หลังออก: เอา Club ออกจาก cache รายการทันที, ลบ**ทุก** query ที่ key มี club id (รายละเอียด, `["check-ins","day",id]` และ `["progress","club",id]` ของ 015), refetch รายการ, ไป `/home` (replace) พร้อม Toast "ออกจาก Club แล้ว"
+- เข้าร่วม (`useJoinClub`) ก็ลบ query ทั้งหมดของ Club นั้นก่อนใส่ข้อมูลใหม่ เพื่อให้การกลับเข้าเร็ว ๆ ไม่เห็นค่าของสมาชิกภาพเก่า (เช่น `canBackdate` ของเมื่อวาน)
+- "⋯" เป็น disclosure (ปุ่ม `aria-expanded` + แผงที่มีปุ่มธรรมดา) ไม่ใช่ ARIA menu เพราะมีรายการเดียว: Escape ปิดแล้วคืน focus ที่ "⋯", ปิดเมื่อ focus ออกจากแผงหรือคลิกข้างนอก
+- ระหว่างกำลังออก Dialog ปิดไม่ได้ ("ยกเลิก" และ ✕ ถูก disable, Escape/backdrop ไม่มีผล) เพื่อให้ Toast และการไป Home เกิดเสมอ: เพิ่ม prop `busy` (ไม่บังคับ) ใน `src/components/dialog.tsx`
 - ถ้ากดออกแล้ว Server ตอบ `CLUB_NOT_FOUND` (ออกไปแล้วจากแท็บอื่น) ถือว่าผลเหมือนออกสำเร็จ: ไป Home เหมือนกัน
 - หน้าตั้งค่า (Owner) แสดง "💡 Owner ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน" เป็นแถบแยกท้ายหน้า เพราะส่วน "🗑️ ลบ Club" ยังไม่มี (026) ตอนทำ 026 ให้ย้ายเข้าไปในส่วนนั้นตาม Mockup
-- เมนู "⋯" มีแค่ "🚪 ออกจาก Club" ตาม Scope/PRD 6.2 (Mockup มี "🔗 คัดลอก Invite Link" ด้วย แต่การ์ด Invite Link มีอยู่ในหน้าแล้ว)
+- "⋯" มีแค่ "🚪 ออกจาก Club" ตาม Scope/PRD 6.2 ไม่ใส่ "🔗 คัดลอก Invite Link" ของ Mockup เพราะการ์ด Invite Link มีอยู่ในหน้าแล้ว (ใช้ตัวเลือกที่แนะนำตามกติกาคืนวันที่ 14 ธ.ค.)
+- **Race ออก/Check-in:** Check-in ที่ `FindForMember` ผ่านก่อนการออกที่เกิดพร้อมกัน อาจบันทึกได้โดย `created_at` > `left_at` ไม่เป็นปัญหา เพราะผลเหมือน Check-in ก่อนออกเพียงครู่เดียว และ Check-in ยังอยู่ตาม BR-M6 อยู่แล้ว
+- **ออกแล้วกลับเข้าในวันเดียวกัน:** Check-in ที่ทำไว้ก่อนออกในวันนั้นติดมากับสมาชิกภาพใหม่ (Check-in ไม่ซ้ำต่อคน/Club/วัน — BR-C1) จึงขึ้นว่า "ทำแล้ว" ของวันนี้
 
-**รอผู้ใช้ยืนยัน**
+**ข้อความ (ใช้ตัวเลือกที่แนะนำตามกติกาคืนวันที่ 14 ธ.ค. รอผู้ใช้ดูตอนเช้า)**
 
-- ข้อความ Dialog: ใช้ร่างใน Issue (หัว "ออกจาก Club นี้?") ซึ่งต่างจาก `DailyStates.dc.html` ที่หัวเป็น "ออกจาก 🏃 วิ่งเช้า 3 กม.?" และเนื้อความ "คุณจะดู Chat และ Activity ไม่ได้อีก ส่วน Check-in และข้อความเดิมจะยังอยู่ให้เพื่อนเห็น ถ้ากลับมาใหม่ Streak จะเริ่มนับใหม่" ปุ่ม "ยกเลิก" / "ออกจาก Club" ตาม Mockup
+- Dialog: หัว "ออกจาก {emoji} {ชื่อ Club}?" (เช่น "ออกจาก 🏃 วิ่งเช้า 3 กม.?" ตาม `DailyStates`) · เนื้อความ "คุณจะดูข้อมูลของ Club นี้ไม่ได้อีก ส่วน Check-in ที่เคยทำจะยังอยู่ให้เพื่อนเห็น ถ้ากลับมาใหม่ด้วย Invite Link Streak จะเริ่มนับใหม่" (รวมร่างเดิมใน Issue กับ Mockup) · ปุ่ม "ยกเลิก" / "ออกจาก Club"
 - Toast หลังออก "ออกจาก Club แล้ว" (PRD ไม่ได้กำหนด)
 
 **ผลตรวจ (worktree, จ. 14 ธ.ค. 2569)**
 
 - `pnpm test:api` ok ทุก package · `pnpm lint:api` exit 0
 - `pnpm test:api:integration` ok ทุก package (รวม `TestLeaveClubEndToEnd`, `TestLeaveSetsLeftAtAndRejoinAddsANewRow`)
-- `pnpm test:web` 22 files / 134 tests passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+- `pnpm test:web` 22 files / 136 tests passed (หลังแก้ตามรีวิว) · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
 - Smoke `:8098`: owner → 403 `CLUB_OWNER_CANNOT_LEAVE`, member → 200, ออกซ้ำ → 404, GET Club หลังออก → 404, รายการ Club ว่าง, ไม่ login → 401, `/docs/openapi.json` มี `/api/clubs/{clubId}/leave` (200/403/404)
 
 **วิธีลอง**
 
 1. `pnpm dev:api` + `pnpm dev:web` · ผู้ใช้ A สร้าง Club แล้วคัดลอก Invite Link · ผู้ใช้ B (อีก browser/incognito) เข้าร่วม
-2. B เปิด Club → ปุ่ม "⋯" มุมขวาบน → "🚪 ออกจาก Club" → Dialog → "ยกเลิก" ไม่มีอะไรเกิด → เปิดใหม่แล้วกด "ออกจาก Club" → ไปหน้าแรก, Toast, Club หายจากเมนูซ้ายและหน้าแรก
+2. B เปิด Club → ปุ่ม "⋯" มุมขวาบน → "🚪 ออกจาก Club" → Dialog "ออกจาก {emoji} {ชื่อ}?" → "ยกเลิก" ไม่มีอะไรเกิด → เปิดใหม่แล้วกด "ออกจาก Club" → ไปหน้าแรก, Toast, Club หายจากเมนูซ้ายและหน้าแรก
 3. เปิดแท็บที่สองของ B ไว้ที่หน้า Club ก่อนออก แล้วกลับไปที่แท็บนั้น → โหลดใหม่ได้หน้า "ไม่พบ Club นี้"
 4. A เห็น 👥 ลดลง 1 · A ไม่เห็น "⋯" และหน้าตั้งค่ามีแถบ "Owner ออกจาก Club ไม่ได้…"
 5. B ใช้ลิงก์เดิมเข้าใหม่ → Check-in เดิมยังอยู่ และไม่มีแถบย้อนหลังเมื่อวาน (วันก่อนกลับเข้า)

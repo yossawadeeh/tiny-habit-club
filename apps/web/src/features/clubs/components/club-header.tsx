@@ -30,7 +30,7 @@ export function ClubHeader({ club }: ClubHeaderProps) {
             ⚙️ ตั้งค่า Club
           </Link>
         ) : (
-          <ClubMemberMenu clubId={club.id} />
+          <ClubMemberMenu club={club} />
         )}
       </div>
       {club.description ? (

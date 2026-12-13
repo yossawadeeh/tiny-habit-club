@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ import { makeApiError } from "@/service/api-error";
 import { renderWithProviders } from "@/test-utils";
 import * as clubsApi from "../api/clubs-api";
 import type { Club, ClubList } from "../api/clubs-api";
-import { clubKeys } from "../api/use-clubs";
+import { clubKeys, useJoinClub } from "../api/use-clubs";
 import { ClubHeader } from "./club-header";
 import { ClubLoader } from "./club-loader";
 import { ClubSettings } from "./club-settings";
@@ -37,61 +38,82 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+const title = "ออกจาก 🏃 วิ่งเช้า 3 กม.?";
+
+/** The club page header as the app renders it: through ClubLoader. */
 function renderClubRoute(c: Club) {
+  vi.mocked(clubsApi.getClub).mockResolvedValue(c);
   const view = renderWithProviders(
     <Routes>
-      <Route path="/clubs/:clubId" element={<ClubHeader club={c} />} />
+      <Route
+        path="/clubs/:clubId"
+        element={<ClubLoader clubId={c.id}>{(loaded) => <ClubHeader club={loaded} />}</ClubLoader>}
+      />
       <Route path="/home" element={<h1>หน้าแรก</h1>} />
     </Routes>,
     { path: `/clubs/${c.id}` },
   );
   view.client.setQueryData<ClubList>(clubKeys.list(), { clubs: [c, other], maxClubs: 20 });
-  view.client.setQueryData<Club>(clubKeys.detail(c.id), c);
+  view.client.setQueryData(["check-ins", "day", c.id], { today: "2026-11-25" });
+  view.client.setQueryData(["check-ins", "day", other.id], { today: "2026-11-25" });
   return view;
 }
 
 async function openLeaveDialog() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "เมนูเพิ่มเติม" }));
-  await user.click(screen.getByRole("menuitem", { name: "🚪 ออกจาก Club" }));
-  return { user, dialog: screen.getByRole("dialog", { name: "ออกจาก Club นี้?" }) };
+  await user.click(await screen.findByRole("button", { name: "เมนูเพิ่มเติม" }));
+  await user.click(screen.getByRole("button", { name: "🚪 ออกจาก Club" }));
+  return { user, dialog: screen.getByRole("dialog", { name: title }) };
 }
 
-describe("leave club menu (PRD 6.2)", () => {
-  it("is offered to a member through the ⋯ menu", async () => {
+describe("leave club disclosure (PRD 6.2)", () => {
+  it("shows the leave button to a member and Escape closes it back onto ⋯", async () => {
     renderClubRoute(club);
     const user = userEvent.setup();
-    const more = screen.getByRole("button", { name: "เมนูเพิ่มเติม" });
-    expect(screen.queryByRole("menu")).toBeNull();
+    const more = await screen.findByRole("button", { name: "เมนูเพิ่มเติม" });
+    expect(screen.queryByRole("button", { name: "🚪 ออกจาก Club" })).toBeNull();
     await user.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    expect(
-      within(screen.getByRole("menu")).getByRole("menuitem", { name: "🚪 ออกจาก Club" }),
-    ).toBeTruthy();
-    await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
+    screen.getByRole("button", { name: "🚪 ออกจาก Club" }).focus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "🚪 ออกจาก Club" })).toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(more);
   });
 
-  it("is not shown to the owner, who can't leave (BR-M4)", () => {
+  it("closes when focus moves out of it", async () => {
+    renderClubRoute(club);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "เมนูเพิ่มเติม" }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "🚪 ออกจาก Club" }));
+    await user.tab();
+    expect(screen.queryByRole("button", { name: "🚪 ออกจาก Club" })).toBeNull();
+  });
+
+  it("is not shown to the owner, who can't leave (BR-M4)", async () => {
     renderClubRoute({ ...club, role: "owner" });
+    expect(await screen.findByRole("link", { name: "⚙️ ตั้งค่า Club" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "เมนูเพิ่มเติม" })).toBeNull();
     expect(screen.queryByText("🚪 ออกจาก Club")).toBeNull();
   });
 });
 
 describe("leave club dialog (US-5.1)", () => {
-  it("asks first and does nothing when the member changes their mind", async () => {
+  it("names the club, asks first and does nothing when the member changes their mind", async () => {
     renderClubRoute(club);
     const { user, dialog } = await openLeaveDialog();
     expect(dialog.textContent).toContain(
-      "คุณจะไม่เห็นข้อมูลของ Club อีก ส่วน Check-in ที่เคยทำยังอยู่ให้เพื่อนเห็น กลับเข้ามาได้ด้วย Invite Link",
+      "คุณจะดูข้อมูลของ Club นี้ไม่ได้อีก ส่วน Check-in ที่เคยทำจะยังอยู่ให้เพื่อนเห็น ถ้ากลับมาใหม่ด้วย Invite Link Streak จะเริ่มนับใหม่",
     );
     await user.click(within(dialog).getByRole("button", { name: "ยกเลิก" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(vi.mocked(clubsApi.leaveClub)).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "เมนูเพิ่มเติม" }));
   });
 
-  it("leaves, goes home with a toast and drops the club from my list", async () => {
+  it("leaves, goes home with a toast and forgets everything cached about the club", async () => {
     vi.mocked(clubsApi.leaveClub).mockResolvedValue(undefined);
     vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [other], maxClubs: 20 });
     const { client } = renderClubRoute(club);
@@ -101,8 +123,37 @@ describe("leave club dialog (US-5.1)", () => {
     expect(await screen.findByRole("heading", { name: "หน้าแรก" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("ออกจาก Club แล้ว");
     expect(vi.mocked(clubsApi.leaveClub).mock.calls[0]?.[0]).toBe("c1");
+    expect(vi.mocked(clubsApi.getClub)).toHaveBeenCalledTimes(1);
     expect(client.getQueryData<ClubList>(clubKeys.list())?.clubs.map((c) => c.id)).toEqual(["c2"]);
     expect(client.getQueryData(clubKeys.detail("c1"))).toBeUndefined();
+    expect(client.getQueryData(["check-ins", "day", "c1"])).toBeUndefined();
+    expect(client.getQueryData(["check-ins", "day", "c2"])).toBeDefined();
+  });
+
+  it("can't be closed while leaving is in flight, then still goes home", async () => {
+    let finish: (() => void) | undefined;
+    vi.mocked(clubsApi.leaveClub).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [other], maxClubs: 20 });
+    renderClubRoute(club);
+    const { user, dialog } = await openLeaveDialog();
+    await user.click(within(dialog).getByRole("button", { name: "ออกจาก Club" }));
+
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "ยกเลิก" }).disabled).toBe(
+      true,
+    );
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "ปิด" }).disabled).toBe(
+      true,
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: title })).toBeTruthy();
+
+    finish?.();
+    expect(await screen.findByRole("heading", { name: "หน้าแรก" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("ออกจาก Club แล้ว");
   });
 
   it("goes home too when I had already left in another tab", async () => {
@@ -116,13 +167,6 @@ describe("leave club dialog (US-5.1)", () => {
 
     expect(await screen.findByRole("heading", { name: "หน้าแรก" })).toBeTruthy();
     expect(client.getQueryData(clubKeys.detail("c1"))).toBeUndefined();
-  });
-
-  it("returns focus to the ⋯ button when the dialog closes", async () => {
-    renderClubRoute(club);
-    const { user, dialog } = await openLeaveDialog();
-    await user.click(within(dialog).getByRole("button", { name: "ยกเลิก" }));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "เมนูเพิ่มเติม" }));
   });
 
   it("stays on the club and shows the server's message when leaving fails", async () => {
@@ -141,6 +185,28 @@ describe("leave club dialog (US-5.1)", () => {
       "เจ้าของ Club ออกจาก Club ไม่ได้",
     );
     expect(screen.queryByRole("heading", { name: "หน้าแรก" })).toBeNull();
+  });
+});
+
+describe("joining again (E13)", () => {
+  it("drops what was cached from the old membership of that club only", async () => {
+    vi.mocked(clubsApi.joinClub).mockResolvedValue(club);
+    const client = new QueryClient();
+    client.setQueryData(["check-ins", "day", "c1"], { yesterday: { canBackdate: true } });
+    client.setQueryData(["progress", "club", "c1"], { streak: 3 });
+    client.setQueryData(["check-ins", "day", "c2"], { yesterday: { canBackdate: true } });
+    const { result } = renderHook(() => useJoinClub(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await result.current.mutateAsync("tok123");
+
+    expect(client.getQueryData(["check-ins", "day", "c1"])).toBeUndefined();
+    expect(client.getQueryData(["progress", "club", "c1"])).toBeUndefined();
+    expect(client.getQueryData(["check-ins", "day", "c2"])).toBeDefined();
+    expect(client.getQueryData(clubKeys.detail("c1"))).toEqual(club);
   });
 });
 
