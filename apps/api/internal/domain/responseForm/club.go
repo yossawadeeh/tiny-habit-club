@@ -24,6 +24,9 @@ type ClubResponse struct {
 	// Today is the server's date (BR-T); MyCheckIn is my check-in on it, if any.
 	Today     string           `json:"today" example:"2026-11-25"`
 	MyCheckIn *CheckInResponse `json:"myCheckIn"`
+	// MyProgress and CheckedInCount are only in GET /api/clubs (Home, US-3.3 AC1).
+	MyProgress     *PeriodProgressResponse `json:"myProgress,omitempty"`
+	CheckedInCount *int                    `json:"checkedInCount,omitempty"`
 }
 
 // InvitePreviewResponse is what an invite link shows before joining (US-4.3 AC1):

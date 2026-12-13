@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { Avatar } from "@/components/avatar";
+import { CheckInPhotoImage } from "@/components/check-in-photo-image";
+import { PhotoViewer } from "@/components/photo-viewer";
+import { formatThaiTime } from "@/lib/thai-date";
+import { progressPercent, thisPeriod } from "@/lib/progress";
+import type { CheckIn } from "@/types/check-in";
+import type { ClubProgress } from "../api/progress-api";
+import { memberName } from "../utils/member-name";
+
+export interface TodayCardProps {
+  clubId: string;
+  /** The club's emoji, shown large like Look D's 👟. */
+  emoji?: string;
+  progress: ClubProgress;
+}
+
+/**
+ * "☀️ วันนี้ของ Club" (US-7.1 AC1, Look D DailyClub): who checked in today,
+ * with the time and a photo thumbnail (US-6.1 AC1.7), and who hasn't yet.
+ * The online count arrives with F11.
+ */
+export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
+  const [photo, setPhoto] = useState<CheckIn | null>(null);
+  const done = progress.checkedIn.length;
+  const total = progress.memberCount;
+  const period = thisPeriod(progress.goal.type);
+  return (
+    <section
+      aria-labelledby="today-card-title"
+      className="flex min-h-[300px] flex-col gap-2.5 rounded-card bg-sun p-[22px]"
+    >
+      <h2 id="today-card-title" className="m-0 text-[15px] font-bold">
+        ☀️ วันนี้ของ Club
+      </h2>
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[60px] leading-none font-extrabold tracking-tight">
+            {done}/{total} <span className="text-[22px] font-bold">คน</span>
+          </span>
+          <span className="text-sm text-warn-ink">ทำแล้ววันนี้</span>
+        </div>
+        {emoji ? (
+          <span aria-hidden="true" className="text-[56px] leading-none">
+            {emoji}
+          </span>
+        ) : null}
+      </div>
+      <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-sun-strong">
+        <div
+          className="h-3 rounded-full bg-brand"
+          style={{ width: `${String(progressPercent(done, total))}%` }}
+        />
+      </div>
+      <div className="flex flex-col gap-3 rounded-input bg-card/60 p-3">
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-xs font-bold text-warn-ink">ทำแล้ว</h3>
+          {done === 0 ? (
+            <p className="m-0 text-sm text-warn-ink">ยังไม่มีใครทำวันนี้ เป็นคนแรกเลย!</p>
+          ) : (
+            <ul
+              aria-label="รายชื่อคนที่ทำแล้ววันนี้"
+              // Focusable so keyboard users can scroll it (Safari doesn't focus scroll boxes).
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+              tabIndex={0}
+              className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1"
+            >
+              {progress.checkedIn.map(({ member, checkIn }) => (
+                <li key={member.id} className="flex min-h-11 items-center gap-2.5">
+                  <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-bold">{memberName(member)}</span>
+                    <span className="text-xs text-warn-ink">
+                      ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
+                      {checkIn.isBackdated ? " · ย้อนหลัง" : ""}
+                    </span>
+                  </span>
+                  {checkIn.hasPhoto ? (
+                    <button
+                      type="button"
+                      aria-label={`ดูรูป Check-in ของ ${member.displayName}`}
+                      className="size-11 shrink-0 cursor-pointer overflow-hidden rounded-[10px] border-0 bg-subtle p-0"
+                      onClick={() => {
+                        setPhoto(checkIn);
+                      }}
+                    >
+                      <CheckInPhotoImage
+                        clubId={clubId}
+                        checkInId={checkIn.id}
+                        alt=""
+                        fallback="🖼️"
+                        className="size-full object-cover"
+                      />
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-xs font-bold text-warn-ink">ยังไม่ทำ</h3>
+          {progress.notCheckedIn.length === 0 ? (
+            <p className="m-0 text-sm text-warn-ink">ทุกคนทำแล้ว 🎉</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+              {progress.notCheckedIn.map((member) => (
+                <li key={member.id} className="opacity-75">
+                  <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <span className="self-start rounded-full bg-card px-3 py-[5px] text-[13px] font-bold">
+        🎯 ถึงเป้า{period} {progress.reachedCount}/{total} คน
+        {progress.goal.type === "daily" ? "" : ` · เหลือ ${String(progress.daysLeft)} วัน`}
+      </span>
+      {photo ? (
+        <PhotoViewer
+          clubId={clubId}
+          checkIn={photo}
+          onClose={() => {
+            setPhoto(null);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}

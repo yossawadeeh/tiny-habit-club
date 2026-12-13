@@ -4,9 +4,9 @@ import { formatThaiTime } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 import { CancelCheckInDialog } from "./cancel-check-in-dialog";
 import { CheckInDialog } from "./check-in-dialog";
-import { CheckInPhotoImage } from "./check-in-photo-image";
+import { CheckInPhotoImage } from "@/components/check-in-photo-image";
+import { PhotoViewer } from "@/components/photo-viewer";
 import { EditMessageDialog } from "./edit-message-dialog";
-import { PhotoViewer } from "./photo-viewer";
 
 export interface CheckInControlProps {
   clubId: string;
