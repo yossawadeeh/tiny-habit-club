@@ -2,13 +2,14 @@ import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/button";
 import type { Club } from "../api/clubs-api";
 import { goalLabel } from "../utils/goal";
+import { ClubMemberMenu } from "./club-member-menu";
 import { PendingGoalBanner } from "./pending-goal-banner";
 
 export interface ClubHeaderProps {
   club: Club;
 }
 
-/** Top of the club page: name, goal, pending-goal bar, settings for the owner. */
+/** Top of the club page: name, goal, pending-goal bar, settings for the owner, "⋯" for members. */
 export function ClubHeader({ club }: ClubHeaderProps) {
   return (
     <div className="flex flex-col gap-4">
@@ -28,7 +29,9 @@ export function ClubHeader({ club }: ClubHeaderProps) {
           >
             ⚙️ ตั้งค่า Club
           </Link>
-        ) : null}
+        ) : (
+          <ClubMemberMenu club={club} />
+        )}
       </div>
       {club.description ? (
         <p className="m-0 leading-relaxed text-ink-strong">{club.description}</p>

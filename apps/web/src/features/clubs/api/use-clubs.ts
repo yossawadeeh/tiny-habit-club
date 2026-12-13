@@ -1,15 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toApiError } from "@/service/api-error";
 import {
   changeGoal,
   createClub,
   getClub,
   joinClub,
+  leaveClub,
   listClubs,
   previewInvite,
   resetInvite,
   updateClub,
   type Club,
   type ClubInfoInput,
+  type ClubList,
 } from "./clubs-api";
 import type { GoalType } from "../utils/goal";
 
@@ -78,6 +81,9 @@ export function useJoinClub() {
   return useMutation({
     mutationFn: joinClub,
     onSuccess: (club) => {
+      // A rejoin is a new membership: nothing cached from the old one (e.g.
+      // yesterday's canBackdate) may show.
+      forgetClub(qc, club.id);
       qc.setQueryData(clubKeys.detail(club.id), club);
       void qc.invalidateQueries({ queryKey: clubKeys.list() });
     },
@@ -86,4 +92,38 @@ export function useJoinClub() {
 
 export function useResetInvite(id: string) {
   return useClubMutation<undefined>(id, (clubId) => resetInvite(clubId));
+}
+
+/**
+ * Drops every cached query about one club, whichever feature owns it (club
+ * detail, ["check-ins", "day", id], ["progress", "club", id], …): their keys
+ * all carry the club id.
+ */
+function forgetClub(qc: QueryClient, id: string) {
+  qc.removeQueries({ predicate: (q) => q.queryKey.includes(id) });
+}
+
+/**
+ * After leaving, the club is gone from my list at once and everything cached
+ * about it is dropped, so going back to its URL asks the server (now 404).
+ */
+export function useLeaveClub(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    // CLUB_NOT_FOUND means I'm already out (left in another tab): same outcome.
+    mutationFn: async () => {
+      try {
+        await leaveClub(id);
+      } catch (err) {
+        if (toApiError(err).code !== "CLUB_NOT_FOUND") throw err;
+      }
+    },
+    onSuccess: () => {
+      qc.setQueryData<ClubList>(clubKeys.list(), (list) =>
+        list ? { ...list, clubs: list.clubs.filter((c) => c.id !== id) } : list,
+      );
+      forgetClub(qc, id);
+      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+  });
 }

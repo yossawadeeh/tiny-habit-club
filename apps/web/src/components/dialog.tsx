@@ -9,6 +9,8 @@ export interface DialogProps {
   description?: ReactNode;
   /** Close when the dim backdrop is clicked. Off for forms, so typing isn't lost by a stray tap. */
   closeOnBackdrop?: boolean;
+  /** An action is in flight: ✕ is disabled and Escape/backdrop are ignored, so it can finish. */
+  busy?: boolean;
   className?: string;
 }
 
@@ -22,12 +24,15 @@ export function Dialog({
   children,
   description,
   closeOnBackdrop = false,
+  busy = false,
   className,
 }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -36,7 +41,7 @@ export function Dialog({
     );
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
+      if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -51,7 +56,7 @@ export function Dialog({
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-4"
       onClick={(e) => {
-        if (closeOnBackdrop && e.target === e.currentTarget) onClose();
+        if (closeOnBackdrop && !busy && e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -75,8 +80,9 @@ export function Dialog({
             type="button"
             data-close
             aria-label="ปิด"
+            disabled={busy}
             onClick={onClose}
-            className="flex size-touch shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-subtle"
+            className="flex size-touch shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-subtle disabled:opacity-40"
           >
             ✕
           </button>

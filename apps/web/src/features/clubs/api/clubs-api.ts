@@ -90,3 +90,8 @@ export async function resetInvite(id: string): Promise<Club> {
   const res = await api.post<ItemEnvelope<Club>>(`/clubs/${encodeURIComponent(id)}/invite/reset`);
   return res.data.data.item;
 }
+
+/** Leaves the club at once (US-5.1). The owner gets CLUB_OWNER_CANNOT_LEAVE (BR-M4). */
+export async function leaveClub(id: string): Promise<void> {
+  await api.post(`/clubs/${encodeURIComponent(id)}/leave`);
+}
