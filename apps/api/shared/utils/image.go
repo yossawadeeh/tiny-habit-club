@@ -35,34 +35,36 @@ type ProcessedImage struct {
 	Width, Height int
 }
 
-// MaxImagePixels caps what we decode (~200 MB as RGBA). The byte limits only
-// cap the compressed size: a 1 MB PNG can claim 16000×16000 pixels and need
-// gigabytes once decoded, so dimensions are read from the header first.
-const MaxImagePixels = 50_000_000
+// MaxImagePixels caps what we decode. The byte limits only cap the
+// compressed size: a 1 MB PNG can claim 16000×16000 pixels and need gigabytes
+// once decoded, so dimensions are read from the header first. 25 MP still
+// fits phone photos (a 24 MP iPhone photo is 5712×4284); decoded it is up to
+// ~100 MB (8-bit RGBA) or ~200 MB (16-bit PNG), plus a copy when EXIF
+// orientation turns it.
+const MaxImagePixels = 25_000_000
 
-// decodeSlots limits how many uploads are decoded at the same time, so a burst
-// of large photos can't exhaust memory.
-var decodeSlots = make(chan struct{}, 2)
+// processSlots limits how many uploads are processed at the same time, from
+// decode to encode, so a burst of large photos can't exhaust memory.
+var processSlots = make(chan struct{}, 2)
 
-// decodeImage checks the header's dimensions, then decodes.
-func decodeImage(data []byte) (image.Image, string, error) {
+// decodeImage checks the header's dimensions, takes a processing slot and
+// decodes. The caller must call release once it no longer needs the pixels.
+func decodeImage(data []byte) (img image.Image, format string, release func(), err error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, "", ErrImageType
-	}
-	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, "", ErrImageType
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, "", nil, ErrImageType
 	}
 	if int64(cfg.Width)*int64(cfg.Height) > MaxImagePixels {
-		return nil, "", ErrImageDimensions
+		return nil, "", nil, ErrImageDimensions
 	}
-	decodeSlots <- struct{}{}
-	defer func() { <-decodeSlots }()
+	processSlots <- struct{}{}
+	release = func() { <-processSlots }
 	src, format, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, "", ErrImageType
+		release()
+		return nil, "", nil, ErrImageType
 	}
-	return src, format, nil
+	return src, format, release, nil
 }
 
 // allowedTypes are sniffed from the bytes, never taken from the file name.
@@ -79,10 +81,11 @@ func ProcessAvatar(data []byte) (ProcessedImage, error) {
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
 		return ProcessedImage{}, ErrImageType
 	}
-	src, _, err := decodeImage(data)
+	src, _, release, err := decodeImage(data)
 	if err != nil {
 		return ProcessedImage{}, err
 	}
+	defer release()
 	square := centerSquare(src.Bounds())
 	side := square.Dx()
 	if side > AvatarMaxSide {
@@ -129,10 +132,11 @@ func ProcessCheckInPhoto(data []byte) (ProcessedImage, error) {
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
 		return ProcessedImage{}, ErrImageType
 	}
-	src, format, err := decodeImage(data)
+	src, format, release, err := decodeImage(data)
 	if err != nil {
 		return ProcessedImage{}, err
 	}
+	defer release()
 	if format == "jpeg" {
 		src = applyOrientation(src, jpegOrientation(data))
 	}

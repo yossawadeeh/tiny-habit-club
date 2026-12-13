@@ -17,7 +17,7 @@ import (
 var (
 	ErrAvatarType       = apperror.BadRequest("AVATAR_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP")
 	ErrAvatarTooLarge   = apperror.BadRequest("AVATAR_TOO_LARGE", "ไฟล์ต้องมีขนาดไม่เกิน 2 MB")
-	ErrAvatarDimensions = apperror.BadRequest("AVATAR_DIMENSIONS", "รูปละเอียดเกินไป (เกิน 50 ล้านพิกเซล) กรุณาย่อรูปก่อน")
+	ErrAvatarDimensions = apperror.BadRequest("AVATAR_DIMENSIONS", "รูปละเอียดเกินไป (เกิน 25 ล้านพิกเซล) กรุณาย่อรูปก่อน")
 	ErrAvatarRateLimit  = apperror.TooManyRequests("AVATAR_RATE_LIMIT", "อัปโหลดรูปโปรไฟล์ได้ไม่เกิน 10 ครั้งต่อชั่วโมง")
 )
 

@@ -180,3 +180,24 @@ func TestCheckInPhotoOfExactly5MBIsAccepted(t *testing.T) {
 		t.Fatalf("a real 5 MB image: %v", err)
 	}
 }
+
+func TestProcessingSlotIsHeldUntilTheImageIsEncoded(t *testing.T) {
+	if _, err := ProcessCheckInPhoto(withOrientation(encodeJPEG(t, 300, 200), 6)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProcessCheckInPhoto([]byte("not an image")); err == nil {
+		t.Fatal("want an error")
+	}
+	if n := len(processSlots); n != 0 {
+		t.Fatalf("%d slots still taken after processing, want 0", n)
+	}
+}
+
+func TestPixelCapAllowsA24MPPhoneShape(t *testing.T) {
+	if _, err := ProcessCheckInPhoto(hugePNG(t, 5712, 4284)); errors.Is(err, ErrImageDimensions) {
+		t.Fatal("a 24 MP photo must not be refused for its dimensions")
+	}
+	if _, err := ProcessCheckInPhoto(hugePNG(t, 5001, 5000)); !errors.Is(err, ErrImageDimensions) {
+		t.Fatalf("just over 25 MP: err = %v, want ErrImageDimensions", err)
+	}
+}

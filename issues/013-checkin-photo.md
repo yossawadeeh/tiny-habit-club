@@ -1,7 +1,7 @@
 ---
 id: 013
 title: Check-in พร้อมรูป (ทั้งหมดหรือไม่มีเลย) และรูปเห็นเฉพาะสมาชิก
-status: in-progress
+status: done
 week: 2
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
@@ -78,6 +78,7 @@ prd: [US-6.1, BR-L, E15, E18, E19, E20, E21, ADR-0001]
 **Review อิสระ (agent, อา. 13 ธ.ค. 2569) และการแก้:**
 
 - 🔴 **Blocking — แก้แล้ว:** PNG เล็ก ๆ ประกาศ 16000×16000 ทำให้ decode กินหน่วยความจำหลาย GB (agent วัดได้ 1.7 GB จากไฟล์ 1 MB) → `decodeImage` อ่าน `DecodeConfig` ก่อน ปฏิเสธเกิน 50 ล้านพิกเซล (`PHOTO_DIMENSIONS`, `AVATAR_DIMENSIONS`) และจำกัด decode พร้อมกัน 2 งาน · ใช้กับรูปโปรไฟล์ด้วยเพราะเป็นฟังก์ชันเดียวกัน · test: PNG ปลอม 256 MP ถูกปฏิเสธก่อน decode
+- 🟡 **แก้แล้ว (จาก Review รอบสอง):** slot ถูกคืนทันทีหลัง decode แต่รูปใหญ่ยังอยู่ระหว่างหมุนและย่อ → ถือ slot ตลอด `Process*` (decode → หมุน → ย่อ → encode) และลดเพดานเป็น 25 ล้านพิกเซล (รูป iPhone 24 MP 5712×4284 ยังผ่าน) · agent วัดรอบสอง: PNG 16000×16000 ถูกปฏิเสธใน 34µs ใช้หน่วยความจำ 4 MB
 - 🟡 **แก้แล้ว:** rate limit หลุดเมื่อยิงพร้อมกัน (count กับ insert แยกกัน) → `RateLimitRepository.Consume` นับ + บันทึกใน transaction ภายใต้ `pg_advisory_xact_lock` ต่อคนต่อ action · integration: ยิง 40 พร้อมกัน ผ่านพอดี 30 (ถอด lock ออกแล้วผ่าน 37 = test จับได้) · รูปโปรไฟล์และสร้าง Club ยังใช้แบบเดิม → Issue 027
 - 🟡 **แก้แล้ว:** AC1.7 ติ๊กเกินจริง → แยกส่วนที่เหลือไป 015 (สถานะวันนี้) และ 021 (Feed)
 - 🟡 **แก้แล้ว:** รูปโหลดไม่ได้เห็นไอคอนรูปแตก → `CheckInPhotoImage` แสดง "🖼️" ใน Thumbnail และ "โหลดรูปไม่ได้ ลองปิดแล้วเปิดใหม่อีกครั้ง" ในหน้าดูรูป
@@ -86,4 +87,6 @@ prd: [US-6.1, BR-L, E15, E18, E19, E20, E21, ADR-0001]
 - 🟢 **ไม่แก้ (ยอมรับ):** body เกิน 5 MB + 64 KB ถูกตัดที่ handler ก่อนนับ rate limit → ไม่มีการ decode และ `MaxBytesReader` จำกัด bandwidth อยู่แล้ว
 - นอก branch นี้: ยกเลิก Check-in เมื่อวาน (BR-C4) → ทำใน 014 ตามที่ผู้ใช้ตัดสิน
 
-**ผลตรวจหลังแก้ Review:** `pnpm test:api` exit 0 · `pnpm lint:api` exit 0 · `pnpm test:api:integration` exit 0 (9 packages ok) · `pnpm test:web` 18 files / 114 passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+**ผลตรวจหลังแก้ Review (รอบแรก):** `pnpm test:api` exit 0 · `pnpm lint:api` exit 0 · `pnpm test:api:integration` exit 0 (9 packages ok) · `pnpm test:web` 18 files / 114 passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+
+**ผลตรวจสุดท้าย (หลัง Review รอบสอง):** `pnpm test:api` exit 0 · `pnpm lint:api` exit 0 · `pnpm test:api:integration` exit 0 (9 packages ok) · `pnpm test:web` 114 passed · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0 · การตัดสินใจของ Issue นี้บันทึกใน PRD [C #31] (branch `docs/prd-decisions`)
