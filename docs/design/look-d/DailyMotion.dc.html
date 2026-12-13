@@ -85,7 +85,7 @@ body{margin:0;background:#EDEDEB}
       </div>
     </section>
   </div>
-  <span style="font-size: 12px; color: #6E6A64">ถ้าเครื่องเปิด "ลดการเคลื่อนไหว" ไว้ Animation จะถูกตัดออกทั้งหมด เหลือแค่การเปลี่ยนค่า (ตาม PRD 7.1)</span>
+  <span style="font-size: 12px; color: #6E6A64">ถ้าเครื่องเปิด "ลดการเคลื่อนไหว" ไว้ Animation จะถูกตัดออกทั้งหมด เหลือแค่การเปลี่ยนค่า (ตาม PRD 7.1) · [C #30] ในแอปจริง ปุ่มเปิดแผงแล้วกด “✓ Check-in” ในแผง และการยกเลิกใช้ปุ่ม “ยกเลิก” ที่ต้องยืนยันก่อน (กดปุ่มที่ทำแล้วซ้ำไม่ยกเลิก) · กด ↺ เล่นใหม่ เพื่อดูอีกครั้ง</span>
 </div>
 </div>
 </x-dc>
@@ -116,11 +116,10 @@ class Component extends DCLogic {
       prog: s.prog, progKey: 'p' + s.prog, progCls: s.done ? 'bump' : '',
       streak: s.streak, streakKey: 's' + s.streak, streakCls: s.done ? 'bump' : '',
       pct: Math.round(s.prog / 3 * 100) + '%', barColor: hit ? '#7FA86E' : '#D9701F', goalHit: hit,
-      btnLabel: s.done ? '✅ ทำแล้ว · แตะเพื่อยกเลิก' : '✓ Check-in วันนี้', btnBg: s.done ? '#5F7F55' : '#D9701F', btnCls: s.done ? 'pop' : '', btnKey: 'b' + (s.done ? 1 : 0),
+      btnLabel: s.done ? '✅ ทำแล้ว เมื่อ 06:58 น.' : '✓ Check-in วันนี้', btnBg: s.done ? '#5F7F55' : '#D9701F', btnCls: s.done ? 'pop' : '', btnKey: 'b' + (s.done ? 1 : 0),
       confetti: confetti,
       checkIn: function () {
-        if (self.state.done) { self.setState({ done: false, prog: 2, streak: 5 }); }
-        else { self.setState({ done: true, prog: 3, streak: 6 }); }
+        if (!self.state.done) { self.setState({ done: true, prog: 3, streak: 6 }); }
       },
       doneCount: s.jun ? 4 : 3, doneKey: 'd' + (s.jun ? 1 : 0), doneList: done, todoList: todo, feed: feed,
       simulate: function () { self.setState({ jun: !self.state.jun, n: self.state.n + 1 }); },

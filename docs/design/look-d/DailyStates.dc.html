@@ -24,9 +24,12 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
 .btn2{font:inherit;font-size:14px;font-weight:700;color:#1E1B18;background:#FFFFFF;border:1px solid #E2DFD9;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .red{background:#C2413C}
 .in{font:inherit;font-size:14px;background:#F4F3F0;border:0;border-radius:14px;min-height:46px;padding:0 14px;box-sizing:border-box;width:100%}
+.pw{position:relative}.pw .in{padding-right:52px}
+.eye{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#6E6A64;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.eye:hover{color:#1E1B18}
 </style>
 </helmet>
-<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 1040px; padding: 36px 24px; box-sizing: border-box">
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 1100px; padding: 36px 24px; box-sizing: border-box">
 <div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 24px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08); display: flex; flex-direction: column; gap: 20px">
   <h1 style="margin: 0; font-size: 32px; font-weight: 800">🧩 Dialog, Error &amp; Empty States</h1>
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px">
@@ -39,7 +42,7 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
 
     <div class="c"><span class="tag">MEMBER</span><span class="big">🚪</span><h2 class="t">ออกจาก 🏃 วิ่งเช้า 3 กม.?</h2><p class="p">คุณจะดู Chat และ Activity ไม่ได้อีก ส่วน Check-in และข้อความเดิมจะยังอยู่ให้เพื่อนเห็น ถ้ากลับมาใหม่ Streak จะเริ่มนับใหม่</p><div class="row"><button class="btn2">ยกเลิก</button><button class="btn red">ออกจาก Club</button></div></div>
 
-    <div class="c"><span class="tag">OWNER</span><span class="big">👋</span><h2 class="t">ลบ จูน ออกจาก Club?</h2><p class="p">จูนจะถูกตัดออกทันที แต่ยังใช้ Invite Link เดิมกลับเข้ามาได้</p><label style="display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #D9701F">🔄 รีเซ็ต Invite Link ด้วย</label><div class="row"><button class="btn2">ยกเลิก</button><button class="btn red">ลบออก</button></div></div>
+    <div class="c"><span class="tag">OWNER</span><span class="big">👋</span><h2 class="t">ลบ จูน ออกจาก Club?</h2><p class="p">จูนจะถูกตัดออกจาก Club ทันที ส่วน Check-in และข้อความเดิมยังอยู่ให้สมาชิกที่เหลือเห็น</p><label style="display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; min-height: 44px"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #D9701F">🔄 รีเซ็ต Invite Link ด้วย</label><span style="font-size: 13px; line-height: 1.5; color: #6E6A64">ถ้าไม่รีเซ็ต จูนยังใช้ลิงก์เดิมกลับเข้ามาได้ · ถ้ารีเซ็ต ลิงก์เดิมที่ส่งให้คนอื่นไว้จะใช้ไม่ได้ด้วย</span><span style="font-size: 12px; color: #6E6A64">[C #38] ติ๊กไว้เป็นค่าเริ่มต้น</span><div class="row"><button class="btn2">ยกเลิก</button><button class="btn red">ลบออก</button></div></div>
 
     <div class="c" style="background: #2B2622; color: #FFFFFF; border: 0"><span class="tag" style="background: #4A423B; color: #E6DED6">REAL-TIME</span><span class="big">🗑️</span><h2 class="t">Club นี้ถูกลบแล้ว</h2><p class="p" style="color: #E6DED6">ระบบจะพาคุณกลับหน้าแรก · ถ้าถูกลบออกระหว่างเปิดอยู่: “คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว”</p><div class="row"><button class="btn">ตกลง</button></div></div>
 
@@ -48,9 +51,9 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
     <div class="c"><span class="tag">CHECK-IN</span><span class="big">📸⚠️</span><h2 class="t">อัปโหลดรูปไม่สำเร็จ</h2><p class="p">ยังไม่ได้ Check-in ลองใหม่ หรือ Check-in โดยไม่มีรูป</p><div class="row"><button class="btn2">ไม่ใส่รูป</button><button class="btn">ลองใหม่</button></div></div>
 
     <div class="c"><span class="tag">CHECK-IN</span>
-      <div style="display: flex; align-items: center; gap: 12px; background: #FDF1F0; border-radius: 16px; padding: 12px"><span style="font-size: 24px">↩️</span><div style="flex: 1; font-size: 14px"><b>เมื่อวาน (อ. 24 พ.ย. 2569) ยังไม่ได้ Check-in</b><br><span style="color: #6E6A64">ย้อนได้ถึงสิ้นวันนี้</span></div><button class="btn" style="min-height: 38px">ย้อนหลัง</button></div>
-      <div style="display: flex; align-items: center; gap: 12px; background: #E6F0DD; border-radius: 16px; padding: 12px"><span style="font-size: 24px">✅</span><div style="flex: 1; font-size: 14px"><b>วันนี้ทำแล้ว เมื่อ 06:40 น.</b><br><span style="color: #6E6A64">“วิ่งช้า ๆ แต่ไม่หยุด” · แก้ไขแล้ว</span></div><button class="btn2" style="min-height: 38px">✏️ แก้ข้อความ</button><button class="btn2" style="min-height: 38px">ยกเลิก</button></div>
-      <span style="font-size: 12px; color: #6E6A64">แก้ข้อความได้ตลอด (Reaction ยังอยู่) · ถ้าจะเปลี่ยนรูปต้องยกเลิก ซึ่งรูป ข้อความ และ Reaction จะหายไปด้วย</span></div>
+      <div style="display: flex; align-items: center; gap: 12px; background: #FDF1F0; border-radius: 16px; padding: 12px"><span style="font-size: 24px">↩️</span><div style="flex: 1; font-size: 14px"><b>เมื่อวาน (อ. 24 พ.ย. 2569) ยังไม่ได้ Check-in</b><br><span style="color: #6E6A64">ย้อนได้ถึงสิ้นวันนี้</span></div><button class="btn" style="min-height: 38px">Check-in ย้อนหลัง</button></div>
+      <div style="display: flex; align-items: center; gap: 12px; background: #E6F0DD; border-radius: 16px; padding: 12px"><span style="font-size: 24px">✅</span><div style="flex: 1; font-size: 14px"><b>ทำแล้ว เมื่อ 06:40 น.</b><br><span style="color: #6E6A64">“วิ่งช้า ๆ แต่ไม่หยุด” · แก้ไขแล้ว</span></div><button class="btn2" style="min-height: 38px">✏️ แก้ข้อความ</button><button class="btn2" style="min-height: 38px">ยกเลิก</button></div>
+      <span style="font-size: 12px; color: #6E6A64">แก้ข้อความได้ตลอด (Reaction ยังอยู่) · ถ้าจะเปลี่ยนรูปต้องยกเลิก ซึ่งรูป ข้อความ และ Reaction จะหายไปด้วย · หลังย้อนหลังแล้ว แถบบนเปลี่ยนเป็น “Check-in ย้อนหลังแล้ว” พร้อมปุ่มยกเลิก [C #32] ดูแบบเต็มที่ <a href="DailyClubUpdates.dc.html">หน้า Club — หลัง v1.0</a></span></div>
 
     <div class="c" style="background: #FDF1F0; border: 0"><span class="tag" style="background: #FFFFFF">GOAL</span><span class="big">⚠️</span><h2 class="t">เสี่ยงไม่ถึงเป้า</h2><p class="p">🏋️ ยิมกับแก๊งออฟฟิศ: เดือนนี้ทำไปแล้ว 2/8 ครั้ง เหลือ 6 วัน ต้องทำทุกวันที่เหลือ</p><span style="font-size: 12px; color: #6E6A64">ถ้าวันที่เหลือน้อยกว่าครั้งที่ขาด ป้ายจะเปลี่ยนเป็น ❌ ไม่ถึงเป้ารอบนี้แล้ว</span></div>
 
@@ -58,13 +61,13 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
 
     <div class="c" style="background: #FAE7A5; border: 0"><span class="tag" style="background: #FFFFFF">HOME</span><span class="big">🌱</span><h2 class="t">เริ่ม Habit แรกของคุณ</h2><p class="p">สร้าง Club แล้วชวนแฟนหรือเพื่อนมาทำด้วยกัน</p><div class="row"><a class="btn" href="DailyCreateClub.dc.html">🚀 สร้าง Club แรก</a></div></div>
 
-    <div class="c"><span class="tag">AUTH</span><span class="big">🔐</span><h2 class="t">ตั้ง Password ใหม่</h2><p class="p">คุณเข้าสู่ระบบด้วยรหัสผ่านชั่วคราวจากผู้ดูแลระบบ กรุณาตั้ง Password ใหม่ก่อนใช้งาน</p><label for="fp1" style="font-size: 13px; font-weight: 700">Password ใหม่</label><input class="in" id="fp1" type="password"><label for="fp2" style="font-size: 13px; font-weight: 700">ยืนยัน Password ใหม่</label><input class="in" id="fp2" type="password"><div class="row"><button class="btn">บันทึกและเข้าใช้งาน</button></div></div>
+    <div class="c"><span class="tag">AUTH</span><span class="big">🔐</span><h2 class="t">ตั้ง Password ใหม่</h2><span style="font-size: 12px; color: #6E6A64">[C #35] ทุกช่อง Password มีปุ่มรูปตาแสดง/ซ่อน</span><p class="p">คุณเข้าสู่ระบบด้วยรหัสผ่านชั่วคราวจากผู้ดูแลระบบ กรุณาตั้ง Password ใหม่ก่อนใช้งาน</p><label for="fp1" style="font-size: 13px; font-weight: 700">Password ใหม่</label><div class="pw"><input class="in" id="fp1" type="password"><button type="button" class="eye" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div><label for="fp2" style="font-size: 13px; font-weight: 700">ยืนยัน Password ใหม่</label><div class="pw"><input class="in" id="fp2" type="password"><button type="button" class="eye" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div><div class="row"><button class="btn">บันทึกและเข้าใช้งาน</button></div></div>
 
   </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
 class Component extends DCLogic { renderVals() { return {}; } }
 </script>
 </body>
