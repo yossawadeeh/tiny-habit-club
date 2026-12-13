@@ -13,8 +13,19 @@ type CheckInResponse struct {
 	CreatedAt string  `json:"createdAt" example:"2026-11-25T06:58:00+07:00"`
 }
 
-// TodayCheckInResponse is the server's today and my check-in on it, if any.
+// TodayCheckInResponse is the server's today and my check-in on it, if any,
+// plus yesterday for the backdate bar.
 type TodayCheckInResponse struct {
-	Today   string           `json:"today" example:"2026-11-25"`
-	CheckIn *CheckInResponse `json:"checkIn"`
+	Today     string            `json:"today" example:"2026-11-25"`
+	CheckIn   *CheckInResponse  `json:"checkIn"`
+	Yesterday YesterdayResponse `json:"yesterday"`
+}
+
+// YesterdayResponse: yesterday can be checked in (date = this date) until the end
+// of today when canBackdate (BR-C3, US-6.2 AC2), and any check-in on it can be
+// cancelled until then (BR-C4).
+type YesterdayResponse struct {
+	Date        string           `json:"date" example:"2026-11-24"`
+	CanBackdate bool             `json:"canBackdate"`
+	CheckIn     *CheckInResponse `json:"checkIn"`
 }

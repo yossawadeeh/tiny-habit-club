@@ -11,6 +11,8 @@ export interface CancelCheckInDialogProps {
   checkIn: CheckIn;
   onClose: () => void;
   onChanged: () => void;
+  /** The check-in is yesterday's (BR-C4: cancellable until the end of today). */
+  yesterday?: boolean;
 }
 
 /** Cancelling deletes the photo, message and reactions for good (US-6.3 AC2), so ask first. */
@@ -19,11 +21,15 @@ export function CancelCheckInDialog({
   checkIn,
   onClose,
   onChanged,
+  yesterday,
 }: CancelCheckInDialogProps) {
   const cancel = useCancelCheckIn(clubId, checkIn.id);
   const toast = useToast();
   return (
-    <Dialog title="ยกเลิก Check-in วันนี้ไหม?" onClose={onClose}>
+    <Dialog
+      title={yesterday ? "ยกเลิก Check-in เมื่อวานไหม?" : "ยกเลิก Check-in วันนี้ไหม?"}
+      onClose={onClose}
+    >
       <p className="m-0 text-sm leading-relaxed text-ink-strong">
         รูป ข้อความ และ Reaction ของ Check-in นี้จะถูกลบถาวร แล้วจะ Check-in ใหม่ได้ตามปกติ
       </p>

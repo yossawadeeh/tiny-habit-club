@@ -20,6 +20,8 @@ vi.mock("../api/checkins-api", async (importOriginal) => {
   };
 });
 
+const noYesterday = { date: "2026-11-24", canBackdate: false, checkIn: null };
+
 const withPhoto: CheckIn = {
   id: "ci1",
   date: "2026-11-25",
@@ -35,7 +37,11 @@ const photo = new File(["fake image bytes"], "run.jpg", { type: "image/jpeg" });
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:preview-1");
   URL.revokeObjectURL = vi.fn();
-  vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({ today: "2026-11-25", checkIn: null });
+  vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
+    today: "2026-11-25",
+    checkIn: null,
+    yesterday: noYesterday,
+  });
 });
 
 afterEach(() => {

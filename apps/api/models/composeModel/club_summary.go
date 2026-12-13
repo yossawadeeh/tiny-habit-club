@@ -11,6 +11,7 @@ import (
 type ClubSummary struct {
 	Club        models.Club
 	Role        string
+	JoinedAt    time.Time // the viewer's latest join (zero when there is no viewer)
 	MemberCount int
 	Goal        models.ClubGoal  // goal in force today
 	PendingGoal *models.ClubGoal // goal that starts with a later period, if any

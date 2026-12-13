@@ -17,15 +17,21 @@ export interface CheckInDialogProps {
   clubId: string;
   onClose: () => void;
   onChanged: () => void;
+  /**
+   * Check in for this day instead of today (US-6.2, BR-C3): yesterday as the
+   * backdate bar showed it. If the server's yesterday is another day by the
+   * time the sheet opens, the window has passed and the sheet closes.
+   */
+  backdate?: string;
 }
 
 /**
- * "Check-in วันนี้" sheet (Look D DailyCheckin). It asks the server for today
- * when it opens and sends that date back, so the day is the one the member
- * started on (E2, E19). A photo is uploaded as soon as it is picked and sent
+ * "Check-in วันนี้" sheet (Look D DailyCheckin), or "Check-in ย้อนหลัง" for
+ * yesterday. It asks the server for the day when it opens and sends that date
+ * back, so the day is the one the member started on (E2, E19). A photo is uploaded as soon as it is picked and sent
  * as fileId; nothing is saved until "✓ Check-in" (AC1.5, ADR 0004).
  */
-export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps) {
+export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInDialogProps) {
   const today = useTodayCheckIn(clubId);
   const create = useCreateCheckIn(clubId);
   const toast = useToast();
@@ -44,16 +50,23 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
   useEffect(() => {
     loadToday(undefined, {
       onSuccess: (t) => {
-        if (t.checkIn) {
-          // Checked in from another tab or device meanwhile: just refresh.
+        const target = backdate
+          ? {
+              ...t.yesterday,
+              canBackdate: t.yesterday.canBackdate && t.yesterday.date === backdate,
+            }
+          : { date: t.today, canBackdate: true, checkIn: t.checkIn };
+        if (target.checkIn || !target.canBackdate) {
+          // Checked in from another tab or device meanwhile, or the backdate
+          // window has passed: just refresh.
           onChanged();
           onClose();
           return;
         }
-        setDay(t.today);
+        setDay(target.date);
       },
     });
-  }, [loadToday, onChanged, onClose]);
+  }, [loadToday, onChanged, onClose, backdate]);
 
   const onSubmit = handleSubmit(({ message }) => {
     if (!day || create.isPending) return;
@@ -64,7 +77,7 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
         : { date: day, message },
       {
         onSuccess: () => {
-          toast.show("Check-in สำเร็จ");
+          toast.show(backdate ? "Check-in ย้อนหลังสำเร็จ" : "Check-in สำเร็จ");
           onChanged();
           onClose();
         },
@@ -78,7 +91,7 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
 
   return (
     <Dialog
-      title="Check-in วันนี้"
+      title={backdate ? "Check-in ย้อนหลัง" : "Check-in วันนี้"}
       onClose={onClose}
       description={day ? formatThaiDate(parseAppDate(day)) : null}
     >

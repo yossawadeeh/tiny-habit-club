@@ -6,6 +6,13 @@ export interface TodayCheckIn {
   /** The server's today (BR-T), "YYYY-MM-DD". */
   today: string;
   checkIn: CheckIn | null;
+  /** Drives the backdate bar (PRD 6.2). */
+  yesterday: {
+    date: string;
+    /** Yesterday is on or after the club's start and my latest join (US-6.2 AC2). */
+    canBackdate: boolean;
+    checkIn: CheckIn | null;
+  };
 }
 
 const base = (clubId: string) => `/clubs/${encodeURIComponent(clubId)}/check-ins`;

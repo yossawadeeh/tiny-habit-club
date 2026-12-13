@@ -18,10 +18,16 @@ type CreateCheckInInput struct {
 	FileID string
 }
 
-// TodayCheckIn is the server's today and the member's check-in on it, if any.
+// TodayCheckIn is the server's today and the member's check-in on it, if any,
+// plus yesterday for the backdate bar (PRD 6.2).
 type TodayCheckIn struct {
 	Today   time.Time
 	CheckIn *models.CheckIn
+	// Yesterday can be checked in until the end of Today (BR-C3) if CanBackdate:
+	// it is on or after both the club's start and the member's latest join (US-6.2 AC2).
+	Yesterday        time.Time
+	CanBackdate      bool
+	YesterdayCheckIn *models.CheckIn
 }
 
 // CheckInUsecase is F6. Every method first checks that userID is an active

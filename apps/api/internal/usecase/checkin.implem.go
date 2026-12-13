@@ -21,10 +21,11 @@ import (
 const dateLayout = "2006-01-02"
 
 var (
-	ErrCheckInDateInvalid   = apperror.BadRequest("CHECKIN_DATE_INVALID", "Check-in ได้เฉพาะวันนี้")
+	ErrCheckInDateInvalid   = apperror.BadRequest("CHECKIN_DATE_INVALID", "Check-in ได้เฉพาะวันนี้ หรือย้อนหลังเมื่อวาน")
+	ErrCheckInBackdateEarly = apperror.BadRequest("CHECKIN_BACKDATE_TOO_EARLY", "ย้อนหลังไปก่อนวันที่เข้าร่วม Club ไม่ได้")
 	ErrCheckInMessageLength = apperror.BadRequest("CHECKIN_MESSAGE_LENGTH", "ข้อความต้องยาวไม่เกิน 500 ตัวอักษร")
 	ErrCheckInNotFound      = apperror.NotFound("CHECKIN_NOT_FOUND", "ไม่พบ Check-in นี้")
-	ErrCheckInCancelClosed  = apperror.Conflict("CHECKIN_CANCEL_CLOSED", "ยกเลิกได้เฉพาะ Check-in ของวันนี้")
+	ErrCheckInCancelClosed  = apperror.Conflict("CHECKIN_CANCEL_CLOSED", "ยกเลิกได้เฉพาะ Check-in ของวันนี้และเมื่อวาน")
 	ErrCheckInFileInvalid   = apperror.BadRequest("CHECKIN_FILE_INVALID", "ใช้รูปนี้ไม่ได้ กรุณาเลือกรูปใหม่")
 	ErrPhotoNotFound        = apperror.NotFound("PHOTO_NOT_FOUND", "ไม่พบรูปนี้")
 )
@@ -55,15 +56,27 @@ func (u *checkInUsecase) Today(ctx context.Context, userID uint, clubPublicID st
 		return nil, err
 	}
 	today := utils.Today(u.clock, u.cfg.Location)
-	c, err := u.checkIns.FindOnDate(ctx, club.Club.ID, userID, today)
-	switch {
-	case err == nil:
-		return &TodayCheckIn{Today: today, CheckIn: c}, nil
-	case errors.Is(err, repository.ErrNotFound):
-		return &TodayCheckIn{Today: today}, nil
-	default:
+	out := &TodayCheckIn{Today: today, Yesterday: today.AddDate(0, 0, -1)}
+	out.CanBackdate = canBackdate(club, out.Yesterday, u.cfg.Location)
+	if out.CheckIn, err = u.findOnDate(ctx, club.Club.ID, userID, today); err != nil {
+		return nil, err
+	}
+	if out.YesterdayCheckIn, err = u.findOnDate(ctx, club.Club.ID, userID, out.Yesterday); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// findOnDate is the member's check-in on day, nil if there is none.
+func (u *checkInUsecase) findOnDate(ctx context.Context, clubID, userID uint, day time.Time) (*models.CheckIn, error) {
+	c, err := u.checkIns.FindOnDate(ctx, clubID, userID, day)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+	return c, nil
 }
 
 func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID string, in CreateCheckInInput) (*models.CheckIn, bool, error) {
@@ -80,6 +93,10 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	day, err := u.checkInDay(in.Date, today)
 	if err != nil {
 		return nil, false, err
+	}
+	backdated := day.Before(today)
+	if backdated && !canBackdate(club, day, u.cfg.Location) {
+		return nil, false, ErrCheckInBackdateEarly
 	}
 	var file *models.File
 	if in.FileID != "" {
@@ -98,7 +115,7 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	}
 	row := &models.CheckIn{
 		PublicID: utils.NewPublicID(), ClubID: club.Club.ID, UserID: userID,
-		CheckDate: day, Message: message, CreatedAt: now,
+		CheckDate: day, Message: message, IsBackdated: backdated, CreatedAt: now,
 	}
 	if file != nil {
 		row.FileID = &file.ID
@@ -163,8 +180,10 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 	if err != nil {
 		return err
 	}
+	// BR-C4 [C #32]: today's, or any of yesterday's until the end of today.
 	today := utils.Today(u.clock, u.cfg.Location)
-	if c.CheckDate.Format(dateLayout) != today.Format(dateLayout) {
+	day := c.CheckDate.Format(dateLayout)
+	if day != today.Format(dateLayout) && day != today.AddDate(0, 0, -1).Format(dateLayout) {
 		return ErrCheckInCancelClosed
 	}
 	key, err := u.checkIns.Delete(ctx, c)
@@ -203,16 +222,25 @@ func (u *checkInUsecase) PhotoURL(ctx context.Context, userID uint, clubPublicID
 	return url, nil
 }
 
-// checkInDay parses the day the member started checking in ("" = today).
+// checkInDay parses the day the member started checking in ("" = today): today
+// or yesterday (BR-C3, E19).
 func (u *checkInUsecase) checkInDay(date string, today time.Time) (time.Time, error) {
 	if date == "" {
 		return today, nil
 	}
 	day, err := time.ParseInLocation(dateLayout, date, u.cfg.Location)
-	if err != nil || !day.Equal(today) {
+	if err != nil || (!day.Equal(today) && !day.Equal(today.AddDate(0, 0, -1))) {
 		return time.Time{}, ErrCheckInDateInvalid
 	}
 	return day, nil
+}
+
+// canBackdate is US-6.2 AC2: day is not before the club's start date nor before
+// the member's latest join. Days are compared as "2006-01-02" strings: the
+// start date is a DATE column (UTC midnight from Postgres), the join an instant.
+func canBackdate(club *composeModel.ClubSummary, day time.Time, loc *time.Location) bool {
+	d := day.Format(dateLayout)
+	return d >= club.Club.StartDate.Format(dateLayout) && d >= utils.DateIn(club.JoinedAt, loc).Format(dateLayout)
 }
 
 // memberClub returns the club if userID is an active member (CLUB_NOT_FOUND otherwise).

@@ -10,6 +10,8 @@ import { CheckInControl } from "./check-in-control";
 
 vi.mock("../api/checkins-api");
 
+const noYesterday = { date: "2026-11-24", canBackdate: false, checkIn: null };
+
 const done: CheckIn = {
   id: "ci1",
   date: "2026-11-25",
@@ -35,6 +37,7 @@ describe("checking in", () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
       today: "2026-11-25",
       checkIn: null,
+      yesterday: noYesterday,
     });
     vi.mocked(checkInsApi.createCheckIn).mockResolvedValue({ ...done, message: null });
     const { onChanged, user } = renderControl(null);
@@ -57,8 +60,8 @@ describe("checking in", () => {
 
   it("asks the server for today every time the sheet opens", async () => {
     vi.mocked(checkInsApi.getTodayCheckIn)
-      .mockResolvedValueOnce({ today: "2026-11-25", checkIn: null })
-      .mockResolvedValueOnce({ today: "2026-11-26", checkIn: null });
+      .mockResolvedValueOnce({ today: "2026-11-25", checkIn: null, yesterday: noYesterday })
+      .mockResolvedValueOnce({ today: "2026-11-26", checkIn: null, yesterday: noYesterday });
     const { user } = renderControl(null);
 
     await user.click(screen.getByRole("button", { name: "✓ Check-in วันนี้" }));
@@ -72,6 +75,7 @@ describe("checking in", () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
       today: "2026-11-25",
       checkIn: done,
+      yesterday: noYesterday,
     });
     const { onChanged, user } = renderControl(null);
 
@@ -87,6 +91,7 @@ describe("checking in", () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
       today: "2026-11-25",
       checkIn: null,
+      yesterday: noYesterday,
     });
     const { user } = renderControl(null);
 
@@ -104,6 +109,7 @@ describe("checking in", () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
       today: "2026-11-25",
       checkIn: null,
+      yesterday: noYesterday,
     });
     vi.mocked(checkInsApi.createCheckIn).mockRejectedValue(
       makeApiError(500, "INTERNAL", "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง"),
@@ -121,6 +127,7 @@ describe("checking in", () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue({
       today: "2026-11-25",
       checkIn: null,
+      yesterday: noYesterday,
     });
     vi.mocked(checkInsApi.createCheckIn).mockReturnValue(new Promise(() => undefined));
     const { user } = renderControl(null);
