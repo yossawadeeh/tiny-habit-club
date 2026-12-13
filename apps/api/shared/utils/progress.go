@@ -10,6 +10,11 @@ type GoalChange struct {
 }
 
 // ProgressInput is everything ComputeProgress needs for one member of one club.
+//
+// Goal EffectiveFrom dates and CheckIns are calendar days (DATE columns): only
+// their year/month/day is used, whatever location they carry (pgx returns
+// UTC midnight). MemberSince is an instant (joined_at) and Today may be
+// either; both are read in Location.
 type ProgressInput struct {
 	Goals       []GoalChange
 	MemberSince time.Time
@@ -104,7 +109,7 @@ func ComputeProgress(in ProgressInput) Progress {
 
 	checked := make(map[time.Time]bool, len(in.CheckIns))
 	for _, c := range in.CheckIns {
-		day := DateIn(c, loc)
+		day := calendarDay(c, loc)
 		if !day.Before(since) && !day.After(today) {
 			checked[day] = true
 		}
@@ -148,7 +153,7 @@ func ComputeProgress(in ProgressInput) Progress {
 func normalizeGoals(in []GoalChange, loc *time.Location) []GoalChange {
 	goals := make([]GoalChange, 0, len(in))
 	for _, g := range in {
-		g.EffectiveFrom = DateIn(g.EffectiveFrom, loc)
+		g.EffectiveFrom = calendarDay(g.EffectiveFrom, loc)
 		goals = append(goals, g)
 	}
 	// Stable insertion sort: histories are a handful of rows.
@@ -243,10 +248,13 @@ func badgeFor(p Period, daysLeft, missing int, checkedInToday bool) Badge {
 // streaks is BR-S1–S6. Periods are grouped into runs of the same goal type: a
 // type change starts a new streak at 0 and the old one becomes history. A
 // reached period counts at once, even if still active or closing; only a
-// decided miss breaks the streak.
+// decided miss breaks the streak. An unreached period that is still closing
+// holds the streak where it is (issue 027): periods after it are not
+// consecutive with the run before it, so they don't add until it is decided.
 func streaks(periods []Period) (current Streak, past []Streak) {
 	var s Streak
 	run := 0
+	held := false
 	for i, p := range periods {
 		if i == 0 || p.GoalType != periods[i-1].GoalType {
 			if i > 0 {
@@ -255,8 +263,10 @@ func streaks(periods []Period) (current Streak, past []Streak) {
 			}
 			s = Streak{GoalType: p.GoalType}
 			run = 0
+			held = false
 		}
 		switch {
+		case held:
 		case p.Reached:
 			run++
 			if run > s.Longest {
@@ -265,10 +275,18 @@ func streaks(periods []Period) (current Streak, past []Streak) {
 			}
 		case p.Status == PeriodMissed:
 			run = 0
+		case p.Status == PeriodClosing:
+			held = true
 		}
 	}
 	s.Current = run
 	return s, past
+}
+
+// calendarDay is the date written in t (its own year/month/day) as midnight in loc.
+func calendarDay(t time.Time, loc *time.Location) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
 // daysBetween counts calendar days from a to b (both midnights in one location).

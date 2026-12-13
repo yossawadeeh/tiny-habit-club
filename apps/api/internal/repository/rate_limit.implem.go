@@ -27,6 +27,11 @@ func (r *rateLimitRepository) CountSince(ctx context.Context, userID uint, actio
 }
 
 func (r *rateLimitRepository) Consume(ctx context.Context, userID uint, action string, since time.Time, limit int64, at time.Time) (bool, error) {
+	return r.ConsumeOnSuccess(ctx, userID, action, since, limit, at, func(context.Context) error { return nil })
+}
+
+func (r *rateLimitRepository) ConsumeOnSuccess(ctx context.Context, userID uint, action string, since time.Time, limit int64, at time.Time,
+	fn func(ctx context.Context) error) (bool, error) {
 	allowed := false
 	err := r.db.InTx(ctx, func(ctx context.Context) error {
 		// Held until the transaction ends; other users and actions don't wait.
@@ -38,7 +43,13 @@ func (r *rateLimitRepository) Consume(ctx context.Context, userID uint, action s
 			return err
 		}
 		allowed = true
+		if err := fn(ctx); err != nil {
+			return err
+		}
 		return r.Record(ctx, userID, action, at)
 	})
-	return allowed && err == nil, err
+	if err != nil {
+		return false, err
+	}
+	return allowed, nil
 }

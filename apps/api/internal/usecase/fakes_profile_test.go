@@ -70,9 +70,17 @@ func (f *fakeRateLimits) CountSince(_ context.Context, userID uint, action strin
 }
 
 func (f *fakeRateLimits) Consume(ctx context.Context, userID uint, action string, since time.Time, limit int64, at time.Time) (bool, error) {
+	return f.ConsumeOnSuccess(ctx, userID, action, since, limit, at, func(context.Context) error { return nil })
+}
+
+func (f *fakeRateLimits) ConsumeOnSuccess(ctx context.Context, userID uint, action string, since time.Time, limit int64, at time.Time,
+	fn func(ctx context.Context) error) (bool, error) {
 	n, _ := f.CountSince(ctx, userID, action, since)
 	if n >= limit {
 		return false, nil
+	}
+	if err := fn(ctx); err != nil {
+		return false, err
 	}
 	return true, f.Record(ctx, userID, action, at)
 }

@@ -375,12 +375,13 @@ func TestProgressCounting(t *testing.T) {
 	})
 
 	t.Run("days follow the server timezone, not UTC (BR-T)", func(t *testing.T) {
-		// 17:30 UTC on 11-25 is 00:30 on 11-26 in Bangkok.
-		utc := []time.Time{time.Date(2026, 11, 25, 17, 30, 0, 0, time.UTC)}
+		// Today is an instant: 18:00 UTC on 11-25 is already 11-26 in Bangkok.
+		// Check-ins are DATE values (11-26, as pgx returns it: UTC midnight).
+		dates := []time.Time{time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)}
 		p := ComputeProgress(ProgressInput{
 			Goals:       goals,
 			MemberSince: d("2026-11-01"),
-			CheckIns:    utc,
+			CheckIns:    dates,
 			Today:       time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC), // 01:00 on 11-26 in Bangkok
 			Location:    bkk,
 		})
@@ -405,5 +406,70 @@ func TestProgressIgnoresPendingGoal(t *testing.T) {
 	cur := mustCurrent(t, p)
 	if cur.GoalType != "weekly" || cur.Target != 3 || p.Streak.GoalType != "weekly" {
 		t.Errorf("current %s target=%d streak type %s, want weekly 3 weekly", cur.GoalType, cur.Target, p.Streak.GoalType)
+	}
+}
+
+// Issue 027: an unreached period that can still be backdated holds the streak
+// where it was. Later reached periods are not consecutive with the run before
+// it, so they don't add to it until it is decided.
+func TestProgressUndecidedGapHoldsTheStreak(t *testing.T) {
+	t.Run("daily: missed yesterday, done today", func(t *testing.T) {
+		// 12-01..12-05 done, 12-06 not (still closing), 12-07 done (today).
+		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-07",
+			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"))
+		if p.Streak.Current != 5 || p.Streak.Longest != 5 {
+			t.Fatalf("Current=%d Longest=%d, want 5 and 5 (never 6 days in a row)", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+	t.Run("daily: yesterday backdated", func(t *testing.T) {
+		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-07",
+			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"))
+		if p.Streak.Current != 7 || p.Streak.Longest != 7 {
+			t.Fatalf("Current=%d Longest=%d, want 7 and 7", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+	t.Run("daily: the gap is decided the next day", func(t *testing.T) {
+		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-08",
+			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08"))
+		if p.Streak.Current != 2 || p.Streak.Longest != 5 {
+			t.Fatalf("Current=%d Longest=%d, want 2 and 5", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+	t.Run("weekly: last week short, this week reached on Sunday", func(t *testing.T) {
+		// Weeks of 11-01, 11-08, 11-15 met (1/week); week of 11-22 0/1 and still closing on Sun 11-29.
+		p := compute([]GoalChange{weekly(1, "2026-11-01")}, "2026-11-01", "2026-11-29",
+			days("2026-11-02", "2026-11-09", "2026-11-16", "2026-11-29"))
+		if p.Streak.Current != 3 || p.Streak.Longest != 3 {
+			t.Fatalf("Current=%d Longest=%d, want 3 and 3", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+}
+
+// Issue 027: DATE columns come back from Postgres as UTC midnight. The engine
+// must read them as calendar days, which only happened to work east of UTC.
+func TestProgressReadsDBDatesAsCalendarDaysInAnyTimezone(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+	utcDay := func(s string) time.Time {
+		x, _ := time.Parse("2006-01-02", s)
+		return x // what pgx returns for a DATE
+	}
+	p := ComputeProgress(ProgressInput{
+		Goals:       []GoalChange{{GoalType: "daily", Target: 1, EffectiveFrom: utcDay("2026-11-01")}},
+		MemberSince: time.Date(2026, 11, 1, 9, 0, 0, 0, ny), // joined_at is an instant
+		CheckIns:    []time.Time{utcDay("2026-11-24"), utcDay("2026-11-25")},
+		Today:       time.Date(2026, 11, 25, 0, 0, 0, 0, ny),
+		Location:    ny,
+	})
+	if !p.CheckedInToday {
+		t.Fatal("today's check-in not counted as today")
+	}
+	if first := p.Periods[0]; ymd(first.Start) != "2026-11-01" {
+		t.Fatalf("first period starts %s, want 2026-11-01", ymd(first.Start))
+	}
+	if p.Streak.Current != 2 {
+		t.Fatalf("Streak = %d, want 2", p.Streak.Current)
 	}
 }

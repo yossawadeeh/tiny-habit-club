@@ -57,15 +57,13 @@ func (u *profileUsecase) UpdateDisplayName(ctx context.Context, userID uint, nam
 // fails the new object is removed, so no half-finished upload remains.
 func (u *profileUsecase) SetAvatar(ctx context.Context, userID uint, data []byte) (*models.User, error) {
 	now := u.clock.Now()
-	n, err := u.limits.CountSince(ctx, userID, rateActionAvatarUpload, now.Add(-time.Hour))
+	// Count and record in one locked step so parallel uploads can't overshoot (BR-L).
+	ok, err := u.limits.Consume(ctx, userID, rateActionAvatarUpload, now.Add(-time.Hour), avatarUploadsPerHour, now)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
-	if n >= avatarUploadsPerHour {
+	if !ok {
 		return nil, ErrAvatarRateLimit
-	}
-	if err := u.limits.Record(ctx, userID, rateActionAvatarUpload, now); err != nil {
-		return nil, apperror.Internal(err)
 	}
 
 	img, err := utils.ProcessAvatar(data)

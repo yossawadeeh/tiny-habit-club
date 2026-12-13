@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"gorm.io/gorm/clause"
@@ -25,21 +26,29 @@ func NewCheckInRepository(db *repo.DB) CheckInRepository {
 // CreateOnce relies on the unique (club_id, user_id, check_date) index: the
 // driver writes a DATE from the time's own year/month/day, so a Bangkok
 // midnight stays that day (checked in checkin.integration_test.go).
+//
+// If the existing row is cancelled between the insert and the lookup, the
+// insert is tried once more instead of failing (issue 027).
 func (r *checkInRepository) CreateOnce(ctx context.Context, c *models.CheckIn) (*models.CheckIn, bool, error) {
-	res := r.db.Conn(ctx).
-		Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "club_id"}, {Name: "user_id"}, {Name: "check_date"}},
-			DoNothing: true,
-		}).
-		Create(c)
-	if res.Error != nil {
-		return nil, false, mapErr(res.Error)
+	for attempt := 0; ; attempt++ {
+		res := r.db.Conn(ctx).
+			Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "club_id"}, {Name: "user_id"}, {Name: "check_date"}},
+				DoNothing: true,
+			}).
+			Create(c)
+		if res.Error != nil {
+			return nil, false, mapErr(res.Error)
+		}
+		if res.RowsAffected == 1 {
+			return c, true, nil
+		}
+		existing, err := r.FindOnDate(ctx, c.ClubID, c.UserID, c.CheckDate)
+		if errors.Is(err, ErrNotFound) && attempt == 0 {
+			continue
+		}
+		return existing, false, err
 	}
-	if res.RowsAffected == 1 {
-		return c, true, nil
-	}
-	existing, err := r.FindOnDate(ctx, c.ClubID, c.UserID, c.CheckDate)
-	return existing, false, err
 }
 
 func (r *checkInRepository) FindOnDate(ctx context.Context, clubID, userID uint, day time.Time) (*models.CheckIn, error) {

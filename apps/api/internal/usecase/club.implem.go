@@ -104,14 +104,6 @@ func (u *clubUsecase) Create(ctx context.Context, userID uint, in CreateClubInpu
 
 	now := u.clock.Now()
 	today := utils.DateIn(now, u.cfg.Location)
-	created, err := u.limits.CountSince(ctx, userID, rateActionClubCreate, today.Add(-1))
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
-	if created >= constants.MaxClubCreatesPerDay {
-		return nil, ErrClubCreateLimit
-	}
-
 	invite, err := newInviteToken()
 	if err != nil {
 		return nil, apperror.Internal(err)
@@ -121,14 +113,19 @@ func (u *clubUsecase) Create(ctx context.Context, userID uint, in CreateClubInpu
 		OwnerID: userID, InviteToken: invite, StartDate: today, CreatedAt: now, UpdatedAt: now,
 	}
 	goal := &models.ClubGoal{GoalType: goalType, Target: target, EffectiveFrom: today, CreatedAt: now}
-	if err := u.clubs.CreateForOwner(ctx, club, goal, now, constants.MaxClubsPerUser); err != nil {
-		if errors.Is(err, repository.ErrMembershipLimit) {
-			return nil, ErrClubLimit
-		}
+	// Only successful creates count (BR-L, issue 008); count, create and
+	// record happen under one lock so parallel requests can't overshoot.
+	allowed, err := u.limits.ConsumeOnSuccess(ctx, userID, rateActionClubCreate, today.Add(-1), constants.MaxClubCreatesPerDay, now,
+		func(ctx context.Context) error {
+			return u.clubs.CreateForOwner(ctx, club, goal, now, constants.MaxClubsPerUser)
+		})
+	switch {
+	case errors.Is(err, repository.ErrMembershipLimit):
+		return nil, ErrClubLimit
+	case err != nil:
 		return nil, apperror.Internal(err)
-	}
-	if err := u.limits.Record(ctx, userID, rateActionClubCreate, now); err != nil {
-		return nil, apperror.Internal(err)
+	case !allowed:
+		return nil, ErrClubCreateLimit
 	}
 	return u.Get(ctx, userID, club.PublicID)
 }
