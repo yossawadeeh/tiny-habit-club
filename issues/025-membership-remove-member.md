@@ -1,7 +1,7 @@
 ---
 id: 025
 title: รายชื่อสมาชิกในหน้าตั้งค่า และ Owner ลบสมาชิก (พร้อมตัวเลือกรีเซ็ตลิงก์)
-status: review
+status: done
 week: 3
 estimate: 0.5d
 risk: medium
