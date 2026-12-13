@@ -251,14 +251,13 @@ func badgeFor(p Period, daysLeft, missing int, checkedInToday bool) Badge {
 
 // streaks is BR-S1–S6. Periods are grouped into runs of the same goal type: a
 // type change starts a new streak at 0 and the old one becomes history. A
-// reached period counts at once, even if still active or closing; only a
-// decided miss breaks the streak. An unreached period that is still closing
-// holds the streak where it is (issue 027): periods after it are not
-// consecutive with the run before it, so they don't add until it is decided.
+// reached period counts at once, even if still active or closing. The active
+// period never breaks the streak (BR-S2), but an unreached one that is over
+// does, even while it can still be backdated ([C #41]): the streak counts only
+// periods that really are consecutive, and backdating rebuilds it (BR-S5).
 func streaks(periods []Period) (current Streak, past []Streak) {
 	var s Streak
 	run := 0
-	held := false
 	for i, p := range periods {
 		if i == 0 || p.GoalType != periods[i-1].GoalType {
 			if i > 0 {
@@ -267,20 +266,16 @@ func streaks(periods []Period) (current Streak, past []Streak) {
 			}
 			s = Streak{GoalType: p.GoalType}
 			run = 0
-			held = false
 		}
 		switch {
-		case held:
 		case p.Reached:
 			run++
 			if run > s.Longest {
 				s.Longest = run
 				s.LongestReachedOn = p.ReachedOn
 			}
-		case p.Status == PeriodMissed:
+		case p.Status == PeriodMissed, p.Status == PeriodClosing:
 			run = 0
-		case p.Status == PeriodClosing:
-			held = true
 		}
 	}
 	s.Current = run

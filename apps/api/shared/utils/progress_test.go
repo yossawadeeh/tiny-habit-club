@@ -151,8 +151,8 @@ func TestProgressClosingPeriodBRG3(t *testing.T) {
 		if prev.Status != PeriodClosing || prev.Reached {
 			t.Fatalf("week of 11-22: status=%q reached=%v, want closing and not reached", prev.Status, prev.Reached)
 		}
-		if p.Streak.Current != 5 {
-			t.Errorf("Streak = %d, want 5 (a closing period does not break it)", p.Streak.Current)
+		if p.Streak.Current != 0 || p.Streak.Longest != 5 {
+			t.Errorf("Streak current=%d longest=%d, want 0 and 5 (an unreached closing period breaks it until backdated, [C #41])", p.Streak.Current, p.Streak.Longest)
 		}
 	})
 
@@ -409,38 +409,40 @@ func TestProgressIgnoresPendingGoal(t *testing.T) {
 	}
 }
 
-// Issue 027: an unreached period that can still be backdated holds the streak
-// where it was. Later reached periods are not consecutive with the run before
-// it, so they don't add to it until it is decided.
-func TestProgressUndecidedGapHoldsTheStreak(t *testing.T) {
-	t.Run("daily: missed yesterday, done today", func(t *testing.T) {
-		// 12-01..12-05 done, 12-06 not (still closing), 12-07 done (today).
-		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-07",
-			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"))
-		if p.Streak.Current != 5 || p.Streak.Longest != 5 {
-			t.Fatalf("Current=%d Longest=%d, want 5 and 5 (never 6 days in a row)", p.Streak.Current, p.Streak.Longest)
-		}
-	})
-	t.Run("daily: yesterday backdated", func(t *testing.T) {
-		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-07",
-			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"))
-		if p.Streak.Current != 7 || p.Streak.Longest != 7 {
-			t.Fatalf("Current=%d Longest=%d, want 7 and 7", p.Streak.Current, p.Streak.Longest)
-		}
-	})
-	t.Run("daily: the gap is decided the next day", func(t *testing.T) {
-		p := compute([]GoalChange{daily("2026-12-01")}, "2026-12-01", "2026-12-08",
-			days("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08"))
-		if p.Streak.Current != 2 || p.Streak.Longest != 5 {
-			t.Fatalf("Current=%d Longest=%d, want 2 and 5", p.Streak.Current, p.Streak.Longest)
-		}
-	})
-	t.Run("weekly: last week short, this week reached on Sunday", func(t *testing.T) {
+// Issue 027 / [C #41]: Streak counts only periods that really are consecutive.
+// An unreached period that can still be backdated breaks the streak for now;
+// backdating it puts the run back together (BR-S5).
+func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
+	cases := []struct {
+		name, since, today string
+		checkIns           []string
+		current, longest   int
+	}{
+		{"missed yesterday, today not yet", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}, 0, 5},
+		{"missed yesterday, done today", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"}, 1, 5},
+		{"yesterday backdated", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"}, 7, 7},
+		{"missed two days, backdated yesterday and done today", "2026-12-01", "2026-12-08",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08"}, 2, 5},
+		{"joined yesterday, missed it, done today", "2026-12-06", "2026-12-07",
+			[]string{"2026-12-07"}, 1, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := compute([]GoalChange{daily(c.since)}, c.since, c.today, days(c.checkIns...))
+			if p.Streak.Current != c.current || p.Streak.Longest != c.longest {
+				t.Fatalf("Current=%d Longest=%d, want %d and %d", p.Streak.Current, p.Streak.Longest, c.current, c.longest)
+			}
+		})
+	}
+	t.Run("weekly: last week short and still closing, this week reached on Sunday", func(t *testing.T) {
 		// Weeks of 11-01, 11-08, 11-15 met (1/week); week of 11-22 0/1 and still closing on Sun 11-29.
 		p := compute([]GoalChange{weekly(1, "2026-11-01")}, "2026-11-01", "2026-11-29",
 			days("2026-11-02", "2026-11-09", "2026-11-16", "2026-11-29"))
-		if p.Streak.Current != 3 || p.Streak.Longest != 3 {
-			t.Fatalf("Current=%d Longest=%d, want 3 and 3", p.Streak.Current, p.Streak.Longest)
+		if p.Streak.Current != 1 || p.Streak.Longest != 3 {
+			t.Fatalf("Current=%d Longest=%d, want 1 and 3", p.Streak.Current, p.Streak.Longest)
 		}
 	})
 }
