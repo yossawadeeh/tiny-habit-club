@@ -1,6 +1,7 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope, ItemsEnvelope } from "@/service/envelope";
 import type { CheckIn } from "@/types/check-in";
+import type { PeriodProgress } from "@/types/progress";
 import type { ClubForm } from "../utils/club-schema";
 import type { Goal } from "../utils/goal";
 
@@ -21,6 +22,10 @@ export interface Club {
   today: string;
   /** My check-in on today, if any (F6). */
   myCheckIn: CheckIn | null;
+  /** Only in the Home list (US-3.3 AC1): my progress this period, streak and badge. */
+  myProgress?: PeriodProgress;
+  /** Only in the Home list: members who checked in today. */
+  checkedInCount?: number;
 }
 
 export interface ClubList {

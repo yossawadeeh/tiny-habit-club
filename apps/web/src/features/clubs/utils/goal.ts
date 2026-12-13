@@ -1,4 +1,8 @@
-export type GoalType = "daily" | "weekly" | "monthly";
+import type { GoalType } from "@/types/progress";
+import { periodUnit } from "@/lib/progress";
+
+export type { GoalType };
+export { periodUnit };
 
 export interface Goal {
   type: GoalType;
@@ -26,11 +30,6 @@ export function goalLabelWithIcon(goal: Pick<Goal, "type" | "target">): string {
 export function goalLabel(goal: Pick<Goal, "type" | "target">): string {
   if (goal.type === "daily") return "ทุกวัน";
   return `อย่างน้อย ${String(goal.target)} ครั้ง/${UNIT[goal.type]}`;
-}
-
-/** Streak unit (US-3.3 AC1): วัน / สัปดาห์ / เดือน */
-export function periodUnit(type: GoalType): string {
-  return UNIT[type];
 }
 
 /** Keeps a target inside the range of its goal type. */

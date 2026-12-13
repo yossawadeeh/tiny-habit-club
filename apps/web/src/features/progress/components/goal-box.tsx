@@ -1,0 +1,91 @@
+import { Avatar } from "@/components/avatar";
+import { cn } from "@/lib/utils";
+import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
+import type { PeriodProgress } from "@/types/progress";
+import type { ClubProgress } from "../api/progress-api";
+import { memberName } from "../utils/member-name";
+
+export interface GoalBoxProps {
+  progress: ClubProgress;
+}
+
+function barColor(p: PeriodProgress): string {
+  if (p.reached) return "bg-success";
+  if (p.badge === "at_risk" || p.badge === "failed") return "bg-danger";
+  return "bg-brand";
+}
+
+/**
+ * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D DailyClub): the goal, how many
+ * reached it, then one row per member, most check-ins missing first
+ * ([C #33]). Scrolls inside the box for 30 members (AC5).
+ */
+export function GoalBox({ progress }: GoalBoxProps) {
+  const { goal } = progress;
+  const period = thisPeriod(goal.type);
+  const notStarted = progress.members.filter((m) => m.progress.badge === "not_started").length;
+  const target =
+    goal.type === "daily"
+      ? "ทุกวัน"
+      : `อย่างน้อย ${String(goal.target)} ครั้ง · เหลือ ${String(progress.daysLeft)} วัน`;
+  return (
+    <section
+      aria-labelledby="goal-box-title"
+      className="flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="goal-box-title" className="m-0 text-[15px] font-bold">
+          🎯 เป้า{period}
+        </h2>
+        <span className="text-xs text-muted">{target}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] bg-subtle px-3 py-2.5">
+        <span className="text-[22px] font-extrabold">
+          {progress.reachedCount}/{progress.memberCount}
+        </span>
+        <span className="text-[13px] font-semibold">คนถึงเป้าแล้ว</span>
+        {notStarted > 0 ? (
+          <span className="ml-auto rounded-full bg-warn-soft px-2.5 py-[3px] text-xs font-bold text-warn-ink">
+            👀 {notStarted} คนยังไม่เริ่ม
+          </span>
+        ) : null}
+      </div>
+      <ul className="m-0 flex max-h-[300px] list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1.5">
+        {progress.members.map(({ member, progress: p }) => {
+          const badge = p.badge ? BADGES[p.badge] : null;
+          return (
+            <li key={member.id} className="flex items-center gap-3">
+              <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+              <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+                <div className="flex items-baseline justify-between gap-1.5">
+                  <span className="truncate text-sm font-bold">{memberName(member)}</span>
+                  <span className="text-[13px] font-extrabold whitespace-nowrap">
+                    {badge ? (
+                      <>
+                        <span aria-hidden="true">{badge.emoji} </span>
+                        <span className="sr-only">{badge.label} </span>
+                      </>
+                    ) : null}
+                    {p.count}/{p.target}
+                  </span>
+                </div>
+                <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line-soft">
+                  <div
+                    className={cn("h-2 rounded-full", barColor(p))}
+                    style={{ width: `${String(progressPercent(p.count, p.target))}%` }}
+                  />
+                </div>
+              </div>
+              <span className="w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
+                <span aria-hidden="true">🔥 {p.streak.current}</span>
+                <span className="sr-only">
+                  Streak {p.streak.current} {periodUnit(p.streak.goalType)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

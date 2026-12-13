@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { checkInPhotoUrl } from "../api/checkins-api";
+import { checkInPhotoUrl } from "@/lib/check-in-photo";
 
 export interface CheckInPhotoImageProps {
   clubId: string;

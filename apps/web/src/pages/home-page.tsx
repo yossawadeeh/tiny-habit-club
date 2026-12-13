@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useSession } from "@/features/auth";
 import { CheckInControl } from "@/features/checkins";
-import { ClubList, clubKeys } from "@/features/clubs";
+import { ClubList, ClubsLeftToday, clubKeys } from "@/features/clubs";
 import { TodayGreeting } from "@/components/today-greeting";
 import { useServerToday } from "@/hooks/use-server-today";
 
@@ -16,7 +16,9 @@ export function HomePage() {
   }, [qc]);
   return (
     <>
-      <TodayGreeting today={today} name={user?.displayName} />
+      <TodayGreeting today={today} name={user?.displayName}>
+        <ClubsLeftToday />
+      </TodayGreeting>
       <ClubList
         renderAction={(club) => (
           <CheckInControl clubId={club.id} checkIn={club.myCheckIn} onChanged={refresh} block />
