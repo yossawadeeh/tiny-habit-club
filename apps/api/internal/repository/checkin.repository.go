@@ -13,6 +13,7 @@ type CheckInRepository interface {
 	// CreateOnce inserts c unless the user already has a check-in in that club
 	// on that day (BR-C1). It returns the stored row and whether it was created
 	// here, so concurrent duplicates all get the same row back (US-6.1 AC2, E1).
+	// ErrClubGone if the club was deleted meanwhile.
 	CreateOnce(ctx context.Context, c *models.CheckIn) (*models.CheckIn, bool, error)
 	// FindOnDate returns the user's check-in in the club on day, or ErrNotFound.
 	FindOnDate(ctx context.Context, clubID, userID uint, day time.Time) (*models.CheckIn, error)

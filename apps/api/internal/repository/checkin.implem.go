@@ -38,7 +38,7 @@ func (r *checkInRepository) CreateOnce(ctx context.Context, c *models.CheckIn) (
 			}).
 			Create(c)
 		if res.Error != nil {
-			return nil, false, mapErr(res.Error)
+			return nil, false, mapClubWriteErr(res.Error)
 		}
 		if res.RowsAffected == 1 {
 			return c, true, nil

@@ -32,6 +32,7 @@ type ClubRepository interface {
 	UpdateInfo(ctx context.Context, clubID uint, name string, description *string, emoji string, at time.Time) error
 	// ReplacePendingGoal removes goals starting after today and, if g is not
 	// nil, adds g as the single pending goal — in one transaction.
+	// ErrClubGone if the club was deleted meanwhile.
 	ReplacePendingGoal(ctx context.Context, clubID uint, today time.Time, g *models.ClubGoal) error
 	// FindByInviteToken returns the club and its active member count, or ErrNotFound.
 	FindByInviteToken(ctx context.Context, token string, today time.Time) (*composeModel.ClubSummary, error)

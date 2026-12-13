@@ -131,3 +131,11 @@ export async function removeMember(
   );
   return res.data.data.item;
 }
+
+/**
+ * Deletes the club for good (US-5.3). The server checks the typed name again
+ * after trimming both ends ([C #39]); only the owner may delete.
+ */
+export async function deleteClub(id: string, name: string): Promise<void> {
+  await api.delete(`/clubs/${encodeURIComponent(id)}`, { data: { name } });
+}

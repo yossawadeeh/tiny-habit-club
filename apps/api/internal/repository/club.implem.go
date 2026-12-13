@@ -154,7 +154,7 @@ func (r *clubRepository) ReplacePendingGoal(ctx context.Context, clubID uint, to
 			return nil
 		}
 		g.ClubID = clubID
-		return mapErr(tx.Create(g).Error)
+		return mapClubWriteErr(tx.Create(g).Error)
 	})
 }
 

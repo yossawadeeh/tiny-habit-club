@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"tiny-habit-club/api/internal/domain/requestForm"
 	"tiny-habit-club/api/internal/domain/responseForm"
 	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/internal/usecase"
@@ -8,7 +9,8 @@ import (
 	"tiny-habit-club/api/shared/response"
 )
 
-// MembershipHandler serves F5: the member list, leaving and removing members.
+// MembershipHandler serves F5: the member list, leaving, removing members and
+// deleting the club.
 type MembershipHandler struct{ uc usecase.MembershipUsecase }
 
 // NewMembershipHandler returns the MembershipHandler.
@@ -54,4 +56,18 @@ func (h *MembershipHandler) Remove(c *engine.Context) {
 		return
 	}
 	response.OK(c, ToClubResponse(club))
+}
+
+func (h *MembershipHandler) Delete(c *engine.Context) {
+	var req requestForm.DeleteClubRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errBadJSON)
+		return
+	}
+	p, _ := middlewares.PrincipalFrom(c)
+	if err := h.uc.DeleteClub(c.Request.Context(), p.UserID, c.Param("clubId"), req.Name); err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, nil)
 }

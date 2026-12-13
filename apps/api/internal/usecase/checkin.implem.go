@@ -124,6 +124,9 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	if errors.Is(err, repository.ErrDuplicate) { // the file was attached elsewhere meanwhile
 		return nil, false, ErrCheckInFileInvalid
 	}
+	if errors.Is(err, repository.ErrClubGone) { // deleted by the owner a moment ago
+		return nil, false, ErrClubNotFound
+	}
 	if err != nil {
 		return nil, false, apperror.Internal(err)
 	}

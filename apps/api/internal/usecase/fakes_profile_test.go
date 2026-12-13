@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"tiny-habit-club/api/internal/repository"
+	"tiny-habit-club/api/third-party/storage"
 )
 
 var errFakeDB = errors.New("fake db down")
@@ -105,6 +106,23 @@ func (f *fakeStorage) Delete(_ context.Context, key string) error {
 	defer f.mu.Unlock()
 	delete(f.objects, key)
 	return nil
+}
+
+// DeleteMany fails every key when ctx is already done, as a real call would.
+func (f *fakeStorage) DeleteMany(ctx context.Context, keys []string) ([]storage.DeleteFailure, error) {
+	if err := ctx.Err(); err != nil {
+		failed := make([]storage.DeleteFailure, len(keys))
+		for i, k := range keys {
+			failed[i] = storage.DeleteFailure{Key: k, Reason: err.Error()}
+		}
+		return failed, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, k := range keys {
+		delete(f.objects, k)
+	}
+	return nil, nil
 }
 
 func (f *fakeStorage) PresignGet(_ context.Context, key string, ttl time.Duration) (string, error) {

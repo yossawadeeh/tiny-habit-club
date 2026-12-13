@@ -1,8 +1,10 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { trimText } from "@/lib/text";
 import { toApiError } from "@/service/api-error";
 import {
   changeGoal,
   createClub,
+  deleteClub,
   getClub,
   joinClub,
   leaveClub,
@@ -108,26 +110,46 @@ function forgetClub(qc: QueryClient, id: string) {
 }
 
 /**
- * After leaving, the club is gone from my list at once and everything cached
+ * The club is gone for me: it leaves my list at once and everything cached
  * about it is dropped, so going back to its URL asks the server (now 404).
  */
+function dropClub(qc: QueryClient, id: string) {
+  qc.setQueryData<ClubList>(clubKeys.list(), (list) =>
+    list ? { ...list, clubs: list.clubs.filter((c) => c.id !== id) } : list,
+  );
+  forgetClub(qc, id);
+  void qc.invalidateQueries({ queryKey: clubKeys.list() });
+}
+
+/** Runs fn; CLUB_NOT_FOUND means it already happened (e.g. in another tab): same outcome. */
+async function ignoreClubNotFound(fn: () => Promise<void>) {
+  try {
+    await fn();
+  } catch (err) {
+    if (toApiError(err).code !== "CLUB_NOT_FOUND") throw err;
+  }
+}
+
 export function useLeaveClub(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    // CLUB_NOT_FOUND means I'm already out (left in another tab): same outcome.
-    mutationFn: async () => {
-      try {
-        await leaveClub(id);
-      } catch (err) {
-        if (toApiError(err).code !== "CLUB_NOT_FOUND") throw err;
-      }
-    },
+    mutationFn: () => ignoreClubNotFound(() => leaveClub(id)),
     onSuccess: () => {
-      qc.setQueryData<ClubList>(clubKeys.list(), (list) =>
-        list ? { ...list, clubs: list.clubs.filter((c) => c.id !== id) } : list,
-      );
-      forgetClub(qc, id);
-      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+      dropClub(qc, id);
+    },
+  });
+}
+
+/**
+ * Owner deletes the club (US-5.3) with the typed name, trimmed ([C #39]).
+ * Other members' open tabs get 404 on their next request (real-time is 020).
+ */
+export function useDeleteClub(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => ignoreClubNotFound(() => deleteClub(id, trimText(name))),
+    onSuccess: () => {
+      dropClub(qc, id);
     },
   });
 }

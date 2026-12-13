@@ -68,7 +68,7 @@ func newMembershipServer(t *testing.T) (*httptest.Server, *gorm.DB) {
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
 	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), files, st, clock, zap.NewNop())), requireAuth)
 	routers.RegisterFileRoutes(r, handler.NewFileHandler(usecase.NewFileUsecase(cfg, files, limits, st, clock, zap.NewNop())), requireAuth)
-	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs, repository.NewMembershipRepository(db), st, clock)), requireAuth)
+	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs, repository.NewMembershipRepository(db), st, clock, zap.NewNop())), requireAuth)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv, db.Gorm()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubSchema } from "./club-schema";
+import { clubInfoSchema, clubSchema } from "./club-schema";
 import { CLUB_EMOJIS } from "./club-emojis";
 import { clampTarget, goalLabel } from "./goal";
 
@@ -47,6 +47,19 @@ describe("clubSchema", () => {
     expect(firstError({ ...valid, description: "ก".repeat(301) })).toBe(
       "คำอธิบายต้องยาวไม่เกิน 300 ตัวอักษร",
     );
+  });
+
+  it("trims names and descriptions like the API (TrimText), U+0085 included", () => {
+    expect(firstError({ ...valid, name: "\u0085" })).toBe("ชื่อ Club ต้องยาว 1–50 ตัวอักษร");
+    expect(clubInfoSchema.safeParse({ emoji: "🏃", name: "\u0085", description: "" }).success).toBe(
+      false,
+    );
+    const r = clubSchema.parse({
+      ...valid,
+      name: "\uFEFFวิ่ง\u0085",
+      description: "\u0085อ่าน\u00A0",
+    });
+    expect([r.name, r.description]).toEqual(["วิ่ง", "อ่าน"]);
   });
 
   it("rejects targets outside the range of the goal type", () => {

@@ -10,6 +10,7 @@ import { useChangeGoal, useUpdateClub } from "../api/use-clubs";
 import { clubInfoSchema, type ClubInfoForm } from "../utils/club-schema";
 import { goalLabelWithIcon, type GoalType } from "../utils/goal";
 import { ClubMembers } from "./club-members";
+import { DeleteClubSection } from "./delete-club-section";
 import { EmojiPicker } from "./emoji-picker";
 import { GoalPicker } from "./goal-picker";
 import { InviteLinkCard } from "./invite-link-card";
@@ -22,7 +23,7 @@ export interface ClubSettingsProps {
 const card =
   "flex flex-col gap-5 rounded-card border-[1.5px] border-dashed border-line bg-card p-6";
 
-/** Owner settings: info (immediate), goal (next period), link and members. Look D DailyClubSettings, US-3.2, US-5.2. */
+/** Owner settings: info (immediate), goal (next period), link, members and delete. Look D DailyClubSettings, US-3.2, US-5.2, US-5.3. */
 export function ClubSettings({ club }: ClubSettingsProps) {
   return (
     <div className="flex max-w-[720px] flex-col gap-5">
@@ -30,10 +31,7 @@ export function ClubSettings({ club }: ClubSettingsProps) {
       <ClubGoalSection club={club} />
       <InviteLinkCard club={club} />
       <ClubMembers club={club} />
-      <p className="m-0 flex gap-2 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
-        <span aria-hidden="true">💡</span>
-        <span>Owner ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน</span>
-      </p>
+      <DeleteClubSection club={club} />
     </div>
   );
 }
