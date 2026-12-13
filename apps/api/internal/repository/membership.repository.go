@@ -27,4 +27,10 @@ type MembershipRepository interface {
 	// not "", replaces the invite token in the same transaction (US-5.2 AC4).
 	// ErrNotFound (and no reset) when there is no active member row.
 	Remove(ctx context.Context, clubID, userID uint, at time.Time, newInviteToken string) error
+	// DeleteClub deletes the club with every row that belongs to it in one
+	// transaction (US-5.3 AC2): members, goal history and check-ins go by
+	// ON DELETE CASCADE, and the files of those check-ins are deleted too. It
+	// returns the storage keys of those photos for the caller to delete after
+	// the commit (E21). ErrNotFound if the club no longer exists.
+	DeleteClub(ctx context.Context, clubID uint) ([]string, error)
 }

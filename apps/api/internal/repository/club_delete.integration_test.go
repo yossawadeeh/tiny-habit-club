@@ -1,0 +1,111 @@
+//go:build integration
+
+package repository_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"tiny-habit-club/api/internal/repository"
+	"tiny-habit-club/api/models"
+	"tiny-habit-club/api/shared/utils"
+)
+
+func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	checkIns := repository.NewCheckInRepository(db)
+	files := repository.NewFileRepository(db)
+	members := repository.NewMembershipRepository(db)
+	ctx := context.Background()
+	owner := newUser("delete-o-" + utils.NewPublicID() + "@x.com")
+	friend := newUser("delete-f-" + utils.NewPublicID() + "@x.com")
+	for _, u := range []*models.User{owner, friend} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", owner.ID)
+		db.Delete(&models.User{}, []uint{owner.ID, friend.ID})
+	})
+
+	day := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	at := time.Date(2026, 11, 2, 3, 0, 0, 0, time.UTC)
+	doomed, g := newClub(owner.ID, day)
+	if err := clubs.CreateForOwner(ctx, doomed, g, at, 20); err != nil {
+		t.Fatal(err)
+	}
+	kept, kg := newClub(owner.ID, day)
+	if err := clubs.CreateForOwner(ctx, kept, kg, at, 20); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*models.Club{doomed, kept} {
+		if err := clubs.Join(ctx, c.ID, friend.ID, at, 30, 20); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pending := &models.ClubGoal{GoalType: models.GoalWeekly, Target: 5, EffectiveFrom: day.AddDate(0, 0, 7), CreatedAt: at}
+	if err := clubs.ReplacePendingGoal(ctx, doomed.ID, day, pending); err != nil {
+		t.Fatal(err)
+	}
+
+	photo := func(owner uint) *models.File {
+		f := &models.File{PublicID: utils.NewPublicID(), OwnerID: owner, Purpose: models.FilePurposeCheckIn,
+			StorageKey: "checkins/" + utils.NewPublicID() + ".jpg", ContentType: "image/jpeg", SizeBytes: 10, Width: 1, Height: 1, CreatedAt: at}
+		if err := files.Create(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	checkIn := func(clubID, userID uint, f *models.File) {
+		ci := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: clubID, UserID: userID, CheckDate: day, CreatedAt: at}
+		if f != nil {
+			ci.FileID = &f.ID
+		}
+		if _, _, err := checkIns.CreateOnce(ctx, ci); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ownersPhoto, friendsPhoto, keptPhoto, unused := photo(owner.ID), photo(friend.ID), photo(owner.ID), photo(owner.ID)
+	checkIn(doomed.ID, owner.ID, ownersPhoto)
+	checkIn(doomed.ID, friend.ID, friendsPhoto)
+	checkIn(kept.ID, owner.ID, keptPhoto)
+	checkIn(kept.ID, friend.ID, nil)
+
+	keys, err := members.DeleteClub(ctx, doomed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 2 || !contains(keys, ownersPhoto.StorageKey) || !contains(keys, friendsPhoto.StorageKey) {
+		t.Fatalf("keys = %v, want both photos of the deleted club", keys)
+	}
+	count := func(table, where string, args ...any) int64 {
+		var n int64
+		db.Gorm().Table(table).Where(where, args...).Count(&n)
+		return n
+	}
+	for table, n := range map[string]int64{
+		"clubs":        count("clubs", "id = ?", doomed.ID),
+		"club_members": count("club_members", "club_id = ?", doomed.ID),
+		"club_goals":   count("club_goals", "club_id = ?", doomed.ID),
+		"check_ins":    count("check_ins", "club_id = ?", doomed.ID),
+		"files":        count("files", "id IN ?", []uint{ownersPhoto.ID, friendsPhoto.ID}),
+	} {
+		if n != 0 {
+			t.Errorf("%d rows left in %s", n, table)
+		}
+	}
+	// The other club and an upload no check-in uses are not touched.
+	if count("club_members", "club_id = ?", kept.ID) != 2 || count("check_ins", "club_id = ?", kept.ID) != 2 ||
+		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 {
+		t.Fatal("deleted rows of another club or an unused upload")
+	}
+
+	if _, err := members.DeleteClub(ctx, doomed.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("second delete = %v, want ErrNotFound", err)
+	}
+}

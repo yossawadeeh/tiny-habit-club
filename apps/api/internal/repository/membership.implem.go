@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm/clause"
+
 	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/models/composeModel"
@@ -63,4 +65,42 @@ func (r *membershipRepository) Remove(ctx context.Context, clubID, userID uint, 
 		return mapErr(r.db.Conn(ctx).Model(&models.Club{}).Where("id = ?", clubID).
 			Updates(map[string]any{"invite_token": newInviteToken, "updated_at": at}).Error)
 	})
+}
+
+// DeleteClub locks the club row first: a check-in being inserted takes a KEY
+// SHARE lock on it through the foreign key, so it either commits before the
+// photo keys are read (and its photo is collected) or waits and then fails on
+// the missing club. No photo is left behind without its row.
+func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint) ([]string, error) {
+	var keys []string
+	err := r.db.InTx(ctx, func(ctx context.Context) error {
+		var club models.Club
+		if err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+			Select("id").Where("id = ?", clubID).Take(&club).Error; err != nil {
+			return mapErr(err)
+		}
+		var photos []models.File
+		if err := r.db.Conn(ctx).Table("files").Select("files.id, files.storage_key").
+			Joins("JOIN check_ins ON check_ins.file_id = files.id").
+			Where("check_ins.club_id = ?", clubID).Scan(&photos).Error; err != nil {
+			return err
+		}
+		if err := r.db.Conn(ctx).Delete(&models.Club{}, clubID).Error; err != nil {
+			return err
+		}
+		if len(photos) == 0 {
+			return nil
+		}
+		ids := make([]uint, 0, len(photos))
+		keys = make([]string, 0, len(photos))
+		for _, f := range photos {
+			ids = append(ids, f.ID)
+			keys = append(keys, f.StorageKey)
+		}
+		return r.db.Conn(ctx).Delete(&models.File{}, ids).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return keys, nil
 }

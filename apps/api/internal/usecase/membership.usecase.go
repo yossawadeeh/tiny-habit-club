@@ -15,8 +15,8 @@ type MemberView struct {
 	IsMe      bool
 }
 
-// MembershipUsecase is F5: the member list, leaving (US-5.1) and removing
-// members (US-5.2).
+// MembershipUsecase is F5: the member list, leaving (US-5.1), removing
+// members (US-5.2) and deleting the club (US-5.3).
 type MembershipUsecase interface {
 	// Leave ends userID's membership of the club at once (BR-M6): every club
 	// route answers CLUB_NOT_FOUND from the next request. Their check-ins stay.
@@ -32,4 +32,11 @@ type MembershipUsecase interface {
 	// removed (CLUB_CANNOT_REMOVE_OWNER); someone not in the club is
 	// MEMBER_NOT_FOUND. Returns the club as the owner now sees it.
 	Remove(ctx context.Context, userID uint, clubPublicID, memberPublicID string, resetInvite bool) (*composeModel.ClubSummary, error)
+	// DeleteClub permanently deletes the club and everything in it (US-5.3
+	// AC2): every route of the club and its old invite link stop working.
+	// typedName must equal the club name after trimming both ends ([C #39]),
+	// else CLUB_DELETE_NAME_MISMATCH. Owner only (CLUB_OWNER_ONLY); others get
+	// CLUB_NOT_FOUND. The photos are deleted from storage after the commit; a
+	// failure there is logged as an orphan and does not undo the delete (E21).
+	DeleteClub(ctx context.Context, userID uint, clubPublicID, typedName string) error
 }
