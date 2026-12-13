@@ -14,10 +14,11 @@ import (
 func RegisterMembershipRoutes(r *engine.Engine, h *handler.MembershipHandler, requireAuth middlewares.RequireAuth) {
 	g := r.Group("/api/clubs/:clubId", engine.HandlerFunc(requireAuth))
 	g.DELETE("", h.Delete).Doc(tag("membership"), sum("Delete a club for good (owner only)"),
-		desc("name must equal the club name after trimming both ends, else CLUB_DELETE_NAME_MISMATCH ([C #39]). "+
+		desc("name must equal the club name after trimming white space (as JavaScript trim() plus U+0085) "+
+			"from both ends, else CLUB_DELETE_NAME_MISMATCH ([C #39]). "+
 			"Members, goal history, check-ins and their photos are deleted in one transaction and can't be "+
 			"restored; every route of the club and the old invite link (INVITE_INVALID) stop working. Photos are "+
-			"removed from storage after the commit; a failure there is only logged (E21). Members get "+
+			"removed from storage in the background after the response; a failure there is only logged (E21). Members get "+
 			"CLUB_OWNER_ONLY, others and a second delete get CLUB_NOT_FOUND. US-5.3, PRD 10"),
 		body[requestForm.DeleteClubRequest](), item[struct{}](http.StatusOK),
 		errOf(http.StatusBadRequest), errOf(http.StatusForbidden), errOf(http.StatusNotFound))

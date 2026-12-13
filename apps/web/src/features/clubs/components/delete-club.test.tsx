@@ -99,6 +99,17 @@ describe("delete club section (US-5.3)", () => {
     expect(vi.mocked(clubsApi.deleteClub)).toHaveBeenCalledWith("c1", "วิ่งเช้า 3 กม.");
   });
 
+  it("trims the same characters as the API, a pasted byte order mark included", async () => {
+    renderSettings();
+    const user = userEvent.setup();
+    const { input, button } = await deleteSection();
+    await user.click(input);
+    await user.paste("\uFEFFวิ่งเช้า 3 กม.\u0085");
+    expect(button.disabled).toBe(false);
+    await user.click(button);
+    expect(vi.mocked(clubsApi.deleteClub)).toHaveBeenCalledWith("c1", "วิ่งเช้า 3 กม.");
+  });
+
   it("deletes, goes home with a toast and forgets everything cached about the club", async () => {
     vi.mocked(clubsApi.deleteClub).mockResolvedValue(undefined);
     vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [other], maxClubs: 20 });
@@ -133,8 +144,13 @@ describe("delete club section (US-5.3)", () => {
     await user.click(button);
 
     const busy = within(section).getByRole<HTMLButtonElement>("button", { name: "กำลังลบ…" });
-    expect(busy.disabled).toBe(true);
+    // aria-disabled, not disabled: a disabled button would drop focus to the page.
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    expect(busy.disabled).toBe(false);
+    expect(document.activeElement).toBe(busy);
     expect(input.disabled).toBe(true);
+    await user.click(busy);
+    expect(vi.mocked(clubsApi.deleteClub)).toHaveBeenCalledTimes(1);
     finish?.();
     expect(await screen.findByRole("heading", { name: "หน้าแรก" })).toBeTruthy();
   });
@@ -172,5 +188,6 @@ describe("delete club section (US-5.3)", () => {
     expect((await within(section).findByRole("alert")).textContent).toContain("ชื่อ Club ไม่ตรง");
     expect(screen.queryByRole("heading", { name: "หน้าแรก" })).toBeNull();
     expect(button.disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
   });
 });

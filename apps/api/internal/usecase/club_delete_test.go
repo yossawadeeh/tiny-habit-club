@@ -4,11 +4,14 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
+	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
+	"tiny-habit-club/api/models"
 	apperror "tiny-habit-club/api/shared/error"
 )
 
@@ -35,6 +38,7 @@ func TestOwnerDeletesTheClubWithAllItsDataUS53E21(t *testing.T) {
 	if err := e.members.DeleteClub(ctx, e.ownerID, e.clubID, "  วิ่งเช้า 3 กม.  "); err != nil {
 		t.Fatalf("delete with the name padded by spaces ([C #39]): %v", err)
 	}
+	usecase.WaitForStorageCleanup(e.members)
 	for _, id := range []uint{e.ownerID, friendID} {
 		_, err := e.clubUC.Get(ctx, id, e.clubID)
 		wantAppError(t, err, usecase.ErrClubNotFound)
@@ -90,13 +94,91 @@ func TestFailedPhotoDeleteIsLoggedAndDoesNotRollBack(t *testing.T) {
 	if err := uc.DeleteClub(ctx, e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
 		t.Fatalf("a storage failure must not fail the delete: %v", err)
 	}
+	usecase.WaitForStorageCleanup(uc)
 	_, err := e.clubUC.Get(ctx, e.ownerID, e.clubID)
 	wantAppError(t, err, usecase.ErrClubNotFound)
 	if e.checkIns.count() != 0 || e.files.count() != 0 {
 		t.Fatalf("data rolled back: check-ins=%d files=%d", e.checkIns.count(), e.files.count())
 	}
 	orphans := logs.FilterMessage("orphan storage object").All()
-	if len(orphans) != 1 || orphans[0].ContextMap()["key"] != key {
-		t.Fatalf("orphan log = %+v, want one entry for %s", orphans, key)
+	if len(orphans) != 1 {
+		t.Fatalf("orphan logs = %+v, want one", orphans)
 	}
+	if f := orphans[0].ContextMap(); f["key"] != key || f["club"] != e.clubID {
+		t.Fatalf("orphan log fields = %v, want key %s and club %s", f, key, e.clubID)
+	}
+}
+
+func TestPhotosAreDeletedEvenIfTheRequestIsCancelledE21(t *testing.T) {
+	e := newMembershipEnv(t)
+	e.withPhotos(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	core, logs := observer.New(zap.WarnLevel)
+	uc := usecase.NewMembershipUsecase(testConfig(t), e.clubs, &cancelAfterDelete{fakeMembership: e.repo, cancel: cancel},
+		e.storage, e.clock, zap.New(core))
+
+	if err := uc.DeleteClub(ctx, e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
+		t.Fatal(err)
+	}
+	usecase.WaitForStorageCleanup(uc)
+	if keys := e.storage.keys(); len(keys) != 0 {
+		t.Fatalf("photos left after the request was cancelled: %v", keys)
+	}
+	if n := logs.Len(); n != 0 {
+		t.Fatalf("%d warnings, want none", n)
+	}
+}
+
+// goneCheckIns and goneGoals answer like Postgres when the club was deleted
+// while the insert waited on its row lock: a club_id foreign-key violation.
+type goneCheckIns struct{ *fakeCheckIns }
+
+func (goneCheckIns) CreateOnce(context.Context, *models.CheckIn) (*models.CheckIn, bool, error) {
+	return nil, false, repository.ErrClubGone
+}
+
+type goneGoals struct{ *fakeClubs }
+
+func (goneGoals) ReplacePendingGoal(context.Context, uint, time.Time, *models.ClubGoal) error {
+	return repository.ErrClubGone
+}
+
+func TestWritesThatLoseTheRaceWithDeleteAreClubNotFound(t *testing.T) {
+	e := newMembershipEnv(t)
+	ctx := context.Background()
+	checkIns := usecase.NewCheckInUsecase(testConfig(t), e.clubs, goneCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop())
+	_, _, err := checkIns.Create(ctx, e.ownerID, e.clubID, usecase.CreateCheckInInput{})
+	wantAppError(t, err, usecase.ErrClubNotFound)
+
+	clubs := usecase.NewClubUsecase(testConfig(t), goneGoals{e.clubs}, newFakeRateLimits(), e.clock)
+	_, err = clubs.ChangeGoal(ctx, e.ownerID, e.clubID, "daily", 1)
+	wantAppError(t, err, usecase.ErrClubNotFound)
+}
+
+// The API trims the same characters as the web (JavaScript trim plus U+0085),
+// so a name pasted with a byte order mark still matches ([C #39]).
+func TestNamesAreTrimmedLikeTheWeb(t *testing.T) {
+	e := newMembershipEnv(t)
+	ctx := context.Background()
+	in := validClub()
+	in.Name = "\uFEFF📚 อ่านหนังสือ\u00A0"
+	in.Description = "\uFEFFวันละหน้า\u0085"
+	c, err := e.clubUC.Create(ctx, e.ownerID, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Club.Name != "📚 อ่านหนังสือ" || c.Club.Description == nil || *c.Club.Description != "วันละหน้า" {
+		t.Fatalf("created name %q description %v", c.Club.Name, c.Club.Description)
+	}
+	renamed, err := e.clubUC.UpdateInfo(ctx, e.ownerID, c.Club.PublicID, usecase.UpdateClubInput{Name: "\uFEFFอ่านเล่ม\uFEFF", Emoji: "📚"})
+	if err != nil || renamed.Club.Name != "อ่านเล่ม" {
+		t.Fatalf("renamed %q %v", renamed.Club.Name, err)
+	}
+
+	if err := e.members.DeleteClub(ctx, e.ownerID, e.clubID, "\uFEFF วิ่งเช้า 3 กม.\u0085\u3000"); err != nil {
+		t.Fatalf("delete with a BOM and other trimmed spaces: %v", err)
+	}
+	err = e.members.DeleteClub(ctx, e.ownerID, c.Club.PublicID, "\u200Bอ่านเล่ม")
+	wantAppError(t, err, usecase.ErrClubDeleteNameMismatch)
 }

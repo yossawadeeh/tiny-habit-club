@@ -113,3 +113,49 @@ func TestExpiredPresignedURLIsRefused(t *testing.T) {
 		t.Fatalf("expired presigned GET = %d %q, want 403", status, body)
 	}
 }
+
+// E21: deleting a club removes its photos in batches (S3 DeleteObjects).
+func TestDeleteManyAgainstMinIO(t *testing.T) {
+	st, _ := newMinIO(t)
+	ctx := context.Background()
+	base := uniqueKey(t)
+	keys := make([]string, 1003) // two calls: 1000 + 3
+	var urls []string
+	for i := range keys {
+		keys[i] = fmt.Sprintf("%s/%d.jpg", base, i)
+	}
+	sem := make(chan struct{}, 16)
+	errs := make(chan error, len(keys))
+	for _, k := range keys {
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem }()
+			errs <- st.Put(ctx, k, []byte("x"), "image/jpeg")
+		}()
+	}
+	for range keys {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, k := range []string{keys[0], keys[999], keys[1002]} {
+		url, err := st.PresignGet(ctx, k, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status, _ := get(t, url); status != http.StatusOK {
+			t.Fatalf("before delete GET = %d", status)
+		}
+		urls = append(urls, url)
+	}
+
+	failed, err := st.DeleteMany(ctx, append(keys, base+"/missing.jpg"))
+	if err != nil || len(failed) != 0 {
+		t.Fatalf("failed=%d err=%v", len(failed), err)
+	}
+	for _, url := range urls {
+		if status, _ := get(t, url); status != http.StatusNotFound {
+			t.Fatalf("after delete GET = %d, want 404", status)
+		}
+	}
+}

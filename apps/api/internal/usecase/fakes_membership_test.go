@@ -146,3 +146,29 @@ func (f *failingStorage) Delete(ctx context.Context, key string) error {
 	}
 	return f.fakeStorage.Delete(ctx, key)
 }
+
+func (f *failingStorage) DeleteMany(ctx context.Context, keys []string) ([]string, error) {
+	var failed, ok []string
+	for _, k := range keys {
+		if f.fail[k] {
+			failed = append(failed, k)
+		} else {
+			ok = append(ok, k)
+		}
+	}
+	more, err := f.fakeStorage.DeleteMany(ctx, ok)
+	return append(failed, more...), err
+}
+
+// cancelAfterDelete cancels the request context as soon as the club rows are
+// deleted: the owner's tab closed or the client gave up.
+type cancelAfterDelete struct {
+	*fakeMembership
+	cancel context.CancelFunc
+}
+
+func (f *cancelAfterDelete) DeleteClub(ctx context.Context, clubID uint) ([]string, error) {
+	keys, err := f.fakeMembership.DeleteClub(ctx, clubID)
+	f.cancel()
+	return keys, err
+}

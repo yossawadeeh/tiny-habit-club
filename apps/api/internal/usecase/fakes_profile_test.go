@@ -107,6 +107,19 @@ func (f *fakeStorage) Delete(_ context.Context, key string) error {
 	return nil
 }
 
+// DeleteMany fails every key when ctx is already done, as a real call would.
+func (f *fakeStorage) DeleteMany(ctx context.Context, keys []string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return keys, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, k := range keys {
+		delete(f.objects, k)
+	}
+	return nil, nil
+}
+
 func (f *fakeStorage) PresignGet(_ context.Context, key string, ttl time.Duration) (string, error) {
 	return "https://fake-s3.test/" + key + "?ttl=" + ttl.String(), nil
 }

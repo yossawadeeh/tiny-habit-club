@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/repository"
@@ -43,11 +42,11 @@ func NewClubUsecase(cfg *config.Config, clubs repository.ClubRepository, limits 
 
 // NormalizeClubText trims and validates name (1–50) and description (≤300, empty → nil).
 func NormalizeClubText(name, description string) (string, *string, error) {
-	name = strings.TrimSpace(name)
+	name = utils.TrimText(name)
 	if n := utils.CharCount(name); n < 1 || n > constants.ClubNameMaxChars {
 		return "", nil, ErrClubNameLength
 	}
-	description = strings.TrimSpace(description)
+	description = utils.TrimText(description)
 	if utils.CharCount(description) > constants.ClubDescriptionMaxChars {
 		return "", nil, ErrClubDescriptionLength
 	}
@@ -190,7 +189,11 @@ func (u *clubUsecase) ChangeGoal(ctx context.Context, userID uint, clubPublicID,
 			EffectiveFrom: utils.NextPeriodStart(club.Goal.GoalType, today),
 		}
 	}
-	if err := u.clubs.ReplacePendingGoal(ctx, club.Club.ID, today, pending); err != nil {
+	err = u.clubs.ReplacePendingGoal(ctx, club.Club.ID, today, pending)
+	if errors.Is(err, repository.ErrClubGone) { // deleted in another tab a moment ago
+		return nil, ErrClubNotFound
+	}
+	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	return u.Get(ctx, userID, clubPublicID)

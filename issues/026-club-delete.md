@@ -65,7 +65,7 @@ Owner ลบ Club ได้หลังพิมพ์ชื่อ Club ให�
 
 - ตรวจ FK แล้ว: `club_members`, `club_goals`, `check_ins` เป็น `ON DELETE CASCADE` จาก `clubs` อยู่แล้ว ส่วน `files` ไม่ได้ผูกกับ Club (มีแค่ `check_ins.file_id → files`) จึงลบแถว `files` ของรูป Check-in เองใน transaction เดียวกันหลังลบ Club · **ไม่ต้องเพิ่ม migration**
 - ทำในโมดูล `membership` (PRD F5 รวม US-5.3) จึงไม่ต้องแก้ `serve.go` และไฟล์ `club.*`
-- ใน transaction: `SELECT ... FROM clubs WHERE id = ? FOR UPDATE` ก่อน (Check-in ใหม่ที่ insert พร้อมกันต้องรอ เพราะ FK ถือ lock แบบ KEY SHARE บนแถว Club) → เก็บ `files.id` และ `storage_key` ของรูป Check-in ทั้งหมด → ลบ `clubs` (cascade) → ลบ `files` ตาม id → commit → ลบ object ทีละตัว ตัวที่ล้มเหลว log `orphan storage object` แบบเดียวกับการยกเลิก Check-in
+- ใน transaction: `SELECT ... FROM clubs WHERE id = ? FOR UPDATE` ก่อน (Check-in ใหม่ที่ insert พร้อมกันต้องรอ เพราะ FK ถือ lock แบบ KEY SHARE บนแถว Club) → เก็บ `files.id` และ `storage_key` ของรูป Check-in ทั้งหมด → ลบ `clubs` (cascade) → ลบ `files` ตาม id → commit → ลบ object ทีละตัว ตัวที่ล้มเหลว log `orphan storage object` แบบเดียวกับการยกเลิก Check-in (**แก้ตามรีวิว ดูหัวข้อ "แก้ตามรีวิว" ด้านล่าง**)
 - API: `DELETE /api/clubs/:clubId` body `{ "name": "..." }` ลำดับการตรวจ: ไม่ใช่สมาชิก → 404 `CLUB_NOT_FOUND` · สมาชิก → 403 `CLUB_OWNER_ONLY` · ชื่อไม่ตรง → 400 `CLUB_DELETE_NAME_MISMATCH` "ชื่อ Club ไม่ตรง พิมพ์ชื่อ Club ให้ตรงทุกตัวอักษรเพื่อยืนยัน" · สำเร็จ 200 `data: {}` · ลบซ้ำ (เช่นอีกแท็บ) → 404 · เทียบชื่อแบบตรงทุก code point หลัง `strings.TrimSpace` (ไม่ทำ Unicode normalization)
 - `NewMembershipUsecase` รับ `*zap.Logger` เพิ่ม (fx มีให้อยู่แล้ว ไม่ต้องแก้ `serve.go`) · `MembershipRepository.DeleteClub` คืน storage key ของรูปที่ต้องลบ
 - Web: `DeleteClubSection` (`features/clubs/components/delete-club-section.tsx`) อยู่ท้ายหน้าตั้งค่า แทนกล่อง 💡 เดิมของ 024 (ย้ายเข้ามาในส่วนนี้ตาม Mockup) · ปุ่มกดได้เมื่อ `typed.trim() === club.name` · ส่งชื่อที่ตัดช่องว่างแล้ว · ระหว่างส่ง ช่องและปุ่มถูกปิด ("กำลังลบ…") · ลบสำเร็จ → `/home` (replace) + Toast "ลบ Club แล้ว" · ได้ `CLUB_NOT_FOUND` (ลบไปแล้วจากอีกแท็บ) ถือว่าสำเร็จเหมือนการออกจาก Club · Error อื่นแสดงใต้ช่อง (role alert) และคืน focus ให้ปุ่ม · ช่องปิด autocapitalize/autocorrect เพื่อไม่ให้คีย์บอร์ดมือถือแก้ชื่อ
@@ -75,6 +75,7 @@ Owner ลบ Club ได้หลังพิมพ์ชื่อ Club ให�
 ### รอผู้ใช้ยืนยัน (เลือกตามทางแนะนำคืน จ. 14 ธ.ค. 2569)
 
 - ข้อความในส่วนลบใช้ตาม Mockup ทุกคำ: "ข้อมูลทั้งหมดจะถูกลบถาวร ทั้ง Check-in, รูป, Reaction และ Chat สมาชิกที่เปิดอยู่จะถูกพากลับหน้าแรกทันที" ทั้งที่ตอนนี้ยังไม่มี Reaction/Chat และการพากลับทันทีจะมาใน 020 (ก่อน 020 สมาชิกจะเห็นหน้า "ไม่พบ Club นี้" ตอน request ถัดไป)
+- เทียบชื่อแบบตรงทุก code point หลังตัดช่องว่างหัวท้าย **ไม่ทำ Unicode normalisation** ([C #39]) เช่น สระที่พิมพ์ลำดับต่างกันแต่หน้าตาเหมือนกันจะถือว่าไม่ตรง
 - ข้อความ Error ชื่อไม่ตรงจาก Server: "ชื่อ Club ไม่ตรง พิมพ์ชื่อ Club ให้ตรงทุกตัวอักษรเพื่อยืนยัน" (ผู้ใช้ปกติไม่เห็น เพราะปุ่มกดไม่ได้จนชื่อตรง จะเห็นเฉพาะเมื่อชื่อถูกแก้จากอีกแท็บ)
 - Toast หลังลบ "ลบ Club แล้ว" และไม่มี Dialog ยืนยันซ้ำ (การพิมพ์ชื่อคือการยืนยัน)
 
@@ -91,3 +92,12 @@ Owner ลบ Club ได้หลังพิมพ์ชื่อ Club ให�
 2. พิมพ์ชื่อขาดจุดหรือเกินคำ → ปุ่มกดไม่ได้ · พิมพ์ชื่อตรง (มีช่องว่างหัวท้ายได้) → กด "ลบ Club ถาวร" → กลับ Home พร้อม Toast และ Club หายจากเมนูซ้าย
 3. แท็บของเพื่อนที่เปิด Club ค้างไว้: กด Refresh หรือสลับแท็บกลับมา → หน้า "ไม่พบ Club นี้" · เปิด Invite Link เดิม → "ลิงก์นี้ใช้ไม่ได้"
 4. ดูใน MinIO console (9001) ว่ารูปของ Club หายจาก Bucket
+
+### แก้ตามรีวิว (จ. 14 ธ.ค. 2569)
+
+- **ลบรูปไม่ผูกกับ request ของ Owner:** หลัง commit ลบรูปใน goroutine ด้วย `context.WithoutCancel` + timeout 2 นาที แล้วตอบกลับทันที Owner ปิดแท็บหรือ Client หมดเวลาก็ไม่หยุดการลบ · ลบเป็นชุดด้วย `Storage.DeleteMany` (S3 DeleteObjects ครั้งละไม่เกิน 1,000 key ทดสอบกับ MinIO แล้ว) · key ที่ลบไม่สำเร็จ log warn `orphan storage object` พร้อม field `club` (public id) และ `key` เท่านั้น · Outbox ที่รอด Restart และ Job เก็บกวาด Object ที่ไม่มีแถว `files` แยกเป็น Issue 032
+- **ลบใน DB ด้วยคำสั่งเดียว:** หลัง lock แถว Club ใช้ `WITH gone AS (DELETE FROM check_ins WHERE club_id = ? RETURNING file_id) DELETE FROM files WHERE id IN (...) RETURNING storage_key` แล้วจึงลบ `clubs` (cascade สมาชิกและเป้า) จึงไม่มี Check-in ที่ถูก cascade ไปก่อนเก็บ key
+- **เขียนพร้อมกับการลบ:** Check-in หรือเป้าใหม่ที่รอ lock แถว Club แล้วชน FK `*_club_id_fkey` ได้ `repository.ErrClubGone` → `CLUB_NOT_FOUND` แทน 500 (แก้เฉพาะ `CheckInRepository.CreateOnce` และ `ClubRepository.ReplacePendingGoal` ไม่แตะ `mapErr` ที่ใช้ร่วมกัน · `Join` lock แถว Club ก่อนอยู่แล้วจึงได้ `INVITE_INVALID`)
+- **ตัดช่องว่างชุดเดียวกันทั้งสองฝั่ง:** `utils.TrimText` (API) และ `trimText` ใน `src/lib/text.ts` (Web) ตัดตัวอักษรเดียวกับ `String.prototype.trim()` รวม U+FEFF บวก U+0085 · ใช้ตอนสร้าง/แก้ชื่อและคำอธิบาย Club และตอนเทียบชื่อเพื่อลบ · มี test ชุดเดียวกันทั้งสองฝั่ง
+- **Focus:** ระหว่างส่ง ปุ่มใช้ `aria-disabled` แทน `disabled` (กดซ้ำไม่ส่งซ้ำ) จึงไม่หลุด focus ไปที่หน้า และหลัง Error focus ยังอยู่ที่ปุ่ม
+- ผลตรวจหลังแก้: `pnpm test:web` 27 files / 182 tests ผ่าน · `typecheck:web` / `lint:web` ผ่าน · `test:api` / `lint:api` ผ่าน · `vet -tags integration` ผ่าน · `test:api:integration` ผ่านทุก package (รวม `TestDeleteManyAgainstMinIO` 1,003 object สองรอบ) · `go test -race` ของ usecase และ storage ผ่าน

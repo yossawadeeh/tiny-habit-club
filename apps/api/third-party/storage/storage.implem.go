@@ -3,12 +3,14 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"tiny-habit-club/api/infrastructure/config"
 )
@@ -59,6 +61,34 @@ func (s *s3Storage) Delete(ctx context.Context, key string) error {
 		return fmt.Errorf("storage delete %s: %w", key, err)
 	}
 	return nil
+}
+
+// maxDeleteKeys is the S3 limit of keys per DeleteObjects call.
+const maxDeleteKeys = 1000
+
+func (s *s3Storage) DeleteMany(ctx context.Context, keys []string) ([]string, error) {
+	var failed []string
+	var errs []error
+	for start := 0; start < len(keys); start += maxDeleteKeys {
+		batch := keys[start:min(start+maxDeleteKeys, len(keys))]
+		objects := make([]types.ObjectIdentifier, len(batch))
+		for i, k := range batch {
+			objects[i] = types.ObjectIdentifier{Key: aws.String(k)}
+		}
+		out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(s.bucket),
+			Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
+		})
+		if err != nil {
+			failed = append(failed, batch...)
+			errs = append(errs, fmt.Errorf("storage delete %d keys: %w", len(batch), err))
+			continue
+		}
+		for _, e := range out.Errors {
+			failed = append(failed, aws.ToString(e.Key))
+		}
+	}
+	return failed, errors.Join(errs...)
 }
 
 func (s *s3Storage) PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error) {

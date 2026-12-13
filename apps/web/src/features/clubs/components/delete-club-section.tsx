@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { useToast } from "@/components/toast";
+import { trimText } from "@/lib/text";
 import { toApiError } from "@/service/api-error";
 import type { Club } from "../api/clubs-api";
 import { useDeleteClub } from "../api/use-clubs";
@@ -21,8 +22,7 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const [typed, setTyped] = useState("");
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const matches = typed.trim() === club.name;
+  const matches = trimText(typed) === club.name;
 
   return (
     <section
@@ -46,8 +46,6 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
               toast.show("ลบ Club แล้ว");
               void navigate("/home", { replace: true });
             },
-            // The button was disabled while sending: give focus back to it.
-            onError: () => buttonRef.current?.focus(),
           });
         }}
       >
@@ -71,12 +69,14 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
             ⚠️ {toApiError(remove.error).message}
           </p>
         ) : null}
+        {/* While sending the button stays focusable (aria-disabled): a disabled
+            button would drop focus to the page, and it is lost after an error. */}
         <Button
-          ref={buttonRef}
           type="submit"
           intent="danger"
-          className="self-start"
-          disabled={!matches || remove.isPending}
+          className="self-start aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          disabled={!matches && !remove.isPending}
+          aria-disabled={remove.isPending || undefined}
         >
           {remove.isPending ? "กำลังลบ…" : "ลบ Club ถาวร"}
         </Button>

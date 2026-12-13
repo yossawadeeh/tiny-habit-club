@@ -3,6 +3,7 @@ package utils
 import (
 	"net/mail"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/rivo/uniseg"
@@ -17,6 +18,14 @@ func CharCount(s string) int {
 // RuneCount counts Unicode code points.
 func RuneCount(s string) int {
 	return utf8.RuneCountInString(s)
+}
+
+// TrimText trims white space from both ends: what JavaScript's trim() removes
+// (which includes U+FEFF) plus U+0085, the one extra in unicode.IsSpace. The
+// web trims the same set (apps/web/src/lib/text.ts), so both agree on what a
+// typed club name is ([C #39]).
+func TrimText(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' })
 }
 
 // NormalizeEmail trims and lowercases an email address.

@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm/clause"
 
 	"tiny-habit-club/api/internal/repo"
@@ -69,8 +72,10 @@ func (r *membershipRepository) Remove(ctx context.Context, clubID, userID uint, 
 
 // DeleteClub locks the club row first: a check-in being inserted takes a KEY
 // SHARE lock on it through the foreign key, so it either commits before the
-// photo keys are read (and its photo is collected) or waits and then fails on
-// the missing club. No photo is left behind without its row.
+// check-ins are deleted (and its photo is collected) or waits and then fails
+// on the missing club (ErrClubGone). The check-ins and their files go in one
+// statement before the club, so the cascade can't take a check-in whose photo
+// key was not collected.
 func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint) ([]string, error) {
 	var keys []string
 	err := r.db.InTx(ctx, func(ctx context.Context) error {
@@ -79,28 +84,26 @@ func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint) ([]s
 			Select("id").Where("id = ?", clubID).Take(&club).Error; err != nil {
 			return mapErr(err)
 		}
-		var photos []models.File
-		if err := r.db.Conn(ctx).Table("files").Select("files.id, files.storage_key").
-			Joins("JOIN check_ins ON check_ins.file_id = files.id").
-			Where("check_ins.club_id = ?", clubID).Scan(&photos).Error; err != nil {
+		if err := r.db.Conn(ctx).Raw(`WITH gone AS (DELETE FROM check_ins WHERE club_id = ? RETURNING file_id)
+			DELETE FROM files WHERE id IN (SELECT file_id FROM gone WHERE file_id IS NOT NULL)
+			RETURNING storage_key`, clubID).Scan(&keys).Error; err != nil {
 			return err
 		}
-		if err := r.db.Conn(ctx).Delete(&models.Club{}, clubID).Error; err != nil {
-			return err
-		}
-		if len(photos) == 0 {
-			return nil
-		}
-		ids := make([]uint, 0, len(photos))
-		keys = make([]string, 0, len(photos))
-		for _, f := range photos {
-			ids = append(ids, f.ID)
-			keys = append(keys, f.StorageKey)
-		}
-		return r.db.Conn(ctx).Delete(&models.File{}, ids).Error
+		return r.db.Conn(ctx).Delete(&models.Club{}, clubID).Error
 	})
 	if err != nil {
 		return nil, err
 	}
 	return keys, nil
+}
+
+// mapClubWriteErr is mapErr for inserts of rows that belong to a club: a
+// foreign-key violation on club_id means the club was deleted meanwhile.
+// Other foreign keys keep their plain error.
+func mapClubWriteErr(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" && strings.HasSuffix(pgErr.ConstraintName, "_club_id_fkey") {
+		return ErrClubGone
+	}
+	return mapErr(err)
 }

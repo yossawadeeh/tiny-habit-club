@@ -108,4 +108,20 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	if _, err := members.DeleteClub(ctx, doomed.ID); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("second delete = %v, want ErrNotFound", err)
 	}
+
+	// A write that waited on the club row while it was deleted fails on the
+	// club_id foreign key: the caller learns the club is gone, not a 500.
+	late := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: doomed.ID, UserID: friend.ID, CheckDate: day.AddDate(0, 0, 1), CreatedAt: at}
+	if _, _, err := checkIns.CreateOnce(ctx, late); !errors.Is(err, repository.ErrClubGone) {
+		t.Fatalf("check-in into a deleted club = %v, want ErrClubGone", err)
+	}
+	goal := &models.ClubGoal{GoalType: models.GoalWeekly, Target: 4, EffectiveFrom: day.AddDate(0, 0, 14), CreatedAt: at}
+	if err := clubs.ReplacePendingGoal(ctx, doomed.ID, day, goal); !errors.Is(err, repository.ErrClubGone) {
+		t.Fatalf("pending goal for a deleted club = %v, want ErrClubGone", err)
+	}
+	// Any other foreign-key violation is not mistaken for it.
+	stranger := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: kept.ID, UserID: 1 << 40, CheckDate: day, CreatedAt: at}
+	if _, _, err := checkIns.CreateOnce(ctx, stranger); err == nil || errors.Is(err, repository.ErrClubGone) {
+		t.Fatalf("check-in by a missing user = %v, want a plain error", err)
+	}
 }

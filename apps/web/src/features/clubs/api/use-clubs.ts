@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { trimText } from "@/lib/text";
 import { toApiError } from "@/service/api-error";
 import {
   changeGoal,
@@ -146,7 +147,7 @@ export function useLeaveClub(id: string) {
 export function useDeleteClub(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => ignoreClubNotFound(() => deleteClub(id, name.trim())),
+    mutationFn: (name: string) => ignoreClubNotFound(() => deleteClub(id, trimText(name))),
     onSuccess: () => {
       dropClub(qc, id);
     },

@@ -2,11 +2,17 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/models/composeModel"
 )
+
+// ErrClubGone is returned when a write into a club fails because the club was
+// deleted meanwhile (US-5.3): the insert waited on the club row that
+// DeleteClub locked, then hit the club_id foreign key.
+var ErrClubGone = errors.New("club deleted")
 
 // MembershipRepository changes who is in a club (F5). Rows of club_members
 // are never deleted: leaving or being removed sets left_at and joining again

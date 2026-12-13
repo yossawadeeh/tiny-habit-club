@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDeleteClubEndToEndUS53E21(t *testing.T) {
@@ -104,9 +105,16 @@ func TestDeleteClubEndToEndUS53E21(t *testing.T) {
 	if left != 0 {
 		t.Fatalf("%d club/file rows left", left)
 	}
-	// E21: the photos are gone from storage too.
+	// E21: the photos are gone from storage too, deleted in the background
+	// right after the response.
 	for _, u := range photoURLs {
-		if st := objectStatus(u); st != http.StatusNotFound {
+		deadline := time.Now().Add(10 * time.Second)
+		st := objectStatus(u)
+		for st != http.StatusNotFound && time.Now().Before(deadline) {
+			time.Sleep(50 * time.Millisecond)
+			st = objectStatus(u)
+		}
+		if st != http.StatusNotFound {
 			t.Fatalf("photo object after delete: %d, want 404", st)
 		}
 	}

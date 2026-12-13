@@ -3,7 +3,8 @@ package usecase
 import (
 	"context"
 	"errors"
-	"strings"
+	"sync"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -32,7 +33,11 @@ type membershipUsecase struct {
 	clock   utils.Clock
 	cfg     *config.Config
 	log     *zap.Logger
+	cleanup sync.WaitGroup // photo deletions still running after DeleteClub returned
 }
+
+// storageCleanupTimeout bounds the photo deletion that outlives a DeleteClub request.
+const storageCleanupTimeout = 2 * time.Minute
 
 // NewMembershipUsecase returns the MembershipUsecase.
 func NewMembershipUsecase(cfg *config.Config, clubs repository.ClubRepository, members repository.MembershipRepository,
@@ -126,7 +131,7 @@ func (u *membershipUsecase) DeleteClub(ctx context.Context, userID uint, clubPub
 	if club.Role != models.RoleOwner {
 		return ErrClubOwnerOnly
 	}
-	if strings.TrimSpace(typedName) != club.Club.Name {
+	if utils.TrimText(typedName) != club.Club.Name {
 		return ErrClubDeleteNameMismatch
 	}
 	keys, err := u.members.DeleteClub(ctx, club.Club.ID)
@@ -136,12 +141,29 @@ func (u *membershipUsecase) DeleteClub(ctx context.Context, userID uint, clubPub
 	if err != nil {
 		return apperror.Internal(err)
 	}
-	// The rows are gone; storage comes last so a failure leaves an orphan
-	// object, never a check-in without its photo (E21).
-	for _, key := range keys {
-		deleteObjectQuietly(ctx, u.storage, u.log, key)
-	}
+	u.deletePhotos(ctx, club.Club.PublicID, keys)
 	return nil
+}
+
+// deletePhotos removes the deleted club's photos from storage (E21). The rows
+// are already gone, so storage comes last: a failure leaves an orphan object,
+// never a check-in without its photo. It runs in the background, detached from
+// the request, so the owner closing the tab or the client giving up can't stop
+// it half way. A failed key is logged as "orphan storage object" (issue 032).
+func (u *membershipUsecase) deletePhotos(ctx context.Context, clubPublicID string, keys []string) {
+	if len(keys) == 0 {
+		return
+	}
+	u.cleanup.Add(1)
+	go func() {
+		defer u.cleanup.Done()
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storageCleanupTimeout)
+		defer cancel()
+		failed, err := u.storage.DeleteMany(ctx, keys)
+		for _, key := range failed {
+			u.log.Warn("orphan storage object", zap.String("club", clubPublicID), zap.String("key", key), zap.Error(err))
+		}
+	}()
 }
 
 // memberClub returns the club if userID is an active member (CLUB_NOT_FOUND otherwise).

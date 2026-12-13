@@ -34,9 +34,10 @@ type MembershipUsecase interface {
 	Remove(ctx context.Context, userID uint, clubPublicID, memberPublicID string, resetInvite bool) (*composeModel.ClubSummary, error)
 	// DeleteClub permanently deletes the club and everything in it (US-5.3
 	// AC2): every route of the club and its old invite link stop working.
-	// typedName must equal the club name after trimming both ends ([C #39]),
-	// else CLUB_DELETE_NAME_MISMATCH. Owner only (CLUB_OWNER_ONLY); others get
-	// CLUB_NOT_FOUND. The photos are deleted from storage after the commit; a
-	// failure there is logged as an orphan and does not undo the delete (E21).
+	// typedName must equal the club name after utils.TrimText, code point for
+	// code point ([C #39]), else CLUB_DELETE_NAME_MISMATCH. Owner only
+	// (CLUB_OWNER_ONLY); others get CLUB_NOT_FOUND. The photos are deleted from
+	// storage in the background after the commit; a failure there is logged as
+	// an orphan and does not undo the delete (E21).
 	DeleteClub(ctx context.Context, userID uint, clubPublicID, typedName string) error
 }
