@@ -1,7 +1,7 @@
 ---
 id: 016
 title: ประวัติ, ปฏิทินรายเดือน, Longest Streak และ Streak ยาวที่สุดใน Club
-status: review
+status: done
 week: 2
 estimate: 1d
 risk: medium
