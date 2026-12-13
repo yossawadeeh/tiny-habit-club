@@ -90,3 +90,24 @@ export function thaiWeekdayName(date: Date): string {
 export function parseAppDate(day: string): Date {
   return new Date(`${day}T00:00:00+07:00`);
 }
+
+const MONTH_NAMES = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+] as const;
+
+/** Calendar heading with the full month name (PRD 7.3): "2026-11" → "พฤศจิกายน 2569". */
+export function formatThaiMonth(month: string): string {
+  const [year, m] = month.split("-").map(Number);
+  return `${MONTH_NAMES[m - 1]} ${String(year + BUDDHIST_ERA_OFFSET)}`;
+}

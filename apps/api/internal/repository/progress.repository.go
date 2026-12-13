@@ -18,6 +18,10 @@ type ProgressRepository interface {
 	ActiveMembers(ctx context.Context, clubID uint) ([]composeModel.Member, error)
 	// CheckIns returns check-ins in clubIDs by userIDs dated on or after since.
 	CheckIns(ctx context.Context, clubIDs, userIDs []uint, since time.Time) ([]models.CheckIn, error)
+	// Memberships returns the user with userPublicID and every join of theirs
+	// in the club, left ones included, oldest first (history, E13).
+	// ErrNotFound when the user never joined the club.
+	Memberships(ctx context.Context, clubID uint, userPublicID string) (*composeModel.MemberJoins, error)
 	// CheckedInCounts returns, per club, how many active members checked in on day.
 	CheckedInCounts(ctx context.Context, clubIDs []uint, day time.Time) (map[uint]int, error)
 }
