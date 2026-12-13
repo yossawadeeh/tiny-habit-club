@@ -1,7 +1,7 @@
 ---
 id: 027
 title: แก้สิ่งที่ Review ย้อนหลังพบใน 011–013 (Streak ข้ามรอบที่ยังไม่ตัดสิน, rate limit พร้อมกัน, คำทักทาย Home)
-status: in-progress
+status: review
 week: 2
 estimate: 0.5d
 risk: medium
@@ -46,3 +46,9 @@ prd: [BR-S, BR-G3, BR-T, BR-L, US-7.2 AC5]
 - Rate limit: `Consume` (นับทุกครั้งที่พยายาม — รูปโปรไฟล์) และ `ConsumeOnSuccess` (นับเฉพาะที่สำเร็จ — สร้าง Club ตามที่ตัดสินใน 008: count, สร้าง และบันทึกอยู่ใต้ advisory lock ใน transaction เดียว) · integration: สร้าง Club พร้อมกัน 15 → ได้ 10 และครั้งที่ล้มเหลวไม่ถูกนับ
 - `CreateOnce` ลอง insert ใหม่ 1 ครั้งเมื่อแถวเดิมหายระหว่างทาง (race กับการยกเลิก: จังหวะยากจะทดสอบ จึงตรวจด้วยการอ่าน)
 - `GET /api/today` (public, `.Doc`) + `CalendarUsecase` (test เวลาไทยข้ามเที่ยงคืน) · web `useServerToday` (`src/hooks`) + `TodayGreeting` (`src/components`) ระหว่างโหลดแสดง "สวัสดี {ชื่อ} 👋" โดยไม่เดาวันจากเครื่อง
+
+**Review อิสระ (agent, อา. 13 ธ.ค. 2569):** ไม่มีข้อที่ทำให้ตัวเลขผิด (ลองทุกประเภทเป้า, เปลี่ยนเป้าระหว่างรอปิดรอบ, Longest) · รัน test ใหม่กับ engine เดิมแล้ว fail ตรงจุด = test พิสูจน์ได้จริง · ไม่มี deadlock ใน advisory lock
+
+- 🟡 **รอผู้ใช้:** "Streak ค้าง" เปลี่ยนสิ่งที่ผู้ใช้เห็น และพบกรณี: เข้าร่วมเมื่อวาน ไม่ได้ทำเมื่อวาน ทำวันนี้ → Streak แสดง 0 (เดิม 1) → ยังไม่ merge จนกว่าผู้ใช้เลือก
+- 🟢 แก้แล้ว: คำอธิบายสัญญาวันที่ของ engine (MemberSince ต้องเป็น joined_at ไม่ใช่ start_date) · test `getServerToday` · `serverTodayKey` · test คำทักทายตั้งนาฬิกาเครื่องเป็นวันเสาร์จริง
+- 🟢 ยอมรับ: request ที่รอ lock ถือ connection ของ pool (เกิดเฉพาะคนเดียวยิงพร้อมกันจำนวนมาก, มีมาตั้งแต่ 013) · `CreateOnce` พลาดครั้งที่สองได้ 500 (หายากมาก)

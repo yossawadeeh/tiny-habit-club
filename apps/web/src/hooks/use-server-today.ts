@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/service/envelope";
 
-async function getServerToday(): Promise<string> {
+export const serverTodayKey = ["server-today"] as const;
+
+export async function getServerToday(): Promise<string> {
   const res = await api.get<ItemEnvelope<{ today: string }>>("/today");
   return res.data.data.item.today;
 }
@@ -14,7 +16,7 @@ async function getServerToday(): Promise<string> {
  */
 export function useServerToday() {
   return useQuery({
-    queryKey: ["server-today"],
+    queryKey: serverTodayKey,
     queryFn: getServerToday,
     staleTime: 60_000,
     refetchOnWindowFocus: true,

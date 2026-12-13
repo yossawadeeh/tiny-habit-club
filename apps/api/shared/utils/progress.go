@@ -13,8 +13,11 @@ type GoalChange struct {
 //
 // Goal EffectiveFrom dates and CheckIns are calendar days (DATE columns): only
 // their year/month/day is used, whatever location they carry (pgx returns
-// UTC midnight). MemberSince is an instant (joined_at) and Today may be
-// either; both are read in Location.
+// UTC midnight). MemberSince must be the instant of the latest join
+// (joined_at), never a DATE such as the club's start_date: the club's start is
+// already the first goal's EffectiveFrom, and the engine starts at the later
+// of the two. Today must be an instant or midnight in Location (utils.Today).
+// Both are read in Location.
 type ProgressInput struct {
 	Goals       []GoalChange
 	MemberSince time.Time
@@ -83,8 +86,9 @@ type Progress struct {
 // streaks from history alone (BR-S5): nothing is stored, so a backdated or
 // cancelled check-in is reflected the next time this runs.
 //
-// Periods start at MemberSince (the later of the club's start and the
-// member's latest join, BR-S4) and run up to the period containing Today.
+// Periods start at the later of the first goal's EffectiveFrom (the club's
+// start) and MemberSince (the latest join, BR-S4), and run up to the period
+// containing Today.
 // Goal changes whose EffectiveFrom is after Today (pending, US-3.2 AC2) are
 // ignored. All times are reduced to calendar days in Location (BR-T).
 func ComputeProgress(in ProgressInput) Progress {
