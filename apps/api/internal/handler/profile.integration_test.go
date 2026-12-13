@@ -16,8 +16,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/johannesboyne/gofakes3"
-	"github.com/johannesboyne/gofakes3/backend/s3mem"
 	"go.uber.org/zap"
 
 	"tiny-habit-club/api/infrastructure/config"
@@ -34,7 +32,7 @@ import (
 	"tiny-habit-club/api/third-party/storage"
 )
 
-// Full HTTP stack: gin routes + real Postgres + in-process S3-compatible server.
+// Full HTTP stack: gin routes + real Postgres + MinIO from docker-compose.
 func newProfileServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -49,13 +47,7 @@ func newProfileServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backend := s3mem.New()
-	if err := backend.CreateBucket("it-bucket"); err != nil {
-		t.Fatal(err)
-	}
-	s3srv := httptest.NewServer(gofakes3.New(backend).Server())
-	t.Cleanup(s3srv.Close)
-	cfg.Storage = config.StorageConfig{Endpoint: s3srv.URL, Region: "ap-southeast-1", Bucket: "it-bucket", AccessKey: "k", SecretKey: "s", UsePathStyle: true}
+	// Storage is the MinIO service from docker-compose (STORAGE_* in .env).
 	st, err := storage.NewS3Storage(cfg)
 	if err != nil {
 		t.Fatal(err)
