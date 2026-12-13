@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Check-in: แผง รูป แก้ และยกเลิก (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+a{color:#B4561A}a:hover{color:#7A3A0E}
+.c{background:#FFFFFF;border:1.5px dashed #E2DFD9;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;min-width:0}
+.tag{align-self:flex-start;font-size:11px;font-weight:800;letter-spacing:0.06em;color:#6E6A64;background:#F4F3F0;border-radius:999px;padding:4px 10px}
+.t{margin:0;font-size:17px;font-weight:800}
+.cap{margin:0;font-size:12px;line-height:1.55;color:#6E6A64}
+.sheet{background:#FFFFFF;border:1px solid #EFEDE9;border-radius:22px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(30,25,20,0.10)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.x{width:36px;height:36px;flex:0 0 auto;border-radius:50%;border:0;background:#F4F3F0;color:#6E6A64;font-size:14px;cursor:pointer}
+.pick{height:100px;border-radius:18px;border:2px dashed #E2DFD9;background:#F4F3F0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-sizing:border-box}
+.prev{position:relative;height:100px;border-radius:18px;background:#E9DCC8;display:flex;align-items:center;justify-content:center;font-size:36px;overflow:hidden}
+.rm{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:0;background:#2B2622;color:#FFFFFF;font-size:12px;cursor:pointer}
+.gps{font-size:11px;color:#6E6A64}
+.lb{font-size:13px;font-weight:700}
+.ta{font:inherit;font-size:14px;background:#F4F3F0;border:1.5px solid transparent;border-radius:14px;padding:8px 12px;resize:none;box-sizing:border-box;width:100%}
+.cnt{font-size:11px;color:#6E6A64;align-self:flex-end}
+.go{font:inherit;font-size:15px;font-weight:800;color:#FFFFFF;background:#D9701F;border:0;border-radius:999px;min-height:46px;cursor:pointer;width:100%}
+.go[disabled]{opacity:0.45;cursor:not-allowed}
+.err{background:#FDF1F0;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.err b{color:#B42318;font-size:14px}
+.err p{margin:0;font-size:13px;line-height:1.5;color:#2B2622}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.b1{font:inherit;font-size:13px;font-weight:700;color:#FFFFFF;background:#D9701F;border:0;border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+.b2{font:inherit;font-size:13px;font-weight:700;color:#1E1B18;background:#FFFFFF;border:1px solid #E2DFD9;border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+.bd{font:inherit;font-size:13px;font-weight:700;color:#FFFFFF;background:#C2413C;border:0;border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+.dlg{background:#FFFFFF;border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(30,25,20,0.16);border:1px solid #EFEDE9}
+.dt{margin:0;font-size:17px;font-weight:800}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 840px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 2400px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 24px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08); display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 30px; font-weight: 800">📸 Check-in: แผง รูป แก้ และยกเลิก</h1>
+    <span style="font-size: 14px; color: #6E6A64">สถานะที่เพิ่มหลัง PRD v1.0 · [C #30] แผง Check-in และการยกเลิก · [C #31] รูป · แผงเต็มดูที่ <a href="DailyCheckin.dc.html">Check-in พร้อมรูป</a></span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; align-items: start">
+
+    <!-- A1 -->
+    <div class="c">
+      <span class="tag">[C #30] แผงเปิดใหม่</span>
+      <h2 class="t">ยังไม่แนบอะไรเลย</h2>
+      <div class="sheet" role="dialog" aria-label="Check-in วันนี้">
+        <div class="hd"><div style="display: flex; flex-direction: column"><b style="font-size: 15px">Check-in วันนี้</b><span style="font-size: 12px; color: #5E5A54">พ. 25 พ.ย. 2569</span></div><button class="x" aria-label="ปิด">✕</button></div>
+        <label class="pick" for="a1-file"><span aria-hidden="true" style="font-size: 28px; line-height: 1">📷</span><b style="font-size: 14px">เพิ่มรูป</b><span style="font-size: 12px; color: #5E5A54">ถ่ายหรือเลือกจากอัลบั้ม (ไม่บังคับ)</span></label>
+        <input id="a1-file" type="file" accept="image/jpeg,image/png,image/webp" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">
+        <span class="gps">📍 ระบบลบข้อมูลตำแหน่ง (GPS) ออกจากรูปก่อนแชร์</span>
+        <label class="lb" for="a1-msg">💬 ข้อความ <span style="font-weight: 400; color: #6E6A64">(ไม่บังคับ)</span></label>
+        <textarea class="ta" id="a1-msg" rows="2" placeholder="วันนี้เป็นยังไงบ้าง"></textarea>
+        <span class="cnt">0/500</span>
+        <button class="go">✓ Check-in</button>
+      </div>
+      <p class="cap">“✓ Check-in วันนี้” เปิดแผงนี้ แล้วกด “✓ Check-in” ในแผงเพื่อบันทึก กดได้ทันทีโดยไม่ต้องใส่รูปหรือข้อความ · วันที่ในแผงมาจาก Server ตอนเปิด</p>
+    </div>
+
+    <!-- A2 -->
+    <div class="c">
+      <span class="tag">[C #31] กำลังอัปโหลด</span>
+      <h2 class="t">อัปโหลดรูปทันทีที่เลือก</h2>
+      <div class="sheet">
+        <div class="prev"><span aria-hidden="true">🌅</span><span style="position: absolute; inset: 0; background: rgba(30, 27, 24, 0.4); color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">กำลังอัปโหลดรูป…</span><button class="rm" aria-label="ลบรูป">✕</button></div>
+        <span class="gps">📍 ระบบลบข้อมูลตำแหน่ง (GPS) ออกจากรูปก่อนแชร์</span>
+        <button class="go" disabled>กำลังอัปโหลดรูป…</button>
+      </div>
+      <p class="cap">ยังไม่มี Check-in จนกว่าจะกด “✓ Check-in” ตอนนั้นรูปจะผูกกับ Check-in ในขั้นตอนเดียว · กด ✕ ระหว่างอัปโหลดเพื่อยกเลิกรูปนี้</p>
+    </div>
+
+    <!-- A3 -->
+    <div class="c">
+      <span class="tag">[C #31] อัปโหลดไม่สำเร็จ</span>
+      <h2 class="t">เน็ตหลุดหรือ Server ขัดข้อง</h2>
+      <div class="sheet">
+        <div class="prev"><span aria-hidden="true">🌅</span><button class="rm" aria-label="ลบรูป">✕</button></div>
+        <div class="err" role="alert">
+          <b>📸⚠️ อัปโหลดรูปไม่สำเร็จ</b>
+          <p>ยังไม่ได้ Check-in ลองใหม่ หรือ Check-in โดยไม่มีรูป</p>
+          <div class="row"><button class="b2">ไม่ใส่รูป</button><button class="b1">ลองใหม่</button></div>
+        </div>
+        <button class="go" disabled>✓ Check-in</button>
+      </div>
+      <p class="cap">“✓ Check-in” กดไม่ได้จนกว่าจะลองใหม่สำเร็จหรือเลือก “ไม่ใส่รูป” · ลองใหม่ไม่สร้าง Check-in ซ้ำ (E18)</p>
+    </div>
+
+    <!-- A4 -->
+    <div class="c">
+      <span class="tag">[C #31] ไฟล์ใช้ไม่ได้</span>
+      <h2 class="t">ไฟล์ใหญ่หรือผิดชนิด</h2>
+      <div class="sheet">
+        <label class="pick" for="a4-file"><span aria-hidden="true" style="font-size: 28px; line-height: 1">📷</span><b style="font-size: 14px">เพิ่มรูป</b><span style="font-size: 12px; color: #5E5A54">ถ่ายหรือเลือกจากอัลบั้ม (ไม่บังคับ)</span></label>
+        <input id="a4-file" type="file" accept="image/jpeg,image/png,image/webp" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">
+        <div class="err" role="alert">
+          <b>📸⚠️ อัปโหลดรูปไม่สำเร็จ</b>
+          <p>ไฟล์ต้องมีขนาดไม่เกิน 5 MB</p>
+          <p>ยังไม่ได้ Check-in เลือกรูปอื่น หรือ Check-in โดยไม่มีรูป</p>
+          <div class="row"><button class="b2">ไม่ใส่รูป</button><button class="b1">เลือกรูปอื่น</button></div>
+        </div>
+        <button class="go" disabled>✓ Check-in</button>
+      </div>
+      <p class="cap">ข้อความอื่นในช่องเดียวกัน: “รับเฉพาะไฟล์ JPG, PNG และ WebP” · “รูปละเอียดเกินไป (เกิน 25 ล้านพิกเซล) กรุณาย่อรูปก่อน” · รูป HEIC จาก iPhone ถูกแปลงเป็น JPEG ก่อนส่ง</p>
+    </div>
+
+    <!-- A5 -->
+    <div class="c">
+      <span class="tag">[C #31] ครบเพดานวันนี้</span>
+      <h2 class="t">อัปโหลดครบ 30 ครั้งแล้ว</h2>
+      <div class="sheet">
+        <div class="prev"><span aria-hidden="true">🌅</span><button class="rm" aria-label="ลบรูป">✕</button></div>
+        <div class="err" role="alert">
+          <b>📸⚠️ อัปโหลดรูปไม่สำเร็จ</b>
+          <p>อัปโหลดรูปได้ไม่เกิน 30 ครั้งต่อวัน ลองใหม่พรุ่งนี้</p>
+          <p>ยังไม่ได้ Check-in Check-in โดยไม่มีรูปได้</p>
+          <div class="row"><button class="b2">ไม่ใส่รูป</button></div>
+        </div>
+        <button class="go" disabled>✓ Check-in</button>
+      </div>
+      <p class="cap">นับทุกครั้งที่พยายามอัปโหลด รวมการลองใหม่และไฟล์ที่ไม่ผ่าน · “วัน” คือ 00:00–23:59 ตามเวลาไทย (BR-L) · ทางเดียวที่เหลือคือ Check-in โดยไม่มีรูป</p>
+    </div>
+
+    <!-- A6 -->
+    <div class="c">
+      <span class="tag">[C #30] [C #31] หลัง Check-in</span>
+      <h2 class="t">การ์ดวันนี้ พร้อมรูปย่อ</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px; background: #E6F0DD; border-radius: 16px; padding: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px"><b style="color: #2F5A22; font-size: 14px">✅ ทำแล้ว เมื่อ 06:40 น.</b><div class="row" style="gap: 4px"><button class="b2" style="background: transparent; border: 0; padding: 0 8px">✏️ แก้ข้อความ</button><button class="b2" style="background: transparent; border: 0; padding: 0 8px">ยกเลิก</button></div></div>
+        <div style="display: flex; gap: 10px; align-items: flex-start">
+          <button aria-label="ดูรูป Check-in" style="width: 56px; height: 56px; flex: 0 0 auto; border: 0; border-radius: 14px; background: #E9DCC8; font-size: 24px; cursor: pointer">🌅</button>
+          <p style="margin: 0; min-width: 0; font-size: 13px; line-height: 1.5; color: #2B2622">“วิ่งช้า ๆ แต่ไม่หยุด” <span style="color: #6E6A64">· แก้ไขแล้ว</span></p>
+        </div>
+      </div>
+      <p class="cap">ใช้ทั้งการ์ด Club ในหน้า Home และหน้า Club · กดรูปย่อเพื่อดูรูปเต็มจอ (<a href="DailyInteractions.dc.html">Interactions</a>) · เก็บรูปเดียว ใช้เป็นทั้งรูปย่อและรูปเต็ม · Check-in ซ้ำในวันเดียวกันได้ Check-in เดิมกลับมา ไม่ทับรูปเดิม</p>
+    </div>
+
+    <!-- A7 -->
+    <div class="c">
+      <span class="tag">[C #30] แก้ข้อความ</span>
+      <h2 class="t">แก้ได้ตลอด Reaction ยังอยู่</h2>
+      <div class="dlg" role="dialog" aria-label="แก้ข้อความ">
+        <div class="hd"><h3 class="dt">แก้ข้อความ</h3><button class="x" aria-label="ปิด">✕</button></div>
+        <label class="lb" for="a7-msg">💬 ข้อความ <span style="font-weight: 400; color: #6E6A64">(ไม่บังคับ)</span></label>
+        <textarea class="ta" id="a7-msg" rows="2">วิ่งช้า ๆ แต่ไม่หยุด</textarea>
+        <span class="cnt">20/500</span>
+        <p class="cap" style="color: #5E5A54">แก้ข้อความได้ตลอด (Reaction ยังอยู่) · ถ้าจะเปลี่ยนรูปต้องยกเลิก ซึ่งรูป ข้อความ และ Reaction จะหายไปด้วย</p>
+        <div class="row" style="justify-content: flex-end"><button class="b2">ไม่แก้</button><button class="b1">บันทึก</button></div>
+      </div>
+      <p class="cap">ลบข้อความทั้งหมดได้ · บันทึกแล้วขึ้นป้าย “แก้ไขแล้ว” และ Toast “บันทึกแล้ว”</p>
+    </div>
+
+    <!-- A8 -->
+    <div class="c">
+      <span class="tag">[C #30] ยืนยันก่อนยกเลิก</span>
+      <h2 class="t">ยกเลิก Check-in วันนี้</h2>
+      <div class="dlg" role="dialog" aria-label="ยกเลิก Check-in วันนี้ไหม?">
+        <div class="hd"><h3 class="dt">ยกเลิก Check-in วันนี้ไหม?</h3><button class="x" aria-label="ปิด">✕</button></div>
+        <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #2B2622">รูป ข้อความ และ Reaction ของ Check-in นี้จะถูกลบถาวร แล้วจะ Check-in ใหม่ได้ตามปกติ</p>
+        <div class="row" style="justify-content: flex-end"><button class="b2">ไม่ยกเลิก</button><button class="bd">ยกเลิก Check-in</button></div>
+      </div>
+      <p class="cap">โฟกัสเริ่มที่ “ไม่ยกเลิก” · ยกเลิกแล้ว Toast “ยกเลิก Check-in แล้ว” และ Activity “Check-in” เดิมหายจาก Feed โดยไม่แสดงว่ายกเลิก</p>
+    </div>
+
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2400,"height":840}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

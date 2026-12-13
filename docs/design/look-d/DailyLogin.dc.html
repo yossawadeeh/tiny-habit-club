@@ -18,6 +18,9 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
 .in{font:inherit;font-size:15px;color:#1E1B18;background:#F4F3F0;border:1.5px solid transparent;border-radius:16px;min-height:52px;padding:0 16px;box-sizing:border-box;width:100%}
 .lb{font-size:14px;font-weight:700}
 .f{display:flex;flex-direction:column;gap:7px}
+.pw{position:relative}.pw .in{padding-right:52px}
+.eye{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#6E6A64;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.eye:hover{color:#1E1B18}
 </style>
 </helmet>
 <div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 800px; padding: 36px 24px; box-sizing: border-box">
@@ -38,7 +41,7 @@ a{color:#B4561A}a:hover{color:#7A3A0E}
     <h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em">เข้าสู่ระบบ</h1>
     <div role="alert" style="display: flex; gap: 10px; background: #FDF1F0; border-radius: 16px; padding: 12px 14px; font-size: 14px; color: #8A1C12"><span>⚠️</span><span>Email หรือ Password ไม่ถูกต้อง</span></div>
     <div class="f"><label class="lb" for="l-email">Email</label><input class="in" id="l-email" type="email" value="mind@gmail.com"></div>
-    <div class="f"><label class="lb" for="l-pw">Password</label><input class="in" id="l-pw" type="password" value="••••••••"></div>
+    <div class="f"><label class="lb" for="l-pw">Password</label><div class="pw"><input class="in" id="l-pw" type="password" value="••••••••"><button type="button" class="eye" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div></div>
     <span class="mut" style="font-size: 13px">🔑 ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อขอรหัสผ่านชั่วคราว</span>
     <button class="btn">เข้าสู่ระบบ</button>
     <span class="mut" style="font-size: 14px; text-align: center">ยังไม่มีบัญชี? <a href="DailyRegister.dc.html" style="font-weight: 700">สมัครสมาชิก</a></span>

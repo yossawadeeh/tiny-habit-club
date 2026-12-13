@@ -20,7 +20,7 @@ body{margin:0;background:#EDEDEB}
 .pill{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:999px;padding:4px 12px;min-height:34px}
 </style>
 </helmet>
-<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 960px; padding: 36px 24px; box-sizing: border-box">
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 1180px; padding: 36px 24px; box-sizing: border-box">
 <div style="max-width: 1360px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
   <h1 style="margin: 0; font-size: 30px; font-weight: 800">🧩 Interactions</h1>
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start">
@@ -101,11 +101,22 @@ body{margin:0;background:#EDEDEB}
       <div style="display: flex; align-items: center; gap: 10px; background: #FDF6EC; color: #6B4A12; border-radius: 14px; padding: 10px 14px; font-size: 13px; font-weight: 700">📡 กำลังเชื่อมต่อใหม่… ข้อมูลอาจไม่ล่าสุด</div>
       <span class="mut" style="font-size: 13px; line-height: 1.6">แถบนี้แสดงบนสุดของเนื้อหาหน้า Club (ใต้หัวข้อ) ไม่บังปุ่ม Check-in · เชื่อมต่อได้แล้วจะแสดง "✅ เชื่อมต่อแล้ว" 2 วินาทีแล้วหายไป</span>
     </div>
+    <!-- Photo fallback [C #31] -->
+    <div class="c">
+      <span class="tag">ดูรูป · [C #31]</span>
+      <h2 class="t">รูปโหลดไม่ได้</h2>
+      <div style="display: flex; gap: 12px; align-items: center">
+        <span role="img" aria-label="รูป Check-in" style="width: 64px; height: 64px; flex: 0 0 auto; border-radius: 16px; background: #F4F3F0; display: flex; align-items: center; justify-content: center; font-size: 24px">🖼️</span>
+        <span class="mut" style="font-size: 13px; line-height: 1.6">รูปย่อบนการ์ดวันนี้แสดง 🖼️ แทนไอคอนรูปเสีย</span>
+      </div>
+      <span role="img" aria-label="รูป Check-in เต็มจอ" style="min-height: 120px; border-radius: 16px; background: #F4F3F0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; box-sizing: border-box; font-size: 14px; color: #5E5A54">โหลดรูปไม่ได้ ลองปิดแล้วเปิดใหม่อีกครั้ง</span>
+      <span class="mut" style="font-size: 12px; line-height: 1.6">ในหน้าดูรูปเต็มจอ · เกิดเมื่อรูปถูกลบไปแล้ว (ยกเลิก Check-in) หรือผู้เปิดไม่ได้เป็นสมาชิกแล้ว เพราะลิงก์รูปตรวจสิทธิ์ทุกครั้งที่เปิด</span>
+    </div>
   </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
 class Component extends DCLogic { renderVals() { return {}; } }
 </script>
 </body>
