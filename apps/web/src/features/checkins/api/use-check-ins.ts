@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   cancelCheckIn,
   createCheckIn,
@@ -6,6 +6,25 @@ import {
   getTodayCheckIn,
   type CreateCheckInInput,
 } from "./checkins-api";
+
+export const checkInKeys = {
+  all: ["check-ins"] as const,
+  day: (clubId: string) => [...checkInKeys.all, "day", clubId] as const,
+};
+
+/**
+ * Today and yesterday for the backdate bar. Refetched on focus and every
+ * minute so the bar goes away soon after the backdate window ends (BR-C3).
+ */
+export function useCheckInDay(clubId: string) {
+  return useQuery({
+    queryKey: checkInKeys.day(clubId),
+    queryFn: () => getTodayCheckIn(clubId),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
 
 /**
  * The sheet asks the server for "today" each time it opens (not cached), so a

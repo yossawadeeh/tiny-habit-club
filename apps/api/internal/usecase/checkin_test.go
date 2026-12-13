@@ -111,8 +111,8 @@ func TestCheckInDate(t *testing.T) {
 		date string
 		code string
 	}{
-		{"2026-11-25", ""},                     // today, as sent by the sheet
-		{"2026-11-24", "CHECKIN_DATE_INVALID"}, // yesterday arrives with issue 014
+		{"2026-11-25", ""},                           // today, as sent by the sheet
+		{"2026-11-24", "CHECKIN_BACKDATE_TOO_EARLY"}, // yesterday, but before the club started
 		{"2026-11-26", "CHECKIN_DATE_INVALID"},
 		{"25/11/2026", "CHECKIN_DATE_INVALID"},
 	}
@@ -239,11 +239,141 @@ func TestCancelTodayThenCheckInAgain(t *testing.T) {
 	}
 }
 
-func TestCancelYesterdaysCheckInIsClosedForNow(t *testing.T) {
+// BR-C4 [C #32]: any check-in dated yesterday, normal or backdated, can be
+// cancelled until the end of today; two days back it is closed.
+func TestCancelYesterdaysCheckInUntilTheEndOfToday(t *testing.T) {
 	e := newCheckInEnv(t)
-	id := e.checkIn(t, usecase.CreateCheckInInput{})
-	e.clock.Advance(24 * time.Hour)
-	wantCode(t, e.uc.Cancel(context.Background(), 7, e.clubID, id), "CHECKIN_CANCEL_CLOSED")
+	normal := e.checkIn(t, usecase.CreateCheckInInput{})         // Wed 25
+	e.clock.T = time.Date(2026, 11, 26, 16, 59, 59, 0, time.UTC) // Thu 26 23:59:59
+	if err := e.uc.Cancel(context.Background(), 7, e.clubID, normal); err != nil {
+		t.Fatalf("cancel yesterday's normal check-in: %v", err)
+	}
+
+	backdated := e.checkIn(t, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	if err := e.uc.Cancel(context.Background(), 7, e.clubID, backdated); err != nil {
+		t.Fatalf("cancel yesterday's backdated check-in: %v", err)
+	}
+
+	old := e.checkIn(t, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	e.clock.T = time.Date(2026, 11, 26, 17, 0, 0, 0, time.UTC) // Fri 27 00:00:00
+	wantCode(t, e.uc.Cancel(context.Background(), 7, e.clubID, old), "CHECKIN_CANCEL_CLOSED")
+}
+
+// US-6.2 AC1, AC3, BR-C3: yesterday can be checked in until the end of today
+// and is marked as backdated.
+func TestBackdateYesterday(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC) // Thu 26 09:00
+	c, created, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25", Message: "ลืมกด"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !created || c.CheckDate.Format("2006-01-02") != "2026-11-25" || !c.IsBackdated || c.Message == nil {
+		t.Fatalf("created=%v date=%s backdated=%v message=%v", created, c.CheckDate.Format("2006-01-02"), c.IsBackdated, c.Message)
+	}
+	today := e.checkIn(t, usecase.CreateCheckInInput{})
+	if today == c.PublicID {
+		t.Fatal("today's check-in must be a separate row")
+	}
+}
+
+// BR-C1: backdating the same day again returns the first check-in unchanged.
+func TestBackdateTwiceReturnsTheSameCheckIn(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	first := e.checkIn(t, usecase.CreateCheckInInput{Date: "2026-11-25", Message: "ครั้งแรก"})
+	again, created, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25", Message: "ครั้งสอง"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created || again.PublicID != first || *again.Message != "ครั้งแรก" {
+		t.Fatalf("created=%v id=%s message=%q, want the first one unchanged", created, again.PublicID, *again.Message)
+	}
+}
+
+// A normal check-in made yesterday stays normal when yesterday is sent again.
+func TestBackdateOverANormalCheckInKeepsItNormal(t *testing.T) {
+	e := newCheckInEnv(t)
+	first := e.checkIn(t, usecase.CreateCheckInInput{})
+	e.clock.Advance(time.Hour) // Thu 26 00:30
+	again, created, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created || again.PublicID != first || again.IsBackdated {
+		t.Fatalf("created=%v id=%s backdated=%v", created, again.PublicID, again.IsBackdated)
+	}
+}
+
+// US-6.2 AC1 example: on Wednesday Monday is out of reach.
+func TestBackdateTwoDaysAgoIsRejected(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 27, 2, 0, 0, 0, time.UTC) // Fri 27
+	_, _, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	wantCode(t, err, "CHECKIN_DATE_INVALID")
+}
+
+// E3, E19: just after midnight, and a sheet opened before midnight that sends
+// the old date, both land on yesterday.
+func TestBackdateJustAfterMidnightE3(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 25, 17, 0, 1, 0, time.UTC) // Thu 26 00:00:01
+	c, created, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// [C #43]: saved after the day ended, so it is backdated even if the sheet was opened before midnight.
+	if !created || c.CheckDate.Format("2006-01-02") != "2026-11-25" || !c.IsBackdated {
+		t.Fatalf("created=%v date=%s backdated=%v", created, c.CheckDate.Format("2006-01-02"), c.IsBackdated)
+	}
+}
+
+// US-6.2 AC2: not before the club started, nor before the member's latest join.
+func TestBackdateNotBeforeJoining(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC) // Thu 26 09:00
+	e.clubs.addMemberAt(1, 8, e.clock.T)
+
+	_, _, err := e.uc.Create(context.Background(), 8, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	wantCode(t, err, "CHECKIN_BACKDATE_TOO_EARLY")
+
+	e.clock.T = time.Date(2026, 11, 27, 2, 0, 0, 0, time.UTC) // Fri 27
+	if _, _, err := e.uc.Create(context.Background(), 8, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-26"}); err != nil {
+		t.Fatalf("backdate the join day: %v", err)
+	}
+}
+
+// The join day is a Bangkok day: 00:30 on the 26th is 17:30 UTC on the 25th.
+func TestBackdateJoinDayIsTheBangkokDay(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clubs.addMemberAt(1, 8, time.Date(2026, 11, 25, 17, 30, 0, 0, time.UTC))
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	_, _, err := e.uc.Create(context.Background(), 8, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	wantCode(t, err, "CHECKIN_BACKDATE_TOO_EARLY")
+}
+
+// The club page needs yesterday's state for the backdate bar (PRD 6.2).
+func TestTodayTellsWhetherYesterdayCanBeBackdated(t *testing.T) {
+	e := newCheckInEnv(t)
+	got, err := e.uc.Today(context.Background(), 7, e.clubID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Yesterday.Format("2006-01-02") != "2026-11-24" || got.CanBackdate || got.YesterdayCheckIn != nil {
+		t.Fatalf("creation day: yesterday=%s canBackdate=%v checkIn=%v, want 2026-11-24 false nil",
+			got.Yesterday.Format("2006-01-02"), got.CanBackdate, got.YesterdayCheckIn)
+	}
+
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	got, _ = e.uc.Today(context.Background(), 7, e.clubID)
+	if !got.CanBackdate || got.YesterdayCheckIn != nil {
+		t.Fatalf("next day: canBackdate=%v checkIn=%v, want true nil", got.CanBackdate, got.YesterdayCheckIn)
+	}
+	id := e.checkIn(t, usecase.CreateCheckInInput{Date: "2026-11-25"})
+	got, _ = e.uc.Today(context.Background(), 7, e.clubID)
+	if got.YesterdayCheckIn == nil || got.YesterdayCheckIn.PublicID != id || !got.YesterdayCheckIn.IsBackdated {
+		t.Fatalf("after backdating: checkIn=%v, want %s backdated", got.YesterdayCheckIn, id)
+	}
 }
 
 func testConfig(t *testing.T) *config.Config {

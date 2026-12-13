@@ -17,15 +17,21 @@ export interface CheckInDialogProps {
   clubId: string;
   onClose: () => void;
   onChanged: () => void;
+  /**
+   * Check in for this day instead of today (US-6.2, BR-C3): yesterday as the
+   * backdate bar showed it. If the server's yesterday is another day by the
+   * time the sheet opens, the window has passed and the sheet closes.
+   */
+  backdate?: string;
 }
 
 /**
- * "Check-in วันนี้" sheet (Look D DailyCheckin). It asks the server for today
- * when it opens and sends that date back, so the day is the one the member
- * started on (E2, E19). A photo is uploaded as soon as it is picked and sent
+ * "Check-in วันนี้" sheet (Look D DailyCheckin), or "Check-in ย้อนหลัง" for
+ * yesterday. It asks the server for the day when it opens and sends that date
+ * back, so the day is the one the member started on (E2, E19). A photo is uploaded as soon as it is picked and sent
  * as fileId; nothing is saved until "✓ Check-in" (AC1.5, ADR 0004).
  */
-export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps) {
+export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInDialogProps) {
   const today = useTodayCheckIn(clubId);
   const create = useCreateCheckIn(clubId);
   const toast = useToast();
@@ -44,16 +50,23 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
   useEffect(() => {
     loadToday(undefined, {
       onSuccess: (t) => {
-        if (t.checkIn) {
-          // Checked in from another tab or device meanwhile: just refresh.
+        const target = backdate
+          ? {
+              ...t.yesterday,
+              canBackdate: t.yesterday.canBackdate && t.yesterday.date === backdate,
+            }
+          : { date: t.today, canBackdate: true, checkIn: t.checkIn };
+        if (target.checkIn || !target.canBackdate) {
+          // Checked in from another tab or device meanwhile, or the backdate
+          // window has passed: just refresh.
           onChanged();
           onClose();
           return;
         }
-        setDay(t.today);
+        setDay(target.date);
       },
     });
-  }, [loadToday, onChanged, onClose]);
+  }, [loadToday, onChanged, onClose, backdate]);
 
   const onSubmit = handleSubmit(({ message }) => {
     if (!day || create.isPending) return;
@@ -63,14 +76,22 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
         ? { date: day, message, fileId: photo.fileId }
         : { date: day, message },
       {
-        onSuccess: () => {
-          toast.show("Check-in สำเร็จ");
+        onSuccess: (c) => {
+          // Saved after midnight lands on yesterday as backdated ([C #43]): say so.
+          toast.show(c.isBackdated ? "Check-in ย้อนหลังสำเร็จ" : "Check-in สำเร็จ");
           onChanged();
           onClose();
         },
         onError: (err) => {
+          const { code, message: text } = toApiError(err);
           // The photo was used up or removed meanwhile: pick it again.
-          if (toApiError(err).code === "CHECKIN_FILE_INVALID") remove();
+          if (code === "CHECKIN_FILE_INVALID") remove();
+          // The day moved on while the sheet was open: its date is out of reach.
+          if (code === "CHECKIN_DATE_INVALID" || code === "CHECKIN_BACKDATE_TOO_EARLY") {
+            toast.show(text);
+            onChanged();
+            onClose();
+          }
         },
       },
     );
@@ -78,7 +99,7 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
 
   return (
     <Dialog
-      title="Check-in วันนี้"
+      title={backdate ? "Check-in ย้อนหลัง" : "Check-in วันนี้"}
       onClose={onClose}
       description={day ? formatThaiDate(parseAppDate(day)) : null}
     >
@@ -109,7 +130,7 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
             render={({ field }) => (
               <MessageField
                 {...field}
-                placeholder="วันนี้เป็นยังไงบ้าง"
+                placeholder={backdate ? "เมื่อวานเป็นยังไงบ้าง" : "วันนี้เป็นยังไงบ้าง"}
                 error={errors.message?.message}
               />
             )}

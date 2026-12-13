@@ -50,7 +50,7 @@ func (f *fakeClubs) CreateForOwner(_ context.Context, c *models.Club, g *models.
 }
 
 func (f *fakeClubs) summary(c *models.Club, m *models.ClubMember, today time.Time) composeModel.ClubSummary {
-	s := composeModel.ClubSummary{Club: *c, Role: m.Role, Today: today}
+	s := composeModel.ClubSummary{Club: *c, Role: m.Role, JoinedAt: m.JoinedAt, Today: today}
 	for _, x := range f.members {
 		if x.ClubID == c.ID && x.LeftAt == nil {
 			s.MemberCount++
@@ -131,6 +131,12 @@ func (f *fakeClubs) addMember(clubID, userID uint) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.members = append(f.members, &models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: time.Now()})
+}
+
+func (f *fakeClubs) addMemberAt(clubID, userID uint, at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.members = append(f.members, &models.ClubMember{ClubID: clubID, UserID: userID, Role: models.RoleMember, JoinedAt: at})
 }
 
 func (f *fakeClubs) FindByInviteToken(_ context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {

@@ -26,12 +26,21 @@ func (h *CheckInHandler) Today(c *engine.Context) {
 		response.Fail(c, err)
 		return
 	}
-	out := responseForm.TodayCheckInResponse{Today: t.Today.Format(dateLayout)}
-	if t.CheckIn != nil {
-		r := ToCheckInResponse(t.CheckIn)
-		out.CheckIn = &r
+	out := responseForm.TodayCheckInResponse{
+		Today: t.Today.Format(dateLayout), CheckIn: optionalCheckIn(t.CheckIn),
+		Yesterday: responseForm.YesterdayResponse{
+			Date: t.Yesterday.Format(dateLayout), CanBackdate: t.CanBackdate, CheckIn: optionalCheckIn(t.YesterdayCheckIn),
+		},
 	}
 	response.OK(c, out)
+}
+
+func optionalCheckIn(ci *models.CheckIn) *responseForm.CheckInResponse {
+	if ci == nil {
+		return nil
+	}
+	r := ToCheckInResponse(ci)
+	return &r
 }
 
 // Create answers 201 for a new check-in and 200 with the same check-in when

@@ -73,10 +73,11 @@ func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today tim
 func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string, userID uint, today time.Time) (*composeModel.ClubSummary, error) {
 	var row struct {
 		models.Club
-		Role string
+		Role     string
+		JoinedAt time.Time
 	}
 	err := r.db.Conn(ctx).Table("clubs").
-		Select("clubs.*, club_members.role").
+		Select("clubs.*, club_members.role, club_members.joined_at").
 		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
 		Where("clubs.public_id = ? AND club_members.user_id = ?", clubPublicID, userID).
 		Take(&row).Error
@@ -87,6 +88,7 @@ func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string,
 	if err != nil {
 		return nil, err
 	}
+	s.JoinedAt = row.JoinedAt
 	return &s, nil
 }
 

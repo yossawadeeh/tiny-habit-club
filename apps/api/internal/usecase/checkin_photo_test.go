@@ -120,6 +120,17 @@ func TestCheckInWithPhoto(t *testing.T) {
 	}
 }
 
+// US-6.2 AC3.1: a backdated check-in takes a photo like any other.
+func TestBackdateWithPhoto(t *testing.T) {
+	e := newCheckInEnv(t)
+	e.clock.T = time.Date(2026, 11, 26, 2, 0, 0, 0, time.UTC)
+	fileID := e.upload(t, 7)
+	c, created, err := e.uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{Date: "2026-11-25", FileID: fileID})
+	if err != nil || !created || c.FileID == nil || !c.IsBackdated {
+		t.Fatalf("created=%v err=%v fileID=%v backdated=%v", created, err, c.FileID, c.IsBackdated)
+	}
+}
+
 func TestCheckInPhotoMustBeMyOwnUnusedFile(t *testing.T) {
 	e := newCheckInEnv(t)
 	ctx := context.Background()
