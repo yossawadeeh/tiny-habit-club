@@ -15,6 +15,7 @@ const done: CheckIn = {
   date: "2026-11-25",
   message: "5 กม. เหนื่อยมาก 😂",
   isBackdated: false,
+  hasPhoto: false,
   editedAt: null,
   createdAt: "2026-11-24T23:58:00Z", // 06:58 in Bangkok
 };

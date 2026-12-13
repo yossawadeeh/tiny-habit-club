@@ -69,6 +69,14 @@ func (f *fakeRateLimits) CountSince(_ context.Context, userID uint, action strin
 	return n, nil
 }
 
+func (f *fakeRateLimits) Consume(ctx context.Context, userID uint, action string, since time.Time, limit int64, at time.Time) (bool, error) {
+	n, _ := f.CountSince(ctx, userID, action, since)
+	if n >= limit {
+		return false, nil
+	}
+	return true, f.Record(ctx, userID, action, at)
+}
+
 // fakeStorage keeps objects in memory.
 type fakeStorage struct {
 	mu      sync.Mutex

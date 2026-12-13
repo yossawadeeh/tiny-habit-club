@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
 	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/shared/utils"
@@ -13,8 +15,12 @@ import (
 
 type checkInEnv struct {
 	uc       usecase.CheckInUsecase
+	fileUC   usecase.FileUsecase
+	clubUC   usecase.ClubUsecase
 	clubs    *fakeClubs
 	checkIns *fakeCheckIns
+	files    *fakeFiles
+	storage  *fakeStorage
 	clock    *utils.FixedClock
 	clubID   string
 	ownerID  uint
@@ -30,8 +36,10 @@ func newCheckInEnv(t *testing.T) *checkInEnv {
 		t.Fatal(err)
 	}
 	cfg := testConfig(t)
-	e := &checkInEnv{clubs: ce.clubs, checkIns: newFakeCheckIns(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
-	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.clock)
+	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
+	e.files = newFakeFiles(e.checkIns)
+	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.files, e.storage, e.clock, zap.NewNop())
+	e.fileUC = usecase.NewFileUsecase(cfg, e.files, newFakeRateLimits(), e.storage, e.clock, zap.NewNop())
 	return e
 }
 

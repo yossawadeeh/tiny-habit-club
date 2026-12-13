@@ -8,8 +8,10 @@ import { useToast } from "@/components/toast";
 import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
 import { toApiError } from "@/service/api-error";
 import { useCreateCheckIn, useTodayCheckIn } from "../api/use-check-ins";
+import { usePhotoAttachment } from "../hooks/use-photo-attachment";
 import { checkInMessageSchema, type CheckInMessageForm } from "../utils/check-in-schema";
 import { MessageField } from "./message-field";
+import { PhotoPicker } from "./photo-picker";
 
 export interface CheckInDialogProps {
   clubId: string;
@@ -20,13 +22,15 @@ export interface CheckInDialogProps {
 /**
  * "Check-in วันนี้" sheet (Look D DailyCheckin). It asks the server for today
  * when it opens and sends that date back, so the day is the one the member
- * started on (E2, E19). The photo arrives with issue 013.
+ * started on (E2, E19). A photo is uploaded as soon as it is picked and sent
+ * as fileId; nothing is saved until "✓ Check-in" (AC1.5, ADR 0004).
  */
 export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps) {
   const today = useTodayCheckIn(clubId);
   const create = useCreateCheckIn(clubId);
   const toast = useToast();
   const [day, setDay] = useState<string | null>(null);
+  const { photo, pick, retry, remove } = usePhotoAttachment();
   const {
     control,
     handleSubmit,
@@ -53,13 +57,20 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
 
   const onSubmit = handleSubmit(({ message }) => {
     if (!day || create.isPending) return;
+    if (photo.status === "uploading" || photo.status === "failed") return;
     create.mutate(
-      { date: day, message },
+      photo.status === "ready"
+        ? { date: day, message, fileId: photo.fileId }
+        : { date: day, message },
       {
         onSuccess: () => {
           toast.show("Check-in สำเร็จ");
           onChanged();
           onClose();
+        },
+        onError: (err) => {
+          // The photo was used up or removed meanwhile: pick it again.
+          if (toApiError(err).code === "CHECKIN_FILE_INVALID") remove();
         },
       },
     );
@@ -91,6 +102,7 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
         </div>
       ) : (
         <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-4">
+          <PhotoPicker photo={photo} onPick={pick} onRetry={retry} onRemove={remove} />
           <Controller
             control={control}
             name="message"
@@ -110,8 +122,13 @@ export function CheckInDialog({ clubId, onClose, onChanged }: CheckInDialogProps
               ⚠️ {toApiError(create.error).message}
             </p>
           ) : null}
-          <Button type="submit" size="lg" block disabled={create.isPending}>
-            ✓ Check-in
+          <Button
+            type="submit"
+            size="lg"
+            block
+            disabled={create.isPending || photo.status === "uploading" || photo.status === "failed"}
+          >
+            {photo.status === "uploading" ? "กำลังอัปโหลดรูป…" : "✓ Check-in"}
           </Button>
         </form>
       )}

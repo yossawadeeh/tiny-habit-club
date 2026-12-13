@@ -21,10 +21,11 @@ prd: [US-7.1, US-3.3, BR-G4, E16]
 - [ ] เรียงการ์ด Home: Club ที่เสี่ยงไม่ถึงเป้าก่อน ตามด้วยที่วันนี้ยังไม่ Check-in (US-3.3 AC3)
 - [ ] UI การ์ด "วันนี้ของ Club" และกล่อง "🎯 เป้าของรอบนี้" (หัวข้อเปลี่ยนตามประเภท) ตาม Look D (`DailyClub`, `DailyClubMember`, `DailyMobileClub`) และการ์ด Home ตาม `DailyHome`
 - [ ] ใช้ได้ดีที่ 30 คน (เลื่อนในกล่อง) และบนมือถือ
+- [ ] Thumbnail รูป Check-in ของแต่ละคนในรายการ "ทำแล้ว" กดแล้วเปิดรูปเต็ม (US-6.1 AC1.7 ส่วนที่ค้างจาก 013) ใช้ `hasPhoto` + route รูปที่ตรวจสิทธิ์ของ 013 (ย้าย `CheckInPhotoImage`/`PhotoViewer` ไป `src/components` ถ้าต้องใช้ข้าม feature)
 
 ## Acceptance Criteria
 
-- [ ] US-7.1 AC1–AC3, AC5, AC6 (AC4 Real-time มาใน F9; ตอนนี้ refetch หลัง Check-in/ยกเลิกของตัวเอง)
+- [ ] US-6.1 AC1.7 (สถานะวันนี้) · US-7.1 AC1–AC3, AC5, AC6 (AC4 Real-time มาใน F9; ตอนนี้ refetch หลัง Check-in/ยกเลิกของตัวเอง)
 - [ ] US-3.3 AC1–AC4
 - [ ] API ใช้ query จำนวนคงที่ ไม่ทำ query ต่อสมาชิก (30 คน)
 

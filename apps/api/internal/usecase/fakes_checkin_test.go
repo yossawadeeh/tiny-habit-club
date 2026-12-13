@@ -14,6 +14,7 @@ type fakeCheckIns struct {
 	mu     sync.Mutex
 	nextID uint
 	rows   []*models.CheckIn
+	files  *fakeFiles // set by newFakeFiles
 }
 
 func newFakeCheckIns() *fakeCheckIns { return &fakeCheckIns{} }
@@ -27,6 +28,11 @@ func (f *fakeCheckIns) CreateOnce(_ context.Context, c *models.CheckIn) (*models
 		if r.ClubID == c.ClubID && r.UserID == c.UserID && sameDay(r.CheckDate, c.CheckDate) {
 			cp := *r
 			return &cp, false, nil
+		}
+	}
+	for _, r := range f.rows {
+		if c.FileID != nil && r.FileID != nil && *r.FileID == *c.FileID {
+			return nil, false, repository.ErrDuplicate
 		}
 	}
 	f.nextID++
@@ -71,17 +77,36 @@ func (f *fakeCheckIns) UpdateMessage(_ context.Context, id uint, message *string
 	return nil
 }
 
-func (f *fakeCheckIns) Delete(_ context.Context, id uint) error {
+func (f *fakeCheckIns) Delete(ctx context.Context, c *models.CheckIn) (*string, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	kept := f.rows[:0]
 	for _, r := range f.rows {
-		if r.ID != id {
+		if r.ID != c.ID {
 			kept = append(kept, r)
 		}
 	}
 	f.rows = kept
-	return nil
+	f.mu.Unlock()
+	if c.FileID == nil {
+		return nil, nil
+	}
+	file, err := f.files.FindByID(ctx, *c.FileID)
+	if err != nil {
+		return nil, err
+	}
+	_ = f.files.Delete(ctx, file.ID)
+	return &file.StorageKey, nil
+}
+
+func (f *fakeCheckIns) usesFile(fileID uint) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, r := range f.rows {
+		if r.FileID != nil && *r.FileID == fileID {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *fakeCheckIns) count() int {

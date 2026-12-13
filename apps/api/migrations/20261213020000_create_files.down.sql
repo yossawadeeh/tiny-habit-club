@@ -1,0 +1,2 @@
+ALTER TABLE check_ins DROP COLUMN IF EXISTS file_id;
+DROP TABLE IF EXISTS files;

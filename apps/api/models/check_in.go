@@ -11,6 +11,7 @@ type CheckIn struct {
 	CheckDate   time.Time `gorm:"type:date"`
 	Message     *string
 	IsBackdated bool
+	FileID      *uint // the photo, if any (US-6.1 AC1)
 	EditedAt    *time.Time
 	CreatedAt   time.Time
 }

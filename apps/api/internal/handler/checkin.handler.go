@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"net/http"
 	"time"
 
 	"tiny-habit-club/api/internal/domain/requestForm"
@@ -43,7 +44,7 @@ func (h *CheckInHandler) Create(c *engine.Context) {
 	}
 	p, _ := middlewares.PrincipalFrom(c)
 	ci, created, err := h.uc.Create(c.Request.Context(), p.UserID, c.Param("clubId"),
-		usecase.CreateCheckInInput{Date: req.Date, Message: req.Message})
+		usecase.CreateCheckInInput{Date: req.Date, Message: req.Message, FileID: req.FileID})
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -79,11 +80,25 @@ func (h *CheckInHandler) Cancel(c *engine.Context) {
 	response.OK(c, nil)
 }
 
+// Photo checks membership on every request and redirects to a presigned URL
+// that expires a minute later (AC1.6, E20, ADR 0004). no-store keeps the
+// redirect itself out of caches.
+func (h *CheckInHandler) Photo(c *engine.Context) {
+	p, _ := middlewares.PrincipalFrom(c)
+	url, err := h.uc.PhotoURL(c.Request.Context(), p.UserID, c.Param("clubId"), c.Param("checkInId"))
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Redirect(http.StatusFound, url)
+}
+
 // ToCheckInResponse maps a check-in to its public shape.
 func ToCheckInResponse(ci *models.CheckIn) responseForm.CheckInResponse {
 	out := responseForm.CheckInResponse{
 		ID: ci.PublicID, Date: ci.CheckDate.Format(dateLayout), Message: ci.Message,
-		IsBackdated: ci.IsBackdated, CreatedAt: ci.CreatedAt.Format(time.RFC3339),
+		IsBackdated: ci.IsBackdated, HasPhoto: ci.FileID != nil, CreatedAt: ci.CreatedAt.Format(time.RFC3339),
 	}
 	if ci.EditedAt != nil {
 		s := ci.EditedAt.Format(time.RFC3339)
