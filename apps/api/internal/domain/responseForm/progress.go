@@ -3,7 +3,9 @@ package responseForm
 // StreakResponse: consecutive periods reached (BR-S). The unit follows goalType
 // (daily = วัน, weekly = สัปดาห์, monthly = เดือน, US-7.2 AC1).
 type StreakResponse struct {
-	Current  int    `json:"current" example:"5"`
+	Current int `json:"current" example:"5"`
+	// Longest since the latest join, same unit (US-7.2 AC2).
+	Longest  int    `json:"longest" example:"7"`
 	GoalType string `json:"goalType" enums:"daily,weekly,monthly" example:"weekly"`
 }
 
@@ -56,4 +58,56 @@ type ClubProgressResponse struct {
 	NotCheckedIn []MemberResponse          `json:"notCheckedIn"`
 	// Members: most check-ins still missing first, then by name ([C #33]).
 	Members []MemberProgressResponse `json:"members"`
+	// LongestStreak is "Streak ยาวที่สุดใน Club" (US-7.2 AC5); null when no
+	// current member has a streak yet ([C #34]).
+	LongestStreak *ClubLongestStreakResponse `json:"longestStreak"`
+}
+
+// ClubLongestStreakResponse: the current member with the longest streak; on
+// a tie whoever reached it first (US-7.2 AC5).
+type ClubLongestStreakResponse struct {
+	Member   MemberResponse `json:"member"`
+	Longest  int            `json:"longest" example:"9"`
+	GoalType string         `json:"goalType" enums:"daily,weekly,monthly" example:"weekly"`
+}
+
+// HistoryDayResponse is one day of the history calendar (US-7.2 AC3).
+type HistoryDayResponse struct {
+	Date string `json:"date" example:"2026-11-24"`
+	// State: checked_in ✅, backdated ↩, today ⏳, not_member ➖ (before the
+	// club, before joining or between leaving and rejoining, E13/E16),
+	// missed (a member, no check-in), future.
+	State   string           `json:"state" enums:"checked_in,backdated,today,not_member,missed,future" example:"checked_in"`
+	CheckIn *CheckInResponse `json:"checkIn"`
+}
+
+// HistoryPeriodResponse is one goal period overlapping the month, judged by
+// its own goal (US-7.2 AC3.1).
+type HistoryPeriodResponse struct {
+	GoalType string `json:"goalType" enums:"daily,weekly,monthly" example:"weekly"`
+	Start    string `json:"start" example:"2026-11-22"`
+	End      string `json:"end" example:"2026-11-28"`
+	Count    int    `json:"count" example:"1"`
+	// Target is prorated in a partial period (BR-G5).
+	Target  int  `json:"target" example:"3"`
+	Partial bool `json:"partial"`
+	Reached bool `json:"reached"`
+	// Status (BR-G3): active (in progress), closing (over, the last day can
+	// still be backdated today), met, missed.
+	Status string `json:"status" enums:"active,closing,met,missed" example:"active"`
+}
+
+// MemberHistoryResponse is a member's calendar for one month (US-7.2 AC3–AC4).
+type MemberHistoryResponse struct {
+	Member MemberResponse `json:"member"`
+	Today  string         `json:"today" example:"2026-11-25"`
+	Month  string         `json:"month" example:"2026-11"`
+	// FirstMonth..LastMonth is the range the calendar can move in: from the
+	// club's start or the member's first join, to this month.
+	FirstMonth string                  `json:"firstMonth" example:"2026-10"`
+	LastMonth  string                  `json:"lastMonth" example:"2026-11"`
+	Days       []HistoryDayResponse    `json:"days"`
+	Periods    []HistoryPeriodResponse `json:"periods"`
+	// Streak is since the latest join (BR-S4, E13).
+	Streak StreakResponse `json:"streak"`
 }

@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"regexp"
 	"sort"
 	"time"
 
@@ -16,6 +17,15 @@ import (
 	"tiny-habit-club/api/shared/utils"
 	"tiny-habit-club/api/third-party/storage"
 )
+
+var (
+	ErrHistoryMonthInvalid = apperror.BadRequest("HISTORY_MONTH_INVALID", "ดูประวัติของเดือนนี้ไม่ได้")
+	// ErrHistoryMemberNotFound has the same code as membership's
+	// ErrMemberNotFound (issue 025): the member isn't (or no longer) in the club.
+	ErrHistoryMemberNotFound = apperror.NotFound("MEMBER_NOT_FOUND", "ไม่พบสมาชิกคนนี้ใน Club")
+)
+
+var monthPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}$`)
 
 type progressUsecase struct {
 	cfg      *config.Config
@@ -114,6 +124,122 @@ func (u *progressUsecase) ClubToday(ctx context.Context, userID uint, clubPublic
 		return out.CheckedIn[i].TodayCheckIn.CreatedAt.Before(out.CheckedIn[j].TodayCheckIn.CreatedAt)
 	})
 	sort.SliceStable(out.NotCheckedIn, func(i, j int) bool { return nameLess(out.NotCheckedIn[i], out.NotCheckedIn[j]) })
+	out.Longest = longestStreak(out.Members, nameLess)
+	return out, nil
+}
+
+// longestStreak is US-7.2 AC5 among the members given (active ones only):
+// the highest longest streak, on a tie whoever reached it first, then by
+// name. Nil when nobody has one ([C #34]).
+func longestStreak(members []MemberProgress, nameLess func(a, b MemberProgress) bool) *MemberProgress {
+	var best *MemberProgress
+	for i := range members {
+		m := &members[i]
+		s := m.Progress.Streak
+		if s.Longest == 0 {
+			continue
+		}
+		if best == nil {
+			best = m
+			continue
+		}
+		b := best.Progress.Streak
+		switch {
+		case s.Longest != b.Longest:
+			if s.Longest > b.Longest {
+				best = m
+			}
+		case s.LongestReachedOn != nil && b.LongestReachedOn != nil && !s.LongestReachedOn.Equal(*b.LongestReachedOn):
+			if s.LongestReachedOn.Before(*b.LongestReachedOn) {
+				best = m
+			}
+		case nameLess(*m, *best):
+			best = m
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	cp := *best
+	return &cp
+}
+
+func (u *progressUsecase) MemberHistory(ctx context.Context, userID uint, clubPublicID, memberPublicID, month string) (*MemberHistory, error) {
+	loc := u.cfg.Location
+	today := utils.Today(u.clock, loc)
+	club, err := u.clubs.FindForMember(ctx, clubPublicID, userID, today)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrClubNotFound
+	}
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, loc)
+	monthStart := thisMonth
+	if month != "" {
+		if !monthPattern.MatchString(month) {
+			return nil, ErrHistoryMonthInvalid
+		}
+		if monthStart, err = time.ParseInLocation("2006-01", month, loc); err != nil {
+			return nil, ErrHistoryMonthInvalid
+		}
+	}
+	if monthStart.After(thisMonth) {
+		return nil, ErrHistoryMonthInvalid
+	}
+
+	member, err := u.progress.Memberships(ctx, club.Club.ID, memberPublicID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrHistoryMemberNotFound
+	}
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if member.Active() == nil {
+		return nil, ErrHistoryMemberNotFound
+	}
+	ids := []uint{club.Club.ID}
+	goals, err := u.progress.Goals(ctx, ids)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	// Every check-in since the first join: the streak needs the latest join
+	// onward, the calendar keeps the days before a rejoin (E13).
+	since := utils.DateIn(member.Joins[0].JoinedAt, loc)
+	checkIns, err := u.progress.CheckIns(ctx, ids, []uint{member.UserID}, since)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	in := utils.HistoryInput{
+		Goals: goalChanges(goals[club.Club.ID]), Month: monthStart, Today: today, Location: loc,
+		CheckIns: make([]utils.HistoryCheckIn, len(checkIns)),
+	}
+	for _, j := range member.Joins {
+		in.Memberships = append(in.Memberships, utils.Membership{JoinedAt: j.JoinedAt, LeftAt: j.LeftAt})
+	}
+	out := &MemberHistory{
+		Member: *member, IsMe: member.UserID == userID, Today: today, Month: monthStart,
+		CheckIns: map[string]*models.CheckIn{},
+	}
+	nextMonth := monthStart.AddDate(0, 1, 0).Format(dateLayout)
+	for i, c := range checkIns {
+		in.CheckIns[i] = utils.HistoryCheckIn{Day: c.CheckDate, Backdated: c.IsBackdated}
+		if day := c.CheckDate.Format(dateLayout); day >= monthStart.Format(dateLayout) && day < nextMonth {
+			out.CheckIns[day] = &checkIns[i]
+		}
+	}
+	out.History = utils.MonthHistory(in)
+	if monthStart.Before(out.History.FirstMonth) {
+		return nil, ErrHistoryMonthInvalid
+	}
+	if member.AvatarKey != nil {
+		url, err := u.storage.PresignGet(ctx, *member.AvatarKey, AvatarURLTTL)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		out.AvatarURL = &url
+	}
 	return out, nil
 }
 

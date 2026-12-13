@@ -76,3 +76,32 @@ func (r *progressRepository) CheckedInCounts(ctx context.Context, clubIDs []uint
 	}
 	return out, nil
 }
+
+func (r *progressRepository) Memberships(ctx context.Context, clubID uint, userPublicID string) (*composeModel.MemberJoins, error) {
+	var rows []struct {
+		models.ClubMember
+		PublicID    string
+		DisplayName string
+		AvatarKey   *string
+	}
+	err := r.db.Conn(ctx).Table("club_members").
+		Select("club_members.*, users.public_id, users.display_name, users.avatar_key").
+		Joins("JOIN users ON users.id = club_members.user_id").
+		Where("club_members.club_id = ? AND users.public_id = ?", clubID, userPublicID).
+		Order("club_members.joined_at, club_members.id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, ErrNotFound
+	}
+	out := &composeModel.MemberJoins{
+		UserID: rows[0].UserID, PublicID: rows[0].PublicID,
+		DisplayName: rows[0].DisplayName, AvatarKey: rows[0].AvatarKey,
+	}
+	for _, row := range rows {
+		out.Joins = append(out.Joins, row.ClubMember)
+	}
+	return out, nil
+}

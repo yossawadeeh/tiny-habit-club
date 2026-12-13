@@ -33,6 +33,10 @@ type ClubProgress struct {
 	// CheckedIn: in the order they checked in today. NotCheckedIn: by name.
 	CheckedIn    []MemberProgress
 	NotCheckedIn []MemberProgress
+	// Longest is "Streak ยาวที่สุดใน Club" (US-7.2 AC5): the current member
+	// with the highest longest streak, on a tie whoever reached it first. Nil
+	// when nobody has a streak yet ([C #34]).
+	Longest *MemberProgress
 }
 
 // HomeClub is one card on Home (US-3.3 AC1).
@@ -40,6 +44,19 @@ type HomeClub struct {
 	Club           composeModel.ClubSummary
 	Mine           utils.Progress
 	CheckedInCount int // active members who checked in today
+}
+
+// MemberHistory is one member's calendar for one month (US-7.2 AC3–AC4).
+type MemberHistory struct {
+	Member    composeModel.MemberJoins
+	AvatarURL *string
+	IsMe      bool
+	Today     time.Time
+	Month     time.Time // first day of the month shown
+	History   utils.History
+	// CheckIns in the month by day ("2006-01-02"): the calendar shows the
+	// time, and my own yesterday's can be cancelled from it ([C #42]).
+	CheckIns map[string]*models.CheckIn
 }
 
 // ProgressUsecase is F7 for the club page and Home.
@@ -50,4 +67,9 @@ type ProgressUsecase interface {
 	// Home returns my clubs, at risk first, then not checked in today, then
 	// the rest, each group in the order the clubs were created (US-3.3 AC3).
 	Home(ctx context.Context, userID uint) ([]HomeClub, error)
+	// MemberHistory: the viewer must be an active member (CLUB_NOT_FOUND) and
+	// so must the member shown (MEMBER_NOT_FOUND, AC5 hides who left). month
+	// is "YYYY-MM" from the club's start or the member's first join up to this
+	// month; "" is this month. A fixed number of queries.
+	MemberHistory(ctx context.Context, userID uint, clubPublicID, memberPublicID, month string) (*MemberHistory, error)
 }

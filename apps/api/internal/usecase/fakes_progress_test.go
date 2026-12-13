@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/models/composeModel"
 )
@@ -81,5 +82,30 @@ func (f *fakeProgress) CheckedInCounts(ctx context.Context, clubIDs []uint, day 
 		}
 		f.checkIns.mu.Unlock()
 	}
+	return out, nil
+}
+
+func (f *fakeProgress) Memberships(_ context.Context, clubID uint, userPublicID string) (*composeModel.MemberJoins, error) {
+	var user *models.User
+	for _, u := range f.users.byID {
+		if u.PublicID == userPublicID {
+			user = u
+		}
+	}
+	if user == nil {
+		return nil, repository.ErrNotFound
+	}
+	f.clubs.mu.Lock()
+	defer f.clubs.mu.Unlock()
+	out := &composeModel.MemberJoins{UserID: user.ID, PublicID: user.PublicID, DisplayName: user.DisplayName, AvatarKey: user.AvatarKey}
+	for _, m := range f.clubs.members {
+		if m.ClubID == clubID && m.UserID == user.ID {
+			out.Joins = append(out.Joins, *m)
+		}
+	}
+	if len(out.Joins) == 0 {
+		return nil, repository.ErrNotFound
+	}
+	sort.SliceStable(out.Joins, func(i, j int) bool { return out.Joins[i].JoinedAt.Before(out.Joins[j].JoinedAt) })
 	return out, nil
 }
