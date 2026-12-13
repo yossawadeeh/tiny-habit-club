@@ -10,6 +10,7 @@ import { ClubPage } from "@/pages/club-page";
 import { ClubSettingsPage } from "@/pages/club-settings-page";
 import { HomePage } from "@/pages/home-page";
 import { JoinPage } from "@/pages/join-page";
+import { LandingPage } from "@/pages/landing-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { LoginPage } from "@/pages/login-page";
@@ -32,12 +33,9 @@ export function App() {
 export function AppRoutes() {
   return (
     <Routes>
-      {/* public */}
-      <Route path="/" element={<PublicShell />}>
-        <Route
-          index
-          element={<PagePlaceholder title="Tiny Habit Club" issue="Landing (สัปดาห์ 5–6)" />}
-        />
+      {/* public — Landing has its own full-width frame (Look D), the rest share PublicShell */}
+      <Route path="/" element={<LandingPage />} />
+      <Route element={<PublicShell />}>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="join/:token" element={<JoinPage />} />
