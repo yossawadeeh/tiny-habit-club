@@ -95,3 +95,33 @@ export async function resetInvite(id: string): Promise<Club> {
 export async function leaveClub(id: string): Promise<void> {
   await api.post(`/clubs/${encodeURIComponent(id)}/leave`);
 }
+
+/** An active member as the settings list shows them (US-5.2). */
+export interface Member {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: "owner" | "member";
+  /** Day of the latest join, "YYYY-MM-DD" in the server timezone (BR-T). */
+  joinedOn: string;
+  isMe: boolean;
+}
+
+/** Active members, owner first then by join. */
+export async function listMembers(id: string): Promise<Member[]> {
+  const res = await api.get<ItemsEnvelope<Member>>(`/clubs/${encodeURIComponent(id)}/members`);
+  return res.data.data.items;
+}
+
+/** Owner removes a member; resetInvite also issues a new link (US-5.2 AC4). */
+export async function removeMember(
+  id: string,
+  userId: string,
+  resetInvite: boolean,
+): Promise<Club> {
+  const res = await api.delete<ItemEnvelope<Club>>(
+    `/clubs/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
+    { params: { resetInvite } },
+  );
+  return res.data.data.item;
+}
