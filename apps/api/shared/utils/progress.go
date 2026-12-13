@@ -10,6 +10,14 @@ type GoalChange struct {
 }
 
 // ProgressInput is everything ComputeProgress needs for one member of one club.
+//
+// Goal EffectiveFrom dates and CheckIns are calendar days (DATE columns): only
+// their year/month/day is used, whatever location they carry (pgx returns
+// UTC midnight). MemberSince must be the instant of the latest join
+// (joined_at), never a DATE such as the club's start_date: the club's start is
+// already the first goal's EffectiveFrom, and the engine starts at the later
+// of the two. Today must be an instant or midnight in Location (utils.Today).
+// Both are read in Location.
 type ProgressInput struct {
 	Goals       []GoalChange
 	MemberSince time.Time
@@ -78,8 +86,9 @@ type Progress struct {
 // streaks from history alone (BR-S5): nothing is stored, so a backdated or
 // cancelled check-in is reflected the next time this runs.
 //
-// Periods start at MemberSince (the later of the club's start and the
-// member's latest join, BR-S4) and run up to the period containing Today.
+// Periods start at the later of the first goal's EffectiveFrom (the club's
+// start) and MemberSince (the latest join, BR-S4), and run up to the period
+// containing Today.
 // Goal changes whose EffectiveFrom is after Today (pending, US-3.2 AC2) are
 // ignored. All times are reduced to calendar days in Location (BR-T).
 func ComputeProgress(in ProgressInput) Progress {
@@ -104,7 +113,7 @@ func ComputeProgress(in ProgressInput) Progress {
 
 	checked := make(map[time.Time]bool, len(in.CheckIns))
 	for _, c := range in.CheckIns {
-		day := DateIn(c, loc)
+		day := calendarDay(c, loc)
 		if !day.Before(since) && !day.After(today) {
 			checked[day] = true
 		}
@@ -148,7 +157,7 @@ func ComputeProgress(in ProgressInput) Progress {
 func normalizeGoals(in []GoalChange, loc *time.Location) []GoalChange {
 	goals := make([]GoalChange, 0, len(in))
 	for _, g := range in {
-		g.EffectiveFrom = DateIn(g.EffectiveFrom, loc)
+		g.EffectiveFrom = calendarDay(g.EffectiveFrom, loc)
 		goals = append(goals, g)
 	}
 	// Stable insertion sort: histories are a handful of rows.
@@ -242,8 +251,10 @@ func badgeFor(p Period, daysLeft, missing int, checkedInToday bool) Badge {
 
 // streaks is BR-S1–S6. Periods are grouped into runs of the same goal type: a
 // type change starts a new streak at 0 and the old one becomes history. A
-// reached period counts at once, even if still active or closing; only a
-// decided miss breaks the streak.
+// reached period counts at once, even if still active or closing. The active
+// period never breaks the streak (BR-S2), but an unreached one that is over
+// does, even while it can still be backdated ([C #41]): the streak counts only
+// periods that really are consecutive, and backdating rebuilds it (BR-S5).
 func streaks(periods []Period) (current Streak, past []Streak) {
 	var s Streak
 	run := 0
@@ -263,12 +274,18 @@ func streaks(periods []Period) (current Streak, past []Streak) {
 				s.Longest = run
 				s.LongestReachedOn = p.ReachedOn
 			}
-		case p.Status == PeriodMissed:
+		case p.Status == PeriodMissed, p.Status == PeriodClosing:
 			run = 0
 		}
 	}
 	s.Current = run
 	return s, past
+}
+
+// calendarDay is the date written in t (its own year/month/day) as midnight in loc.
+func calendarDay(t time.Time, loc *time.Location) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
 // daysBetween counts calendar days from a to b (both midnights in one location).

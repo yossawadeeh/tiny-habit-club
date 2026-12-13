@@ -151,8 +151,8 @@ func TestProgressClosingPeriodBRG3(t *testing.T) {
 		if prev.Status != PeriodClosing || prev.Reached {
 			t.Fatalf("week of 11-22: status=%q reached=%v, want closing and not reached", prev.Status, prev.Reached)
 		}
-		if p.Streak.Current != 5 {
-			t.Errorf("Streak = %d, want 5 (a closing period does not break it)", p.Streak.Current)
+		if p.Streak.Current != 0 || p.Streak.Longest != 5 {
+			t.Errorf("Streak current=%d longest=%d, want 0 and 5 (an unreached closing period breaks it until backdated, [C #41])", p.Streak.Current, p.Streak.Longest)
 		}
 	})
 
@@ -375,12 +375,13 @@ func TestProgressCounting(t *testing.T) {
 	})
 
 	t.Run("days follow the server timezone, not UTC (BR-T)", func(t *testing.T) {
-		// 17:30 UTC on 11-25 is 00:30 on 11-26 in Bangkok.
-		utc := []time.Time{time.Date(2026, 11, 25, 17, 30, 0, 0, time.UTC)}
+		// Today is an instant: 18:00 UTC on 11-25 is already 11-26 in Bangkok.
+		// Check-ins are DATE values (11-26, as pgx returns it: UTC midnight).
+		dates := []time.Time{time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)}
 		p := ComputeProgress(ProgressInput{
 			Goals:       goals,
 			MemberSince: d("2026-11-01"),
-			CheckIns:    utc,
+			CheckIns:    dates,
 			Today:       time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC), // 01:00 on 11-26 in Bangkok
 			Location:    bkk,
 		})
@@ -405,5 +406,88 @@ func TestProgressIgnoresPendingGoal(t *testing.T) {
 	cur := mustCurrent(t, p)
 	if cur.GoalType != "weekly" || cur.Target != 3 || p.Streak.GoalType != "weekly" {
 		t.Errorf("current %s target=%d streak type %s, want weekly 3 weekly", cur.GoalType, cur.Target, p.Streak.GoalType)
+	}
+}
+
+// Issue 027 / [C #41]: Streak counts only periods that really are consecutive.
+// An unreached period that can still be backdated breaks the streak for now;
+// backdating it puts the run back together (BR-S5).
+func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
+	cases := []struct {
+		name, since, today string
+		checkIns           []string
+		current, longest   int
+	}{
+		{"missed yesterday, today not yet", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}, 0, 5},
+		{"missed yesterday, done today", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"}, 1, 5},
+		{"yesterday backdated", "2026-12-01", "2026-12-07",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"}, 7, 7},
+		{"missed two days, nothing backdated yet", "2026-12-01", "2026-12-08",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}, 0, 5},
+		{"missed two days, backdated yesterday and done today", "2026-12-01", "2026-12-08",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08"}, 2, 5},
+		{"joined yesterday, missed it, done today", "2026-12-06", "2026-12-07",
+			[]string{"2026-12-07"}, 1, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := compute([]GoalChange{daily(c.since)}, c.since, c.today, days(c.checkIns...))
+			if p.Streak.Current != c.current || p.Streak.Longest != c.longest {
+				t.Fatalf("Current=%d Longest=%d, want %d and %d", p.Streak.Current, p.Streak.Longest, c.current, c.longest)
+			}
+		})
+	}
+	t.Run("monthly: last month short and still closing on the 1st", func(t *testing.T) {
+		p := compute([]GoalChange{monthly(1, "2026-10-01")}, "2026-10-01", "2026-12-01", days("2026-10-05"))
+		if p.Streak.Current != 0 || p.Streak.Longest != 1 {
+			t.Fatalf("Current=%d Longest=%d, want 0 and 1", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+	t.Run("goal type changed while the old type's last period is closing", func(t *testing.T) {
+		// 1/week met for weeks of 11-01, 11-08, 11-15; week of 11-22 short; daily from Sun 11-29.
+		goals := []GoalChange{weekly(1, "2026-11-01"), daily("2026-11-29")}
+		p := compute(goals, "2026-11-01", "2026-11-29", days("2026-11-02", "2026-11-09", "2026-11-16"))
+		if len(p.PastStreaks) != 1 || p.PastStreaks[0].Current != 0 || p.PastStreaks[0].Longest != 3 {
+			t.Fatalf("PastStreaks = %+v, want one weekly streak with Current 0 and Longest 3", p.PastStreaks)
+		}
+	})
+	t.Run("weekly: last week short and still closing, this week reached on Sunday", func(t *testing.T) {
+		// Weeks of 11-01, 11-08, 11-15 met (1/week); week of 11-22 0/1 and still closing on Sun 11-29.
+		p := compute([]GoalChange{weekly(1, "2026-11-01")}, "2026-11-01", "2026-11-29",
+			days("2026-11-02", "2026-11-09", "2026-11-16", "2026-11-29"))
+		if p.Streak.Current != 1 || p.Streak.Longest != 3 {
+			t.Fatalf("Current=%d Longest=%d, want 1 and 3", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+}
+
+// Issue 027: DATE columns come back from Postgres as UTC midnight. The engine
+// must read them as calendar days, which only happened to work east of UTC.
+func TestProgressReadsDBDatesAsCalendarDaysInAnyTimezone(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+	utcDay := func(s string) time.Time {
+		x, _ := time.Parse("2006-01-02", s)
+		return x // what pgx returns for a DATE
+	}
+	p := ComputeProgress(ProgressInput{
+		Goals:       []GoalChange{{GoalType: "daily", Target: 1, EffectiveFrom: utcDay("2026-11-01")}},
+		MemberSince: time.Date(2026, 11, 1, 9, 0, 0, 0, ny), // joined_at is an instant
+		CheckIns:    []time.Time{utcDay("2026-11-24"), utcDay("2026-11-25")},
+		Today:       time.Date(2026, 11, 25, 0, 0, 0, 0, ny),
+		Location:    ny,
+	})
+	if !p.CheckedInToday {
+		t.Fatal("today's check-in not counted as today")
+	}
+	if first := p.Periods[0]; ymd(first.Start) != "2026-11-01" {
+		t.Fatalf("first period starts %s, want 2026-11-01", ymd(first.Start))
+	}
+	if p.Streak.Current != 2 {
+		t.Fatalf("Streak = %d, want 2", p.Streak.Current)
 	}
 }

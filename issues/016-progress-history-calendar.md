@@ -7,7 +7,7 @@ estimate: 1d
 risk: medium
 depends_on: [011, 014]
 branch: feat/progress-history
-prd: [US-7.2, BR-S, E13, E16]
+prd: [US-7.2, US-6.3 AC1, BR-S, BR-C4, E13, E16]
 ---
 
 ## เป้าหมาย
@@ -20,6 +20,7 @@ prd: [US-7.2, BR-S, E13, E16]
 - [ ] Current และ Longest Streak พร้อมหน่วย (US-7.2 AC1–AC2)
 - [ ] "Streak ยาวที่สุดใน Club" เฉพาะสมาชิกปัจจุบัน และถ้าเท่ากันให้คนที่ถึงก่อน (AC5)
 - [ ] UI แท็บ/ส่วน "ประวัติและ Streak" ในหน้า Club ตาม Look D
+- [ ] [C #42] ปฏิทินของตัวเอง: กดช่องเมื่อวานที่ Check-in ปกติไว้ แล้วมีปุ่ม "ยกเลิก" (ต้องยืนยันก่อน, BR-C4) เฉพาะระหว่างที่ยังอยู่ในช่วงย้อนหลัง · ปฏิทินเพื่อนไม่มีปุ่มนี้
 
 ## Acceptance Criteria
 
