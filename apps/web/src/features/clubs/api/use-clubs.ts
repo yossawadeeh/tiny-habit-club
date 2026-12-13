@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toApiError } from "@/service/api-error";
 import {
   changeGoal,
   createClub,
   getClub,
   joinClub,
+  leaveClub,
   listClubs,
   previewInvite,
   resetInvite,
   updateClub,
   type Club,
   type ClubInfoInput,
+  type ClubList,
 } from "./clubs-api";
 import type { GoalType } from "../utils/goal";
 
@@ -86,4 +89,29 @@ export function useJoinClub() {
 
 export function useResetInvite(id: string) {
   return useClubMutation<undefined>(id, (clubId) => resetInvite(clubId));
+}
+
+/**
+ * After leaving, the club is gone from my list at once and its cached detail is
+ * dropped, so going back to its URL asks the server (which now says 404).
+ */
+export function useLeaveClub(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    // CLUB_NOT_FOUND means I'm already out (left in another tab): same outcome.
+    mutationFn: async () => {
+      try {
+        await leaveClub(id);
+      } catch (err) {
+        if (toApiError(err).code !== "CLUB_NOT_FOUND") throw err;
+      }
+    },
+    onSuccess: () => {
+      qc.setQueryData<ClubList>(clubKeys.list(), (list) =>
+        list ? { ...list, clubs: list.clubs.filter((c) => c.id !== id) } : list,
+      );
+      qc.removeQueries({ queryKey: clubKeys.detail(id), exact: true });
+      void qc.invalidateQueries({ queryKey: clubKeys.list() });
+    },
+  });
 }
