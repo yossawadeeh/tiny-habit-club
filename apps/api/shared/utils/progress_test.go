@@ -424,6 +424,8 @@ func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
 			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"}, 1, 5},
 		{"yesterday backdated", "2026-12-01", "2026-12-07",
 			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"}, 7, 7},
+		{"missed two days, nothing backdated yet", "2026-12-01", "2026-12-08",
+			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}, 0, 5},
 		{"missed two days, backdated yesterday and done today", "2026-12-01", "2026-12-08",
 			[]string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08"}, 2, 5},
 		{"joined yesterday, missed it, done today", "2026-12-06", "2026-12-07",
@@ -437,6 +439,20 @@ func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
 			}
 		})
 	}
+	t.Run("monthly: last month short and still closing on the 1st", func(t *testing.T) {
+		p := compute([]GoalChange{monthly(1, "2026-10-01")}, "2026-10-01", "2026-12-01", days("2026-10-05"))
+		if p.Streak.Current != 0 || p.Streak.Longest != 1 {
+			t.Fatalf("Current=%d Longest=%d, want 0 and 1", p.Streak.Current, p.Streak.Longest)
+		}
+	})
+	t.Run("goal type changed while the old type's last period is closing", func(t *testing.T) {
+		// 1/week met for weeks of 11-01, 11-08, 11-15; week of 11-22 short; daily from Sun 11-29.
+		goals := []GoalChange{weekly(1, "2026-11-01"), daily("2026-11-29")}
+		p := compute(goals, "2026-11-01", "2026-11-29", days("2026-11-02", "2026-11-09", "2026-11-16"))
+		if len(p.PastStreaks) != 1 || p.PastStreaks[0].Current != 0 || p.PastStreaks[0].Longest != 3 {
+			t.Fatalf("PastStreaks = %+v, want one weekly streak with Current 0 and Longest 3", p.PastStreaks)
+		}
+	})
 	t.Run("weekly: last week short and still closing, this week reached on Sunday", func(t *testing.T) {
 		// Weeks of 11-01, 11-08, 11-15 met (1/week); week of 11-22 0/1 and still closing on Sun 11-29.
 		p := compute([]GoalChange{weekly(1, "2026-11-01")}, "2026-11-01", "2026-11-29",
