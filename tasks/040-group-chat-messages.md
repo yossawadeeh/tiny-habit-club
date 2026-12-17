@@ -46,3 +46,5 @@ prd: [US-10.1, RT-W2, RT-W3, RT-W4, RT-W5, RT-W6, E5, E7, E8, E9, E11, E13, US-5
 - Typing Indicator (041) · แก้/ลบข้อความ, Read Receipt, Unread (AC10.1)
 
 ## Notes
+
+- **แผนอนุมัติแล้ว (ผู้ใช้, พ. 18 ธ.ค. 2569):** `seq` จาก `clubs.chat_seq` ใต้ row lock ใน transaction เดียวกับการบันทึก · `client_msg_id` ซ้ำ → ack เดิม · Resume ด้วย `seq` ล่าสุด · ประวัติทีละ 50 ผ่าน cursor `before` · ข้อความที่ผู้ใช้เห็นตาม PRD/Mockup ถ้าไม่ชัดเลือกแบบแนะนำแล้วจดในลิสต์รอยืนยัน
