@@ -7,6 +7,7 @@ import { progressPercent } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { DayState, HistoryPeriod, MemberHistory } from "../api/progress-api";
 import { addDays, addMonths, dayOfMonth, weekdayOf } from "../utils/calendar";
+import { OVER_GOAL } from "../utils/over-goal";
 
 export interface HistoryCalendarProps {
   clubId: string;
@@ -46,9 +47,6 @@ const CELL: Record<DayState, string> = {
   missed: "border-2 border-line-soft text-muted",
   future: "text-muted",
 };
-
-/** Added to a check-in made after its period's goal was reached (US-6.1 AC3). */
-export const OVER_GOAL = "เกินเป้า ✨";
 
 /** What a tapped day says (Look D club-updates.dc.html B4). */
 function dayDetail(state: DayState, checkIn: CheckIn | null, overGoal = false): string {

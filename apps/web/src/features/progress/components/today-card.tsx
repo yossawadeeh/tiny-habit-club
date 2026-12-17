@@ -7,7 +7,7 @@ import { progressPercent, thisPeriod } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { ClubProgress } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
-import { OVER_GOAL } from "./history-calendar";
+import { OVER_GOAL } from "../utils/over-goal";
 
 export interface TodayCardProps {
   clubId: string;
