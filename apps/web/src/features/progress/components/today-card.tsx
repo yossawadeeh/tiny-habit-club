@@ -16,7 +16,7 @@ export interface TodayCardProps {
 }
 
 /**
- * "☀️ วันนี้ของ Club" (US-7.1 AC1, Look D DailyClub): who checked in today,
+ * "☀️ วันนี้ของ Club" (US-7.1 AC1, Look D club.dc.html): who checked in today,
  * with the time and a photo thumbnail (US-6.1 AC1.7), and who hasn't yet.
  * The online count arrives with F11.
  */

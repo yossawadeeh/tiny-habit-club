@@ -7,7 +7,7 @@ export interface LogoutDialogProps {
   onClose: () => void;
 }
 
-/** "ออกจากระบบไหม?" confirm (Look D DailyAccountMenu, state 2). */
+/** "ออกจากระบบไหม?" confirm (Look D account-menu.dc.html, state 2). */
 export function LogoutDialog({ onClose }: LogoutDialogProps) {
   const logout = useLogout();
   const navigate = useNavigate();

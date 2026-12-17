@@ -13,7 +13,7 @@ export interface DeleteClubSectionProps {
 }
 
 /**
- * Owner deletes the club for good (US-5.3, Look D DailyClubSettings). The
+ * Owner deletes the club for good (US-5.3, Look D club-settings.dc.html). The
  * button works only once the typed name matches after trimming both ends
  * ([C #39]); the server checks it again. Afterwards the owner lands on Home.
  */

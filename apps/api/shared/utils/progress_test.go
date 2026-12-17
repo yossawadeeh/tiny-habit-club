@@ -409,7 +409,7 @@ func TestProgressIgnoresPendingGoal(t *testing.T) {
 	}
 }
 
-// Issue 027 / [C #41]: Streak counts only periods that really are consecutive.
+// Task 027 / [C #41]: Streak counts only periods that really are consecutive.
 // An unreached period that can still be backdated breaks the streak for now;
 // backdating it puts the run back together (BR-S5).
 func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
@@ -463,7 +463,7 @@ func TestProgressUnreachedClosingPeriodBreaksUntilBackdated(t *testing.T) {
 	})
 }
 
-// Issue 027: DATE columns come back from Postgres as UTC midnight. The engine
+// Task 027: DATE columns come back from Postgres as UTC midnight. The engine
 // must read them as calendar days, which only happened to work east of UTC.
 func TestProgressReadsDBDatesAsCalendarDaysInAnyTimezone(t *testing.T) {
 	ny, err := time.LoadLocation("America/New_York")

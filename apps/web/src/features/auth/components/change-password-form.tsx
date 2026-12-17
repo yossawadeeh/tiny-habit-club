@@ -8,7 +8,7 @@ import { toApiError } from "@/service/api-error";
 import { useChangePassword } from "../api/use-session";
 import { changePasswordSchema, type ChangePasswordForm as Values } from "../utils/auth-schemas";
 
-/** Look D: docs/design/look-d/DailyChangePassword.dc.html (US-1.3). */
+/** Look D: docs/product/mockups/change-password.dc.html (US-1.3). */
 export function ChangePasswordForm() {
   const mutation = useChangePassword();
   const toast = useToast();

@@ -7,7 +7,7 @@ import { progressKeys } from "@/features/progress";
 import { TodayGreeting } from "@/components/today-greeting";
 import { useServerToday } from "@/hooks/use-server-today";
 
-/** Look D: docs/design/look-d/DailyHome.dc.html (US-3.3). */
+/** Look D: docs/product/mockups/home.dc.html (US-3.3). */
 export function HomePage() {
   const { data: user } = useSession();
   const { data: today } = useServerToday();

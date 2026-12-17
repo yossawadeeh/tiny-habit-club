@@ -14,7 +14,7 @@ export interface JoinClubProps {
   autoJoin: boolean;
 }
 
-/** Look D: docs/design/look-d/DailyJoin.dc.html (US-4.3). */
+/** Look D: docs/product/mockups/join.dc.html (US-4.3). */
 export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
   const preview = useInvitePreview(token);
   const join = useJoinClub();

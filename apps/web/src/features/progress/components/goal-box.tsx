@@ -18,7 +18,7 @@ function barColor(p: PeriodProgress): string {
 }
 
 /**
- * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D DailyClub): the goal, how many
+ * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D club.dc.html): the goal, how many
  * reached it, then one row per member, most check-ins missing first
  * ([C #33]). Scrolls inside the box for 30 members (AC5).
  */

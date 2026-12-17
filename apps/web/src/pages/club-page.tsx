@@ -6,7 +6,7 @@ import { ClubHeader, ClubLoader, InviteLinkCard, clubKeys } from "@/features/clu
 import { ClubToday, progressKeys } from "@/features/progress";
 import type { CheckIn } from "@/types/check-in";
 
-/** Club page (Look D DailyClub). Activity and chat arrive with F9/F10. */
+/** Club page (Look D club.dc.html). Activity and chat arrive with F9/F10. */
 export function ClubPage() {
   const { clubId = "" } = useParams();
   const qc = useQueryClient();

@@ -10,7 +10,7 @@ export interface MyCalendarCardProps {
   onCancelCheckIn?: (checkIn: CheckIn) => void;
 }
 
-/** "📅 ปฏิทินของฉัน" (US-7.2 AC3, Look D DailyClub): my month with my current streak. */
+/** "📅 ปฏิทินของฉัน" (US-7.2 AC3, Look D club.dc.html): my month with my current streak. */
 export function MyCalendarCard({ clubId, myId, myProgress, onCancelCheckIn }: MyCalendarCardProps) {
   const { streak } = myProgress;
   return (

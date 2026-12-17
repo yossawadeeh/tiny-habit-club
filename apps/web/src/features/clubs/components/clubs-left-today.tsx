@@ -1,6 +1,6 @@
 import { useMyClubs } from "../api/use-clubs";
 
-/** Home line under the greeting (Look D DailyHome): clubs I still have to check in today. */
+/** Home line under the greeting (Look D home.dc.html): clubs I still have to check in today. */
 export function ClubsLeftToday() {
   const { data } = useMyClubs();
   if (!data || data.clubs.length === 0) return null;

@@ -149,7 +149,7 @@ func (u *membershipUsecase) DeleteClub(ctx context.Context, userID uint, clubPub
 // are already gone, so storage comes last: a failure leaves an orphan object,
 // never a check-in without its photo. It runs in the background, detached from
 // the request, so the owner closing the tab or the client giving up can't stop
-// it half way. A failed key is logged as "orphan storage object" (issue 032).
+// it half way. A failed key is logged as "orphan storage object" (task 032).
 func (u *membershipUsecase) deletePhotos(ctx context.Context, clubPublicID string, keys []string) {
 	if len(keys) == 0 {
 		return

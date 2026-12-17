@@ -8,7 +8,7 @@ export interface ClubMemberMenuProps {
 
 /**
  * The "⋯" a non-owner member sees in the club header (PRD 6.2, Look D
- * DailyClubMember). One action, so it is a disclosure: a button that shows a
+ * club-member.dc.html). One action, so it is a disclosure: a button that shows a
  * panel with a plain button, not an ARIA menu.
  */
 export function ClubMemberMenu({ club }: ClubMemberMenuProps) {

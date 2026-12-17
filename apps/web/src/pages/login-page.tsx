@@ -2,7 +2,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { LoginForm, useSession } from "@/features/auth";
 import { safeNextPath } from "@/service/api-error";
 
-/** Look D: docs/design/look-d/DailyLogin.dc.html */
+/** Look D: docs/product/mockups/login.dc.html */
 export function LoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();

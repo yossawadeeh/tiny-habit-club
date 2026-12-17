@@ -23,7 +23,7 @@ export interface ClubSettingsProps {
 const card =
   "flex flex-col gap-5 rounded-card border-[1.5px] border-dashed border-line bg-card p-6";
 
-/** Owner settings: info (immediate), goal (next period), link, members and delete. Look D DailyClubSettings, US-3.2, US-5.2, US-5.3. */
+/** Owner settings: info (immediate), goal (next period), link, members and delete. Look D club-settings.dc.html, US-3.2, US-5.2, US-5.3. */
 export function ClubSettings({ club }: ClubSettingsProps) {
   return (
     <div className="flex max-w-[720px] flex-col gap-5">

@@ -9,7 +9,7 @@ import {
 } from "@/features/landing";
 
 /**
- * Public landing at `/` (PRD Q3, [C #23]). Look D: docs/design/look-d/DailyLanding.dc.html
+ * Public landing at `/` (PRD Q3, [C #23]). Look D: docs/product/mockups/landing.dc.html
  *
  * Signed-in visitors go straight to /home. While the session check runs, or if it fails,
  * the page shows as for a guest (same as Login/Register) — guests never wait on it.

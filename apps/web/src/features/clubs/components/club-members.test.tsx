@@ -74,7 +74,7 @@ async function openRemoveDialog(name: string) {
   return { user, dialog: screen.getByRole("dialog", { name: `ลบ ${name} ออกจาก Club?` }) };
 }
 
-describe("member list in settings (Look D DailyClubSettings)", () => {
+describe("member list in settings (Look D club-settings.dc.html)", () => {
   it("shows every member with the owner badge and the join day, and no remove for the owner", async () => {
     vi.mocked(clubsApi.listMembers).mockResolvedValue(members);
     renderWithProviders(<ClubMembers club={club} />);

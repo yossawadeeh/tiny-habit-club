@@ -22,7 +22,7 @@ type Open = "check-in" | "edit" | "cancel" | "photo" | null;
 
 /**
  * "✓ Check-in วันนี้" before, "✅ ทำแล้ว เมื่อ HH:MM น." with edit and cancel
- * after (PRD 6.2, Look D DailyStates). The button opens the sheet; the sheet's
+ * after (PRD 6.2, Look D error-and-special-states.dc.html). The button opens the sheet; the sheet's
  * "✓ Check-in" saves (as the mockup, chosen over a one-tap check-in).
  */
 export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInControlProps) {

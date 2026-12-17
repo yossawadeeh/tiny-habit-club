@@ -2,7 +2,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { RegisterForm, useSession } from "@/features/auth";
 import { safeNextPath } from "@/service/api-error";
 
-/** Look D: docs/design/look-d/DailyRegister.dc.html (invite panel added in issue 010). */
+/** Look D: docs/product/mockups/register.dc.html (invite panel added in task 010). */
 export function RegisterPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();

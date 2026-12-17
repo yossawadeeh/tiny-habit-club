@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { ClubLoader, ClubSettings } from "@/features/clubs";
 
-/** Look D: docs/design/look-d/DailyClubSettings.dc.html (owner only, US-3.2). */
+/** Look D: docs/product/mockups/club-settings.dc.html (owner only, US-3.2). */
 export function ClubSettingsPage() {
   const { clubId = "" } = useParams();
   return (

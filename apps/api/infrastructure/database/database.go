@@ -41,7 +41,7 @@ func Open(cfg *config.Config) (*repo.DB, error) {
 		DBName:   cfg.DB.Name,
 		SSLMode:  cfg.DB.SSLMode,
 		// TimeZone left empty on purpose: the banana template URL-encodes it
-		// ("Asia%2FBangkok"), which Postgres rejects (see issue 011 Notes).
+		// ("Asia%2FBangkok"), which Postgres rejects (see task 011 Notes).
 		// The app doesn't rely on the DB session timezone: timestamptz values
 		// are absolute instants, and DATE columns are compared with dates
 		// already computed in cfg.Location (BR-T).

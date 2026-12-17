@@ -7,7 +7,7 @@ export interface MessageFieldProps extends TextareaHTMLAttributes<HTMLTextAreaEl
   error?: string;
 }
 
-/** "💬 ข้อความ (ไม่บังคับ)" with a live x/500 counter (Look D DailyCheckin). */
+/** "💬 ข้อความ (ไม่บังคับ)" with a live x/500 counter (Look D check-in.dc.html). */
 export const MessageField = forwardRef<HTMLTextAreaElement, MessageFieldProps>(
   function MessageField({ value, error, ...props }, ref) {
     const id = useId();

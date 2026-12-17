@@ -28,7 +28,7 @@ func NewCheckInRepository(db *repo.DB) CheckInRepository {
 // midnight stays that day (checked in checkin.integration_test.go).
 //
 // If the existing row is cancelled between the insert and the lookup, the
-// insert is tried once more instead of failing (issue 027).
+// insert is tried once more instead of failing (task 027).
 func (r *checkInRepository) CreateOnce(ctx context.Context, c *models.CheckIn) (*models.CheckIn, bool, error) {
 	for attempt := 0; ; attempt++ {
 		res := r.db.Conn(ctx).

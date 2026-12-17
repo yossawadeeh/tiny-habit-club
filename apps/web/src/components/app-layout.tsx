@@ -5,9 +5,9 @@ import { buttonVariants } from "@/components/button";
 
 export interface AppLayoutProps {
   children: ReactNode;
-  /** Club list for the desktop sidebar ("CLUB ของฉัน"). Filled in by issue 008. */
+  /** Club list for the desktop sidebar ("CLUB ของฉัน"). Filled in by task 008. */
   clubNav?: ReactNode;
-  /** Account button at the bottom of the sidebar. Filled in by issue 006. */
+  /** Account button at the bottom of the sidebar. Filled in by task 006. */
   accountSlot?: ReactNode;
 }
 

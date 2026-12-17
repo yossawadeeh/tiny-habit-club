@@ -27,7 +27,7 @@ function isAtRisk(p: PeriodProgress): boolean {
   return p.badge === "at_risk" && p.goalType !== "daily";
 }
 
-/** The chip beside "สัปดาห์นี้ของฉัน" (Look D DailyHome); risk outranks done-today. */
+/** The chip beside "สัปดาห์นี้ของฉัน" (Look D home.dc.html); risk outranks done-today. */
 function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
   if (isAtRisk(p)) {
     return {
@@ -57,7 +57,7 @@ function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
 }
 
 /**
- * Home card (Look D DailyHome, US-3.3 AC1): goal, my progress this period
+ * Home card (Look D home.dc.html, US-3.3 AC1): goal, my progress this period
  * with its status, my streak with its unit, and how many checked in today.
  * Clubs still to check in today stand out in yellow, unless at risk or
  * already failed (white, as the mockup's at-risk card).

@@ -85,7 +85,7 @@ func createClub(t *testing.T, srv string, c *http.Client, db *gorm.DB, name stri
 }
 
 // The club page's progress costs the same number of queries for 2 members as
-// for 30 (issue 015 AC: no query per member).
+// for 30 (task 015 AC: no query per member).
 func TestClubProgressQueriesDoNotGrowWithMembers(t *testing.T) {
 	srv, db := newCheckInPhotoServer(t)
 	owner := signUp(t, srv, "มายด์")
@@ -166,8 +166,8 @@ func TestHomeProgressQueriesDoNotGrowWithClubs(t *testing.T) {
 	}
 	oneN, oneClubs := home(one)
 	threeN, threeClubs := home(three)
-	// ListForUser still summarizes each club with its own queries (issue 008's
-	// choice, batching tracked in issue 029); the progress part adds none.
+	// ListForUser still summarizes each club with its own queries (task 008's
+	// choice, batching tracked in task 029); the progress part adds none.
 	const summaryQueriesPerClub = 4
 	if threeN-oneN != 2*summaryQueriesPerClub {
 		t.Fatalf("queries per extra club: 1 club = %d, 3 clubs = %d", oneN, threeN)

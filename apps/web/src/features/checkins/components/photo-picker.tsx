@@ -10,9 +10,9 @@ export interface PhotoPickerProps {
 }
 
 /**
- * Photo area of the check-in sheet (Look D DailyCheckin): pick or take a
+ * Photo area of the check-in sheet (Look D check-in.dc.html): pick or take a
  * photo, preview it, remove it. HEIC isn't listed in accept, so iPhones hand
- * over a JPEG (issue 013 Notes).
+ * over a JPEG (task 013 Notes).
  */
 export function PhotoPicker({ photo, onPick, onRetry, onRemove }: PhotoPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);

@@ -124,7 +124,7 @@ const CheckInPhotoMaxSide = 1280
 // upright from the EXIF orientation, shrunk so the longest side is ≤ 1,280 px
 // (never enlarged), re-encoded as JPEG. Re-encoding from pixels drops all
 // metadata, including EXIF/GPS. HEIC is converted to JPEG by the browser
-// before upload (issue 013 Notes).
+// before upload (task 013 Notes).
 func ProcessCheckInPhoto(data []byte) (ProcessedImage, error) {
 	if len(data) > MaxCheckInPhotoBytes {
 		return ProcessedImage{}, ErrImageTooLarge
