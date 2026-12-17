@@ -60,16 +60,70 @@ func (r *clubRepository) ListForUser(ctx context.Context, userID uint, today tim
 	if err != nil {
 		return nil, err
 	}
-	out := make([]composeModel.ClubSummary, 0, len(rows))
-	for _, row := range rows {
-		s, err := r.summarize(ctx, row.Club, row.Role, userID, today)
-		if err != nil {
-			return nil, err
-		}
-		s.JoinedAt = row.JoinedAt
-		out = append(out, s)
+	out := make([]composeModel.ClubSummary, len(rows))
+	ids := make([]uint, len(rows))
+	for i, row := range rows {
+		out[i] = composeModel.ClubSummary{Club: row.Club, Role: row.Role, JoinedAt: row.JoinedAt, Today: today}
+		ids[i] = row.ID
+	}
+	if len(rows) == 0 {
+		return out, nil
+	}
+	if err := r.summarizeAll(ctx, out, ids, userID, today); err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+// summarizeAll fills what summarize fills for many clubs with a fixed number
+// of queries (task 029): member counts, every goal, and the viewer's
+// check-ins on today. out[i] is the club ids[i].
+func (r *clubRepository) summarizeAll(ctx context.Context, out []composeModel.ClubSummary, ids []uint, userID uint, today time.Time) error {
+	day := today.Format("2006-01-02")
+	var counts []struct {
+		ClubID uint
+		N      int
+	}
+	if err := r.db.Conn(ctx).Model(&models.ClubMember{}).Select("club_id, count(*) AS n").
+		Where("club_id IN ? AND left_at IS NULL", ids).Group("club_id").Scan(&counts).Error; err != nil {
+		return err
+	}
+	var goals []models.ClubGoal
+	if err := r.db.Conn(ctx).Where("club_id IN ?", ids).Order("club_id, effective_from").Find(&goals).Error; err != nil {
+		return err
+	}
+	var mine []models.CheckIn
+	if err := r.db.Conn(ctx).Where("club_id IN ? AND user_id = ? AND check_date = ?", ids, userID, day).
+		Find(&mine).Error; err != nil {
+		return err
+	}
+	index := make(map[uint]int, len(ids))
+	for i, id := range ids {
+		index[id] = i
+	}
+	for _, c := range counts {
+		out[index[c.ClubID]].MemberCount = c.N
+	}
+	inForce := make([]bool, len(ids))
+	for _, g := range goals { // ascending by effective_from per club
+		s := &out[index[g.ClubID]]
+		if g.EffectiveFrom.Format("2006-01-02") <= day {
+			s.Goal, inForce[index[g.ClubID]] = g, true
+		} else if s.PendingGoal == nil {
+			pending := g
+			s.PendingGoal = &pending
+		}
+	}
+	for i := range inForce {
+		if !inForce[i] { // as summarize: every club has a goal from its start
+			return ErrNotFound
+		}
+	}
+	for _, c := range mine {
+		ci := c
+		out[index[c.ClubID]].MyCheckIn = &ci
+	}
+	return nil
 }
 
 func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string, userID uint, today time.Time) (*composeModel.ClubSummary, error) {
@@ -96,7 +150,7 @@ func (r *clubRepository) FindForMember(ctx context.Context, clubPublicID string,
 
 // summarize adds member count, the goal in force on today, any pending goal
 // and, for a viewer (userID != 0), the viewer's check-in on today.
-// Small N (≤ 20 clubs per user), so a few queries per club are fine for MVP.
+// For one club (FindForMember); ListForUser uses summarizeAll.
 func (r *clubRepository) summarize(ctx context.Context, c models.Club, role string, userID uint, today time.Time) (composeModel.ClubSummary, error) {
 	s := composeModel.ClubSummary{Club: c, Role: role, Today: today}
 	var members int64

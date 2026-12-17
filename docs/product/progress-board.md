@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 29 | 0 | 20 |
+| Task | 29 | 1 | 19 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -24,7 +24,7 @@
 
 - ✅ **US-3.1** ในฐานะผู้ใช้ ฉันต้องการสร้าง Club สำหรับ Habit ที่อยากทำ — done · [008](../../tasks/008-club-create-home.md)
 - 🟡 **US-3.2** ในฐานะ Owner ฉันต้องการแก้ไขข้อมูล Club — in progress · [009](../../tasks/009-club-edit-pending-goal.md) · ⚠️ ขาดรายการ Activity ตอนแก้ Club (รอ F9)
-- ✅ **US-3.3** ในฐานะผู้ใช้ ฉันต้องการเห็นรายการ Club ทั้งหมดของฉันพร้อมสถานะวันนี้ (หน้า Home) — done · [008](../../tasks/008-club-create-home.md), [015](../../tasks/015-club-today-and-home-progress.md), [029](../../tasks/029-perf-batch-home-club-summaries.md) todo
+- ✅ **US-3.3** ในฐานะผู้ใช้ ฉันต้องการเห็นรายการ Club ทั้งหมดของฉันพร้อมสถานะวันนี้ (หน้า Home) — done · [008](../../tasks/008-club-create-home.md), [015](../../tasks/015-club-today-and-home-progress.md), [029](../../tasks/029-perf-batch-home-club-summaries.md) review
 
 ## F4 · Invite Link — ✅ done
 
