@@ -7,7 +7,7 @@ status: todo
 week: 6
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
-depends_on: [020, 039]
+depends_on: [050]
 branch: chore/infra-deploy
 prd: [Q4, PRD-7, PRD-12]
 ---
@@ -29,3 +29,5 @@ prd: [Q4, PRD-7, PRD-12]
 - [ ] Smoke test ผ่านบน prod · SSE และ WebSocket ไม่หลุดเองเมื่อเปิดค้าง 5 นาที
 
 ## Notes
+
+- **ผู้ใช้สั่ง (ศ. 18 ธ.ค. 2569):** ทำเป็น Task สุดท้าย หลัง 050 และยังไม่ต้องทำ Loop ห้ามเริ่มจนกว่าผู้ใช้สั่ง

@@ -297,3 +297,80 @@ func TestJoinWaitingOnAResetFailsWithTheOldToken(t *testing.T) {
 		t.Fatalf("friend joined with a reset link (%d rows)", n)
 	}
 }
+
+// The batched Home list (task 029) gives every club exactly what the single
+// club summary gives: member count, goal in force, pending goal, my check-in.
+func TestListForUserMatchesFindForMember(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	checkIns := repository.NewCheckInRepository(db)
+	ctx := context.Background()
+	me := newUser("batch-" + utils.NewPublicID() + "@x.com")
+	friend := newUser("batch-f-" + utils.NewPublicID() + "@x.com")
+	for _, u := range []*models.User{me, friend} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id IN ?", []uint{me.ID, friend.ID})
+		db.Delete(&models.User{}, []uint{me.ID, friend.ID})
+	})
+	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	var mine []*models.Club
+	for i := 0; i < 3; i++ {
+		c, g := newClub(me.ID, day.AddDate(0, 0, -i))
+		g.EffectiveFrom = day.AddDate(0, 0, -i)
+		if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+			t.Fatal(err)
+		}
+		mine = append(mine, c)
+	}
+	// club 0: a friend and a pending goal · club 1: my check-in today · club 2: an older goal replaced
+	if err := db.Gorm().Create(&models.ClubMember{ClubID: mine[0].ID, UserID: friend.ID, Role: models.RoleMember, JoinedAt: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := clubs.ReplacePendingGoal(ctx, mine[0].ID, day, &models.ClubGoal{GoalType: models.GoalDaily, Target: 1, EffectiveFrom: day.AddDate(0, 0, 4), CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := checkIns.CreateOnce(ctx, &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: mine[1].ID, UserID: me.ID, CheckDate: day, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Gorm().Create(&models.ClubGoal{ClubID: mine[2].ID, GoalType: models.GoalMonthly, Target: 10, EffectiveFrom: day.AddDate(0, 0, -1), CreatedAt: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	// club 1: the friend joined and left (must not be counted) · club 2: the friend checked in today (must not show as mine)
+	left := time.Now()
+	if err := db.Gorm().Create(&models.ClubMember{ClubID: mine[1].ID, UserID: friend.ID, Role: models.RoleMember, JoinedAt: left.Add(-time.Hour), LeftAt: &left}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Gorm().Create(&models.ClubMember{ClubID: mine[2].ID, UserID: friend.ID, Role: models.RoleMember, JoinedAt: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := checkIns.CreateOnce(ctx, &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: mine[2].ID, UserID: friend.ID, CheckDate: day, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := clubs.ListForUser(ctx, me.ID, day)
+	if err != nil || len(list) != 3 {
+		t.Fatalf("list = %d %v", len(list), err)
+	}
+	for i, got := range list {
+		want, err := clubs.FindForMember(ctx, got.Club.PublicID, me.ID, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Club.ID != want.Club.ID || got.Role != want.Role || !got.JoinedAt.Equal(want.JoinedAt) ||
+			got.MemberCount != want.MemberCount || got.Goal.ID != want.Goal.ID ||
+			(got.PendingGoal == nil) != (want.PendingGoal == nil) || (got.PendingGoal != nil && got.PendingGoal.ID != want.PendingGoal.ID) ||
+			(got.MyCheckIn == nil) != (want.MyCheckIn == nil) || (got.MyCheckIn != nil && got.MyCheckIn.ID != want.MyCheckIn.ID) {
+			t.Fatalf("club %d: list %+v\nwant %+v", i, got, *want)
+		}
+	}
+	if list[0].MemberCount != 2 || list[0].PendingGoal == nil || list[1].MyCheckIn == nil || list[2].Goal.GoalType != models.GoalMonthly ||
+		list[1].MemberCount != 1 || list[2].MyCheckIn != nil {
+		t.Fatalf("setup not reflected: %+v", list)
+	}
+}
