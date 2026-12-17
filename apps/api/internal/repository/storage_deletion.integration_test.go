@@ -125,6 +125,7 @@ func TestSweepQueuesOnlyOldUnusedFilesAndUnreferencedKeys(t *testing.T) {
 	files := repository.NewFileRepository(db)
 	checkIns := repository.NewCheckInRepository(db)
 	outbox := repository.NewStorageDeletionRepository(db)
+	lockOutbox(t, db) // queues a row due in 2001, when workers of other tests run
 	ctx := context.Background()
 	owner := newUser("sweep-" + utils.NewPublicID() + "@x.com")
 	if err := users.Create(ctx, owner); err != nil {

@@ -14,6 +14,11 @@ import (
 // DeleteClub locked, then hit the club_id foreign key.
 var ErrClubGone = errors.New("club deleted")
 
+// ErrFileGone is returned when a check-in's photo row was deleted before the
+// check-in was inserted (the sweep of unused uploads, task 032): the insert
+// hit the file_id foreign key.
+var ErrFileGone = errors.New("file deleted")
+
 // MembershipRepository changes who is in a club (F5). Rows of club_members
 // are never deleted: leaving or being removed sets left_at and joining again
 // adds a new row, so history stays and a returning member starts over

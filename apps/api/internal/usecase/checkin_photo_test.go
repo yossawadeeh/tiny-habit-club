@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
+	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
 )
@@ -227,4 +230,21 @@ func TestPhotoURLOnlyForActiveMembers(t *testing.T) {
 	}
 	_, err = e.uc.PhotoURL(ctx, 7, e.clubID, noPhoto.PublicID)
 	wantCode(t, err, "PHOTO_NOT_FOUND")
+}
+
+// sweptFileCheckIns answers like Postgres when the photo's files row was
+// swept as an unused upload just before the insert: a file_id foreign-key
+// violation (task 032).
+type sweptFileCheckIns struct{ *fakeCheckIns }
+
+func (sweptFileCheckIns) CreateOnce(context.Context, *models.CheckIn) (*models.CheckIn, bool, error) {
+	return nil, false, repository.ErrFileGone
+}
+
+func TestCheckInWithASweptPhotoIsFileInvalidNotA500(t *testing.T) {
+	e := newCheckInEnv(t)
+	fileID := e.upload(t, 7)
+	uc := usecase.NewCheckInUsecase(testConfig(t), e.clubs, sweptFileCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop())
+	_, _, err := uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{FileID: fileID})
+	wantAppError(t, err, usecase.ErrCheckInFileInvalid)
 }

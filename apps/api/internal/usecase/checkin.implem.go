@@ -121,7 +121,8 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 		row.FileID = &file.ID
 	}
 	c, created, err := u.checkIns.CreateOnce(ctx, row)
-	if errors.Is(err, repository.ErrDuplicate) { // the file was attached elsewhere meanwhile
+	if errors.Is(err, repository.ErrDuplicate) || // the file was attached elsewhere meanwhile
+		errors.Is(err, repository.ErrFileGone) { // or swept as an unused upload (task 032)
 		return nil, false, ErrCheckInFileInvalid
 	}
 	if errors.Is(err, repository.ErrClubGone) { // deleted by the owner a moment ago

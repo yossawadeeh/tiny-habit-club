@@ -137,6 +137,13 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	if err := clubs.ReplacePendingGoal(ctx, doomed.ID, day, goal); !errors.Is(err, repository.ErrClubGone) {
 		t.Fatalf("pending goal for a deleted club = %v, want ErrClubGone", err)
 	}
+	// A photo whose files row was swept meanwhile is not a 500 either.
+	swept := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: kept.ID, UserID: friend.ID, CheckDate: day.AddDate(0, 0, 2), CreatedAt: at}
+	missingFile := uint(1 << 40)
+	swept.FileID = &missingFile
+	if _, _, err := checkIns.CreateOnce(ctx, swept); !errors.Is(err, repository.ErrFileGone) {
+		t.Fatalf("check-in with a deleted file row = %v, want ErrFileGone", err)
+	}
 	// Any other foreign-key violation is not mistaken for it.
 	stranger := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: kept.ID, UserID: 1 << 40, CheckDate: day, CreatedAt: at}
 	if _, _, err := checkIns.CreateOnce(ctx, stranger); err == nil || errors.Is(err, repository.ErrClubGone) {

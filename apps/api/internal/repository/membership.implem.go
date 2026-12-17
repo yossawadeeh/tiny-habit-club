@@ -96,12 +96,18 @@ func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint, at t
 }
 
 // mapClubWriteErr is mapErr for inserts of rows that belong to a club: a
-// foreign-key violation on club_id means the club was deleted meanwhile.
-// Other foreign keys keep their plain error.
+// foreign-key violation on club_id means the club was deleted meanwhile, one
+// on file_id that the photo's files row was (ErrFileGone). Other foreign
+// keys keep their plain error.
 func mapClubWriteErr(err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23503" && strings.HasSuffix(pgErr.ConstraintName, "_club_id_fkey") {
-		return ErrClubGone
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		switch {
+		case strings.HasSuffix(pgErr.ConstraintName, "_club_id_fkey"):
+			return ErrClubGone
+		case pgErr.ConstraintName == "check_ins_file_id_fkey":
+			return ErrFileGone
+		}
 	}
 	return mapErr(err)
 }

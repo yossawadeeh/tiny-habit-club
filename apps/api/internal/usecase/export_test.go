@@ -1,6 +1,9 @@
 package usecase
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // SetSweepPrefixes limits which key prefixes Sweep lists (tests share a bucket).
 func SetSweepPrefixes(uc StorageCleanupUsecase, prefixes []string) {
@@ -15,4 +18,10 @@ func SweepObjects(ctx context.Context, uc StorageCleanupUsecase) error {
 	u := uc.(*storageCleanupUsecase)
 	now := u.clock.Now()
 	return u.sweepObjects(ctx, now, now.Add(-orphanMinAge))
+}
+
+// SetCleanupTiming shortens the per-call storage timeout and the poll interval for tests.
+func SetCleanupTiming(uc StorageCleanupUsecase, timeout, poll time.Duration) {
+	u := uc.(*storageCleanupUsecase)
+	u.timeout, u.poll = timeout, poll
 }

@@ -48,7 +48,7 @@ prd: [E21, US-5.3, US-6.3, BR-L]
 
 - เกิดจากรีวิว Task 026 (จ. 14 ธ.ค. 2569): 026 ลบรูปหลัง commit ใน goroutine ที่แยกจาก request (`context.WithoutCancel` + timeout 2 นาที) จึงไม่หยุดเมื่อ Owner ปิดแท็บ แต่ยังหายได้ถ้า process ตายกลางทาง
 - **Shutdown:** ตอนนี้ API ไม่รอการลบรูปที่ยังทำอยู่ตอนปิด process (goroutine ของ `membershipUsecase.deletePhotos` ถูกตัดกลางทาง) ทางชั่วคราวที่ช่วยได้ก่อนมี Outbox คือรอ `cleanup.Wait()` แบบมีเพดานเวลาใน fx `OnStop` ของ membership usecase · เมื่อมี Outbox แล้ว Worker ต้องหยุดรับงานใหม่ใน `OnStop` และงานที่ค้างจะถูกหยิบต่อหลัง Restart
-- **ระหว่างที่ยังไม่มี Task นี้:** ค้น log ระดับ warn ที่ข้อความ `orphan storage object` (field `key` และสำหรับการลบ Club มี `club` เป็น public id กับ `reason` จาก Storage) และ log ระดับ error `photo cleanup panicked` แล้วลบ Object เหล่านั้นด้วยมือ เช่น `mc rm` หรือ `aws s3 rm`
+- **ระหว่างที่ยังไม่มี Task นี้ (ก่อน merge 032):** ค้น log ระดับ warn ที่ข้อความ `orphan storage object` และ log ระดับ error `photo cleanup panicked` แล้วลบ Object เหล่านั้นด้วยมือ · **หลัง merge 032:** ไม่ต้องลบด้วยมือ ระบบลองใหม่เองจนสำเร็จ ดูแถวที่ค้างได้ที่ตาราง `storage_deletions` (`attempts`, `last_error`) และ log warn `storage delete failed, will retry` / info `orphan storage object queued`
 - รวมงาน "Cleanup job สำหรับไฟล์กำพร้า" ที่ Notes ของ 026 และ ADR 0004 บอกว่าจะแยกเป็น Task ภายหลัง
 
 ### ผลการทำ (พฤ. 18 ธ.ค. 2569)
@@ -69,3 +69,14 @@ prd: [E21, US-5.3, US-6.3, BR-L]
 - ข้อจำกัดที่ยอมรับ: ถ้าผู้ใช้เปิดหน้าอัปโหลดค้างไว้เกิน 1 วันแล้วกด Check-in ด้วยรูปนั้น แถว `files` อาจถูก Job กวาดไปก่อนแล้ว จะได้ error ตอนส่ง (ต้องอัปโหลดใหม่)
 - ไม่ได้ทดสอบ "Restart API ทันทีหลังลบ Club" ด้วยมือ แต่ test ยืนยันว่าแถว outbox commit พร้อมการลบและ worker หยิบได้ในรอบถัดไป · **ลองเอง:** ลบ Club ที่มีรูป → ดูตาราง `storage_deletions` มีแถว → ภายใน 30 วินาทีแถวหายและ Object หายจาก MinIO console (:9001)
 - ไม่มีจุดที่ผู้ใช้เห็นเปลี่ยน จึงไม่มี "รอคุณยืนยัน"
+
+### แก้ตามรีวิว (ศ. 18 ธ.ค. 2569)
+
+- ตรวจแบบอิสระ (Opus medium, ศ. 18 ธ.ค. 2569): ไม่พบ BLOCKER · แก้ SHOULD-FIX 1–4 และ NIT 5–6 แล้ว · AC1 (restart ทันทีหลังลบ Club) พิสูจน์ด้วยโครงสร้าง ไม่ได้ทดสอบด้วยการ restart จริง
+- **Test ไม่นิ่ง:** `TestSweepQueuesOnlyOldUnusedFilesAndUnreferencedKeys` queue แถวที่ถึงกำหนดปี 2001 โดยไม่ถือ `lockOutbox` worker ของ test package อื่นจึงหยิบไปได้ → ถือ lock แล้ว (test อื่นที่ queue แถวไม่ถือ lock ใช้วันที่ 2026 ขึ้นไป ซึ่ง worker ของ test ไม่หยิบ)
+- **Timeout:** `RunOnce` (ทั้ง transaction ที่เปิดค้างระหว่าง `DeleteMany`) และ `Storage.List` ต่อ prefix ห่อด้วย `context.WithTimeout` 2 นาที (`cleanupOpTimeout` ปรับใน test ได้) Storage ค้างจึงไม่ถือ row lock ตลอดไป
+- **Sweep ล้มเหลว:** เดิม sweep ที่ล้มเหลวรันซ้ำทุก 30 วินาที และ prefix แรกที่ล้มทำให้ข้าม `avatars/` → ตอนนี้ล้มแล้วรอ 1 ชม. ค่อยลองใหม่ (สำเร็จรอ 24 ชม.) และแต่ละขั้น (แถว `files` ที่ไม่มีคนใช้, แต่ละ prefix) ทำแยกกัน รวม error ด้วย `errors.Join`
+- **PRD:** E21 อธิบาย Outbox แล้ว · Task 048 เพิ่มสิทธิ์ `s3:ListBucket`
+- **NIT:** test ว่ายกเลิก context แล้ว `Run` จบทันทีแม้ค้างอยู่ใน `DeleteMany` · `check_ins_file_id_fkey` (แถว `files` ถูก sweep ก่อน insert Check-in) map เป็น `repository.ErrFileGone` → `CHECKIN_FILE_INVALID` แทน 500
+- **ข้อควรระวังตอนรัน test:** หยุด `pnpm dev:api` ก่อนรัน `pnpm test:api:integration` (shared outbox) เพราะ worker ของ dev server หยิบแถวใน outbox ที่ test ใช้ได้
+- ผลตรวจหลังแก้: `pnpm test:api` 211 pass · `pnpm test:api:integration` 249 pass · test ของ storage/outbox รัน `-count=3` ผ่าน · `pnpm lint:api` และ `go vet -tags integration ./...` ผ่าน

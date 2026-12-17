@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -21,6 +22,12 @@ const (
 	// check-in that uses it, and an object is written before its row.
 	orphanMinAge = 24 * time.Hour
 	maxBackoff   = 6 * time.Hour
+	// cleanupOpTimeout caps one batch (its transaction stays open while
+	// storage deletes) and one bucket listing, so a hung storage call
+	// cannot hold row locks or the worker for ever.
+	cleanupOpTimeout = 2 * time.Minute
+	// sweepRetryAfter is how long a failed sweep waits before trying again.
+	sweepRetryAfter = time.Hour
 )
 
 // sweepPrefixes are the object key prefixes the app writes (check-in photos, avatars).
@@ -32,11 +39,14 @@ type storageCleanupUsecase struct {
 	clock    utils.Clock
 	log      *zap.Logger
 	prefixes []string
+	timeout  time.Duration
+	poll     time.Duration
 }
 
 // NewStorageCleanupUsecase returns the StorageCleanupUsecase.
 func NewStorageCleanupUsecase(outbox repository.StorageDeletionRepository, st storage.Storage, clock utils.Clock, log *zap.Logger) StorageCleanupUsecase {
-	return &storageCleanupUsecase{outbox: outbox, storage: st, clock: clock, log: log, prefixes: sweepPrefixes}
+	return &storageCleanupUsecase{outbox: outbox, storage: st, clock: clock, log: log, prefixes: sweepPrefixes,
+		timeout: cleanupOpTimeout, poll: cleanupPollInterval}
 }
 
 // cleanupBackoff doubles from a minute up to maxBackoff.
@@ -49,6 +59,8 @@ func cleanupBackoff(attempts int) time.Duration {
 }
 
 func (u *storageCleanupUsecase) RunOnce(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, u.timeout)
+	defer cancel()
 	return u.outbox.ProcessDue(ctx, u.clock.Now(), cleanupBatch, u.deleteKeys, cleanupBackoff)
 }
 
@@ -67,52 +79,71 @@ func (u *storageCleanupUsecase) deleteKeys(ctx context.Context, keys []string) m
 func (u *storageCleanupUsecase) Sweep(ctx context.Context) error {
 	now := u.clock.Now()
 	cutoff := now.Add(-orphanMinAge)
+	var errs []error
 	if _, err := u.outbox.SweepUnusedFiles(ctx, cutoff, now); err != nil {
-		return fmt.Errorf("sweep unused files: %w", err)
+		errs = append(errs, fmt.Errorf("sweep unused files: %w", err))
 	}
-	return u.sweepObjects(ctx, now, cutoff)
+	return errors.Join(append(errs, u.sweepObjects(ctx, now, cutoff))...)
 }
 
 // sweepObjects queues objects under the app's prefixes written before cutoff
-// that no row refers to.
+// that no row refers to. Each prefix is swept on its own: a failure in one
+// does not skip the others.
 func (u *storageCleanupUsecase) sweepObjects(ctx context.Context, now, cutoff time.Time) error {
+	var errs []error
 	for _, prefix := range u.prefixes {
-		objects, err := u.storage.List(ctx, prefix)
+		if err := u.sweepPrefix(ctx, prefix, now, cutoff); err != nil {
+			errs = append(errs, fmt.Errorf("sweep %s: %w", prefix, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (u *storageCleanupUsecase) sweepPrefix(ctx context.Context, prefix string, now, cutoff time.Time) error {
+	listCtx, cancel := context.WithTimeout(ctx, u.timeout)
+	objects, err := u.storage.List(listCtx, prefix)
+	cancel()
+	if err != nil {
+		return err
+	}
+	var old []string
+	for _, o := range objects {
+		if o.LastModified.Before(cutoff) {
+			old = append(old, o.Key)
+		}
+	}
+	for start := 0; start < len(old); start += cleanupBatch {
+		batch := old[start:min(start+cleanupBatch, len(old))]
+		orphans, err := u.outbox.Unreferenced(ctx, batch)
 		if err != nil {
 			return err
 		}
-		var old []string
-		for _, o := range objects {
-			if o.LastModified.Before(cutoff) {
-				old = append(old, o.Key)
-			}
+		if err := u.outbox.Enqueue(ctx, orphans, models.DeletionOrphanObject, now); err != nil {
+			return err
 		}
-		for start := 0; start < len(old); start += cleanupBatch {
-			batch := old[start:min(start+cleanupBatch, len(old))]
-			orphans, err := u.outbox.Unreferenced(ctx, batch)
-			if err != nil {
-				return fmt.Errorf("sweep %s: %w", prefix, err)
-			}
-			if err := u.outbox.Enqueue(ctx, orphans, models.DeletionOrphanObject, now); err != nil {
-				return fmt.Errorf("sweep %s: %w", prefix, err)
-			}
-			for _, k := range orphans {
-				u.log.Info("orphan storage object queued", zap.String("key", k))
-			}
+		for _, k := range orphans {
+			u.log.Info("orphan storage object queued", zap.String("key", k))
 		}
 	}
 	return nil
 }
 
 func (u *storageCleanupUsecase) Run(ctx context.Context) {
-	tick := time.NewTicker(cleanupPollInterval)
+	tick := time.NewTicker(u.poll)
 	defer tick.Stop()
-	var lastSweep time.Time
+	var nextSweep time.Time // zero: sweep at start
 	for {
-		if lastSweep.IsZero() || u.clock.Now().Sub(lastSweep) >= cleanupSweepEvery {
+		if now := u.clock.Now(); !now.Before(nextSweep) {
+			// A failed sweep waits an hour, not one poll interval, before
+			// trying again.
 			if u.safely(ctx, "storage sweep failed", u.Sweep) {
-				lastSweep = u.clock.Now()
+				nextSweep = now.Add(cleanupSweepEvery)
+			} else {
+				nextSweep = now.Add(sweepRetryAfter)
 			}
+		}
+		if ctx.Err() != nil {
+			return
 		}
 		u.safely(ctx, "storage cleanup failed", u.drain)
 		select {
