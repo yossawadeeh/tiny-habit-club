@@ -77,9 +77,26 @@ func (u *checkInUsecase) checkInActivityID(ctx context.Context, checkInID uint) 
 	return id, err
 }
 
+// stillMember is the membership check again under the club's lock: while the
+// change waited for it, the member may have left or been removed (BR-M6), and
+// then nothing may be written.
+func (u *checkInUsecase) stillMember(ctx context.Context, clubID, userID uint) error {
+	active, err := u.clubs.IsActiveMember(ctx, clubID, userID)
+	if err != nil {
+		return err
+	}
+	if !active {
+		return ErrClubNotFound
+	}
+	return nil
+}
+
 // mapStreamErr: CLUB_NOT_FOUND if the club was deleted while the change
 // waited for its lock, else an internal error.
 func mapStreamErr(err error) error {
+	if _, ok := apperror.As(err); ok { // already an answer, e.g. the member left meanwhile
+		return err
+	}
 	if errors.Is(err, repository.ErrClubGone) {
 		return ErrClubNotFound
 	}
@@ -159,6 +176,9 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	var c *models.CheckIn
 	var created bool
 	err = u.stream.Record(ctx, club.Club.ID, func(ctx context.Context) (*StreamChange, error) {
+		if err := u.stillMember(ctx, club.Club.ID, userID); err != nil {
+			return nil, err
+		}
 		var err error
 		if c, created, err = u.checkIns.CreateOnce(ctx, row); err != nil || !created {
 			return nil, err
@@ -178,7 +198,7 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 		return nil, false, ErrClubNotFound
 	}
 	if err != nil {
-		return nil, false, apperror.Internal(err)
+		return nil, false, mapStreamErr(err)
 	}
 	if !created && file != nil {
 		// BR-C1: the day's first check-in stays as it was; the new photo is unused.
@@ -222,6 +242,9 @@ func (u *checkInUsecase) EditMessage(ctx context.Context, userID uint, clubPubli
 	}
 	now := u.clock.Now()
 	err = u.stream.Record(ctx, c.ClubID, func(ctx context.Context) (*StreamChange, error) {
+		if err := u.stillMember(ctx, c.ClubID, userID); err != nil {
+			return nil, err
+		}
 		if err := u.checkIns.UpdateMessage(ctx, c.ID, msg, now); err != nil {
 			return nil, err
 		}
@@ -254,6 +277,9 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 	// are the stream event (task 020) and removing the feed item, which leaves
 	// no trace of the cancel (task 021, US-6.3 AC2).
 	err = u.stream.Record(ctx, c.ClubID, func(ctx context.Context) (*StreamChange, error) {
+		if err := u.stillMember(ctx, c.ClubID, userID); err != nil {
+			return nil, err
+		}
 		activityID, err := u.activities.DeleteForCheckIn(ctx, c.ID)
 		if errors.Is(err, repository.ErrNotFound) {
 			activityID, err = 0, nil

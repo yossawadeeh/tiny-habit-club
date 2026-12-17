@@ -93,7 +93,6 @@ func TestCheckInWritesRacingClubDeleteFinishWithoutDeadlock(t *testing.T) {
 // after their member.left (task 052).
 func TestCheckInWritesRacingLeaveNeverLandAfterMemberLeft(t *testing.T) {
 	srv, db := newMembershipServer(t)
-	owner := signUp(t, srv, "มายด์")
 
 	type racer struct {
 		name      string
@@ -102,6 +101,7 @@ func TestCheckInWritesRacingLeaveNeverLandAfterMemberLeft(t *testing.T) {
 		checkInID string // the check-in to edit or cancel, "" = the member checks in during the race
 	}
 	for round := range 25 {
+		owner := signUp(t, srv, "มายด์") // a club limit is per owner
 		var club struct {
 			ID          string `json:"id"`
 			InviteToken string `json:"inviteToken"`
