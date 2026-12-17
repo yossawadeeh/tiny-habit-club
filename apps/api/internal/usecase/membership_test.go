@@ -30,8 +30,7 @@ func newMembershipEnv(t *testing.T) *membershipEnv {
 	ce := newCheckInEnv(t)
 	e := &membershipEnv{checkInEnv: ce}
 	e.repo = &fakeMembership{fakeClubs: ce.clubs, checkIns: ce.checkIns, files: ce.files}
-	parts := newStreamParts(ce.clock)
-	e.members = usecase.NewMembershipUsecase(testConfig(t), ce.clubs, e.repo, ce.storage, ce.clock, zap.NewNop(), parts.events, parts.access)
+	e.members = usecase.NewMembershipUsecase(testConfig(t), ce.clubs, e.repo, ce.acts, ce.storage, ce.clock, zap.NewNop(), ce.parts.events, ce.parts.access)
 	c, err := e.clubUC.Get(context.Background(), e.ownerID, e.clubID)
 	if err != nil {
 		t.Fatal(err)
@@ -154,8 +153,7 @@ func TestRejoiningKeepsHistoryAndStartsOverE13(t *testing.T) {
 	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
 	e.files = newFakeFiles(e.checkIns)
 	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, newFakeActivities(e.checkIns, e.clubs), e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
-	parts := newStreamParts(ce.clock)
-	members := usecase.NewMembershipUsecase(cfg, ce.clubs, &fakeMembership{fakeClubs: ce.clubs, checkIns: e.checkIns, files: e.files}, e.storage, ce.clock, zap.NewNop(), parts.events, parts.access)
+	members := usecase.NewMembershipUsecase(cfg, ce.clubs, &fakeMembership{fakeClubs: ce.clubs, checkIns: e.checkIns, files: e.files}, ce.acts, e.storage, ce.clock, zap.NewNop(), ce.parts.events, ce.parts.access)
 
 	if _, err := ce.uc.Join(ctx, friendID, club.Club.InviteToken); err != nil {
 		t.Fatal(err)

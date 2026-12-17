@@ -85,14 +85,14 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	r := engine.New()
 	routers.RegisterAuthRoutes(r, handler.NewAuthHandler(auth, profile, cfg), requireAuth)
 	progress := usecase.NewProgressUsecase(cfg, clubs, repository.NewProgressRepository(db), st, clock)
-	routers.RegisterClubRoutes(r, handler.NewClubHandler(usecase.NewClubUsecase(cfg, clubs, limits, clock), progress), requireAuth, middlewares.NewOptionalAuth(auth))
+	routers.RegisterClubRoutes(r, handler.NewClubHandler(usecase.NewClubUsecase(cfg, clubs, limits, clock, eventLog, repository.NewActivityRepository(db)), progress), requireAuth, middlewares.NewOptionalAuth(auth))
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
 	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), repository.NewActivityRepository(db), files, st, clock, zap.NewNop(), eventLog)), requireAuth)
 	routers.RegisterActivityRoutes(r, handler.NewActivityHandler(usecase.NewActivityUsecase(clubs,
 		repository.NewActivityRepository(db), st)), requireAuth)
 	routers.RegisterClubStreamRoutes(r, handler.NewClubStreamHandler(usecase.NewClubStreamUsecase(cfg, clubs, streamLog, hub, auth, clock, zap.NewNop()), clock), requireAuth)
 	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
-		repository.NewMembershipRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
+		repository.NewMembershipRepository(db), repository.NewActivityRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
 	srv := httptest.NewUnstartedServer(r)
 	srv.Config.ReadTimeout = 300 * time.Millisecond
 	srv.Start()
@@ -241,6 +241,10 @@ func newStreamClub(t *testing.T, s *streamServer, owner, friend *http.Client) (b
 		if st, code := send(t, friend, http.MethodPost, s.srv.URL+"/api/invites/"+club.InviteToken+"/join", "", nil, nil); st != 200 {
 			t.Fatalf("join: %d %s", st, code)
 		}
+		// The join logged member.joined (task 022). Tests of other events count
+		// from seq 0, so start the club's log over; the feed keeps the join item.
+		s.db.Exec("DELETE FROM club_stream_events WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?)", club.ID)
+		s.db.Exec("UPDATE clubs SET event_seq = 0 WHERE public_id = ?", club.ID)
 	}
 	return s.srv.URL + "/api/clubs/" + club.ID, name
 }

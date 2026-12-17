@@ -33,11 +33,16 @@ type clubUsecase struct {
 	limits repository.RateLimitRepository
 	clock  utils.Clock
 	cfg    *config.Config
+	stream *ClubEventLog
+	acts   repository.ActivityRepository
 }
 
-// NewClubUsecase returns the ClubUsecase.
-func NewClubUsecase(cfg *config.Config, clubs repository.ClubRepository, limits repository.RateLimitRepository, clock utils.Clock) ClubUsecase {
-	return &clubUsecase{clubs: clubs, limits: limits, clock: clock, cfg: cfg}
+// NewClubUsecase returns the ClubUsecase. Joining, editing the club and
+// changing the goal write their feed item and stream event in the same
+// transaction as the change (task 022).
+func NewClubUsecase(cfg *config.Config, clubs repository.ClubRepository, limits repository.RateLimitRepository, clock utils.Clock,
+	stream *ClubEventLog, acts repository.ActivityRepository) ClubUsecase {
+	return &clubUsecase{clubs: clubs, limits: limits, clock: clock, cfg: cfg, stream: stream, acts: acts}
 }
 
 // NormalizeClubText trims and validates name (1–50) and description (≤300, empty → nil).
@@ -161,10 +166,47 @@ func (u *clubUsecase) UpdateInfo(ctx context.Context, userID uint, clubPublicID 
 	if err != nil {
 		return nil, err
 	}
-	if err := u.clubs.UpdateInfo(ctx, club.Club.ID, name, desc, emoji, u.clock.Now()); err != nil {
+	now := u.clock.Now()
+	err = u.stream.Record(ctx, club.Club.ID, func(ctx context.Context) (*StreamChange, error) {
+		// Compare with the club as it is under the lock, so two saves at once
+		// each name what they really changed.
+		cur, err := u.clubs.FindForMember(ctx, clubPublicID, userID, utils.DateIn(now, u.cfg.Location))
+		if err != nil {
+			return nil, err
+		}
+		fields := changedClubFields(&cur.Club, name, desc, emoji)
+		if len(fields) == 0 { // nothing changed: no item (US-9.1)
+			return nil, nil
+		}
+		if err := u.clubs.UpdateInfo(ctx, club.Club.ID, name, desc, emoji, now); err != nil {
+			return nil, err
+		}
+		return addActivity(ctx, u.acts, club.Club.ID, userID, models.ActivityClubUpdated, models.StreamClubUpdated,
+			&models.ActivityData{Fields: fields}, now)
+	})
+	if errors.Is(err, repository.ErrClubGone) || errors.Is(err, repository.ErrNotFound) { // deleted or left a moment ago
+		return nil, ErrClubNotFound
+	}
+	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	return u.Get(ctx, userID, clubPublicID)
+}
+
+// changedClubFields lists, in a fixed order, what differs between the club
+// and the saved name, description and emoji.
+func changedClubFields(c *models.Club, name string, description *string, emoji string) []string {
+	var out []string
+	if c.Name != name {
+		out = append(out, models.ClubFieldName)
+	}
+	if (c.Description == nil) != (description == nil) || (c.Description != nil && *c.Description != *description) {
+		out = append(out, models.ClubFieldDescription)
+	}
+	if c.Emoji != emoji {
+		out = append(out, models.ClubFieldEmoji)
+	}
+	return out
 }
 
 // ChangeGoal: the new goal starts with the next period of the CURRENT goal type,
@@ -182,15 +224,39 @@ func (u *clubUsecase) ChangeGoal(ctx context.Context, userID uint, clubPublicID,
 	}
 	now := u.clock.Now()
 	today := utils.DateIn(now, u.cfg.Location)
-	var pending *models.ClubGoal
-	if goalType != club.Goal.GoalType || target != club.Goal.Target {
-		pending = &models.ClubGoal{
-			GoalType: goalType, Target: target, CreatedAt: now,
-			EffectiveFrom: utils.NextPeriodStart(club.Goal.GoalType, today),
+	err = u.stream.Record(ctx, club.Club.ID, func(ctx context.Context) (*StreamChange, error) {
+		// Decide against the goals as they are under the lock.
+		cur, err := u.clubs.FindForMember(ctx, clubPublicID, userID, today)
+		if err != nil {
+			return nil, err
 		}
-	}
-	err = u.clubs.ReplacePendingGoal(ctx, club.Club.ID, today, pending)
-	if errors.Is(err, repository.ErrClubGone) { // deleted in another tab a moment ago
+		var pending *models.ClubGoal
+		var item *models.ActivityData
+		itemType := models.ActivityGoalPending
+		if goalType != cur.Goal.GoalType || target != cur.Goal.Target {
+			pending = &models.ClubGoal{
+				GoalType: goalType, Target: target, CreatedAt: now,
+				EffectiveFrom: utils.NextPeriodStart(cur.Goal.GoalType, today),
+			}
+			if p := cur.PendingGoal; p != nil && p.GoalType == goalType && p.Target == target &&
+				p.EffectiveFrom.Format(dateLayout) == pending.EffectiveFrom.Format(dateLayout) { // the same pending goal again
+				return nil, nil
+			}
+			item = &models.ActivityData{GoalType: goalType, Target: target, EffectiveFrom: pending.EffectiveFrom.Format(dateLayout)}
+		} else {
+			if cur.PendingGoal == nil { // already the goal, nothing pending to cancel
+				return nil, nil
+			}
+			// Back to the current goal cancels the pending one; its own item stays ([C #37]).
+			itemType = models.ActivityGoalCanceled
+			item = &models.ActivityData{GoalType: cur.Goal.GoalType, Target: cur.Goal.Target}
+		}
+		if err := u.clubs.ReplacePendingGoal(ctx, club.Club.ID, today, pending); err != nil {
+			return nil, err
+		}
+		return addActivity(ctx, u.acts, club.Club.ID, userID, itemType, models.StreamClubUpdated, item, now)
+	})
+	if errors.Is(err, repository.ErrClubGone) || errors.Is(err, repository.ErrNotFound) { // deleted or left a moment ago
 		return nil, ErrClubNotFound
 	}
 	if err != nil {
@@ -231,7 +297,17 @@ func (u *clubUsecase) Join(ctx context.Context, userID uint, token string) (*com
 	if err != nil {
 		return nil, err
 	}
-	err = u.clubs.Join(ctx, club.Club.ID, userID, token, u.clock.Now(), constants.MaxMembersPerClub, constants.MaxClubsPerUser)
+	now := u.clock.Now()
+	// The join, its feed item and its stream event commit together. A user who
+	// is a member already (AC4) gets ErrAlreadyMember before anything is
+	// written: no item, no event.
+	err = u.stream.Record(ctx, club.Club.ID, func(ctx context.Context) (*StreamChange, error) {
+		err := u.clubs.Join(ctx, club.Club.ID, userID, token, now, constants.MaxMembersPerClub, constants.MaxClubsPerUser)
+		if err != nil {
+			return nil, err
+		}
+		return addActivity(ctx, u.acts, club.Club.ID, userID, models.ActivityMemberJoined, models.StreamMemberJoined, nil, now)
+	})
 	switch {
 	case err == nil, errors.Is(err, repository.ErrAlreadyMember):
 		return u.Get(ctx, userID, club.Club.PublicID)
@@ -239,7 +315,7 @@ func (u *clubUsecase) Join(ctx context.Context, userID uint, token string) (*com
 		return nil, ErrClubFull
 	case errors.Is(err, repository.ErrMembershipLimit):
 		return nil, ErrClubLimit
-	case errors.Is(err, repository.ErrNotFound):
+	case errors.Is(err, repository.ErrNotFound), errors.Is(err, repository.ErrClubGone): // reset, or the club was deleted
 		return nil, ErrInviteInvalid
 	default:
 		return nil, apperror.Internal(err)

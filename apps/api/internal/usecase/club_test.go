@@ -15,6 +15,10 @@ type clubEnv struct {
 	uc    usecase.ClubUsecase
 	clubs *fakeClubs
 	clock *utils.FixedClock
+	// parts and acts take the stream events and feed items of club changes
+	// made through uc (task 022).
+	parts *streamParts
+	acts  *fakeActivities
 }
 
 func newClubEnv(t *testing.T) *clubEnv {
@@ -30,7 +34,9 @@ func newClubEnv(t *testing.T) *clubEnv {
 	}
 	// Wed 25 Nov 2026, 23:30 Bangkok (16:30 UTC)
 	e := &clubEnv{clubs: newFakeClubs(), clock: &utils.FixedClock{T: time.Date(2026, 11, 25, 16, 30, 0, 0, time.UTC)}}
-	e.uc = usecase.NewClubUsecase(cfg, e.clubs, newFakeRateLimits(), e.clock)
+	e.parts = newStreamParts(e.clock)
+	e.acts = newFakeActivities(newFakeCheckIns(), e.clubs)
+	e.uc = usecase.NewClubUsecase(cfg, e.clubs, newFakeRateLimits(), e.clock, e.parts.events, e.acts)
 	return e
 }
 

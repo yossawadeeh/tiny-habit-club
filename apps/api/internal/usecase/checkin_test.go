@@ -24,6 +24,9 @@ type checkInEnv struct {
 	clock    *utils.FixedClock
 	clubID   string
 	ownerID  uint
+	// parts and acts are where club and membership changes of the env write.
+	parts *streamParts
+	acts  *fakeActivities
 }
 
 // newCheckInEnv: user 7 owns a weekly club created on Wed 25 Nov 2026; the
@@ -36,7 +39,7 @@ func newCheckInEnv(t *testing.T) *checkInEnv {
 		t.Fatal(err)
 	}
 	cfg := testConfig(t)
-	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
+	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7, parts: ce.parts, acts: ce.acts}
 	e.files = newFakeFiles(e.checkIns)
 	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, newFakeActivities(e.checkIns, e.clubs), e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
 	e.fileUC = usecase.NewFileUsecase(cfg, e.files, newFakeRateLimits(), e.storage, e.clock, zap.NewNop())

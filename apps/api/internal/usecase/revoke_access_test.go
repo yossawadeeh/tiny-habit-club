@@ -33,7 +33,7 @@ func newRevokeEnv(t *testing.T) *revokeEnv {
 	e.friend = utils.Principal{UserID: friendOfStream, UserPublicID: "u8", SessionID: 80, SessionPublicID: "s8"}
 	checkIns := newFakeCheckIns()
 	repo := &fakeMembership{fakeClubs: se.ce.clubs, checkIns: checkIns, files: newFakeFiles(checkIns)}
-	e.members = usecase.NewMembershipUsecase(testConfig(t), se.ce.clubs, repo, newFakeStorage(), se.ce.clock, zap.NewNop(),
+	e.members = usecase.NewMembershipUsecase(testConfig(t), se.ce.clubs, repo, se.ce.acts, newFakeStorage(), se.ce.clock, zap.NewNop(),
 		se.parts.events, se.parts.access)
 	se.parts.access.OnMembershipRevoked(func(ev events.MembershipRevoked) { e.revoked = append(e.revoked, ev) })
 	se.parts.access.OnClubDeleted(func(ev events.ClubDeleted) { e.deleted = append(e.deleted, ev) })

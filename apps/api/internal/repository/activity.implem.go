@@ -53,6 +53,7 @@ type activityRow struct {
 	ActorID          uint
 	Type             string
 	CheckInID        *uint
+	Data             []byte
 	CreatedAt        time.Time
 	ActorPublicID    string
 	ActorDisplayName string
@@ -67,7 +68,7 @@ type activityRow struct {
 	CiCreatedAt      *time.Time
 }
 
-const activitySelect = "a.id, a.club_id, a.actor_id, a.type, a.check_in_id, a.created_at, " +
+const activitySelect = "a.id, a.club_id, a.actor_id, a.type, a.check_in_id, a.data, a.created_at, " +
 	"u.public_id AS actor_public_id, u.display_name AS actor_display_name, u.avatar_key AS actor_avatar_key, " +
 	"EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = a.club_id AND m.user_id = a.actor_id " +
 	"AND m.left_at IS NULL) AS actor_active, " +
@@ -112,7 +113,7 @@ func (r *activityRepository) Find(ctx context.Context, clubID, id uint) (*compos
 func (row *activityRow) item() composeModel.ActivityItem {
 	it := composeModel.ActivityItem{
 		Activity: models.Activity{ID: row.ID, ClubID: row.ClubID, ActorID: row.ActorID, Type: row.Type,
-			CheckInID: row.CheckInID, CreatedAt: row.CreatedAt},
+			CheckInID: row.CheckInID, Data: row.Data, CreatedAt: row.CreatedAt},
 		Actor: composeModel.ActivityActor{UserID: row.ActorID, PublicID: row.ActorPublicID,
 			DisplayName: row.ActorDisplayName, AvatarKey: row.ActorAvatarKey, Active: row.ActorActive},
 	}

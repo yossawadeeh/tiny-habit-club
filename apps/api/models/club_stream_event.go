@@ -12,6 +12,12 @@ const (
 	// goal box (US-5.1 AC5). data {memberId}. Logged like the check-ins.
 	StreamMemberLeft    = "member.left"
 	StreamMemberRemoved = "member.removed"
+	// A member joined or joined again: the rest refetch the today card and the
+	// member count (task 022). data {memberId, activityId}.
+	StreamMemberJoined = "member.joined"
+	// The owner changed the name, description or emoji, or set or cancelled
+	// the pending goal: the rest refetch the club (task 022). data {memberId, activityId}.
+	StreamClubUpdated = "club.updated"
 )
 
 // Events that end a stream (task 049). They are not logged: they go only to
