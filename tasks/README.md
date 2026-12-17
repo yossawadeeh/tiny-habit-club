@@ -32,8 +32,7 @@ pnpm tasks:board:check    # ตรวจว่าไฟล์ตรงกับ�
 
 เขียนไว้ที่นี่เพราะบอร์ดมองไม่เห็น (ไม่มีใน PRD Section 4) เมื่อสร้าง Task ครอบคลุมแล้วให้ลบออก
 
-- UI States ครบทุกหน้า (PRD 6.2) · Responsive ที่ 360 / 390 / 768 / 1280 px (7.2) · Animation M1–M7 และโหมดลดการเคลื่อนไหว (7.1)
-- Deploy, Domain และ HTTPS (PRD Q4 ต้องตั้ง Proxy ให้ SSE และ WebSocket)
+- ตอนนี้ไม่มี: UI States (044), Responsive (045), Animation (046–047) และ Deploy (048) มี Task แล้ว
 
 ## การตั้งชื่อไฟล์
 
@@ -42,7 +41,6 @@ pnpm tasks:board:check    # ตรวจว่าไฟล์ตรงกับ�
 - `NNN` เป็นเลขเรียงต่อกันไปเรื่อย ๆ ห้ามใช้ซ้ำ แม้ Task เดิมจะถูกยกเลิกไปแล้ว
 - `<module>` ใช้ชื่อเดียวกับที่ใช้ใน Branch และ Commit
 - Task ใหม่ให้ใช้ชื่อ Feature เป็น `<module>` (เช่น `037-live-activity-sse-stream.md`) ส่วน Task เก่าที่ใช้ `infra` / `client` / `checkin` ไม่เปลี่ยนชื่อ เพราะผูกกับ Branch และ Commit ที่ Merge ไปแล้ว
-- เลข 020–023 ไม่มีไฟล์ แต่ PRD อ้างถึงใน [C #36], [C #37], [C #40] (งาน F5 ส่วน Real-time, F8 และ F9) ตอนแตก Task ของ F8/F9 ให้ใช้เลขใหม่ และแก้ที่อ้างใน PRD ให้ตรง
 
 ## สถานะ
 
