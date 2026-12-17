@@ -9,12 +9,20 @@ import { HistoryCalendar } from "./history-calendar";
 export interface MemberCalendarProps {
   clubId: string;
   memberId: string;
-  /** My own calendar only ([C #42]). */
-  onCancelCheckIn?: (checkIn: CheckIn) => void;
+  /** My own calendar only ([C #42], [C #52]). */
+  onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
+  onEditCheckIn?: (checkIn: CheckIn) => void;
+  openToday?: number;
 }
 
 /** Loads a member's month and keeps which month is shown (starts at this month). */
-export function MemberCalendar({ clubId, memberId, onCancelCheckIn }: MemberCalendarProps) {
+export function MemberCalendar({
+  clubId,
+  memberId,
+  onCancelCheckIn,
+  onEditCheckIn,
+  openToday,
+}: MemberCalendarProps) {
   const [month, setMonth] = useState<string | null>(null);
   // My calendar (the one that can cancel) keeps "yesterday" current.
   const history = useMemberHistory(clubId, memberId, month, {
@@ -51,6 +59,8 @@ export function MemberCalendar({ clubId, memberId, onCancelCheckIn }: MemberCale
       loadingMonth={history.isPlaceholderData}
       onMonthChange={setMonth}
       onCancelCheckIn={onCancelCheckIn}
+      onEditCheckIn={onEditCheckIn}
+      openToday={openToday}
     />
   );
 }

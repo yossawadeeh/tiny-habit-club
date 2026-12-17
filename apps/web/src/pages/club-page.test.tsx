@@ -130,7 +130,7 @@ afterEach(() => {
   api.defaults.adapter = original;
 });
 
-describe("club page: cancel yesterday from my calendar ([C #42])", () => {
+describe("club page: cancel yesterday from my calendar ([C #42], [C #52])", () => {
   it("asks to confirm, cancels and refreshes the calendar", async () => {
     const calls = fakeApi();
     const count = (key: string) => calls.filter((c) => c === key).length;
@@ -142,7 +142,8 @@ describe("club page: cancel yesterday from my calendar ([C #42])", () => {
     );
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
-    await user.click(screen.getByRole("button", { name: "ยกเลิก" }));
+    const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
 
     const dialog = screen.getByRole("dialog", { name: "ยกเลิก Check-in ของเมื่อวานไหม?" });
     expect(count("delete /clubs/c/check-ins/ci-24")).toBe(0);
@@ -156,12 +157,10 @@ describe("club page: cancel yesterday from my calendar ([C #42])", () => {
     await waitFor(() => {
       expect(count("get /clubs/c/members/u1/history")).toBeGreaterThan(loads);
     });
-    // The ยกเลิก button is gone: focus lands on yesterday's day instead of the page body.
+    // The popup and confirm are gone: focus is back on yesterday's day, not the page body.
     const day = await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" });
     await waitFor(() => {
       expect(document.activeElement).toBe(day);
     });
-    const calendar = screen.getByRole("heading", { name: "📅 ปฏิทินของฉัน" }).closest("section");
-    expect(calendar?.textContent).toContain("ไม่ได้ Check-in");
   });
 });

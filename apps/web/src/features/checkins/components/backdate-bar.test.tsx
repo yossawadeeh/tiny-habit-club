@@ -133,20 +133,13 @@ describe("no bar", () => {
 });
 
 describe("yesterday backdated", () => {
-  it("says so and cancels after confirming ([C #32])", async () => {
+  it("shows nothing once yesterday was backdated: the calendar has it ([C #52])", async () => {
     vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue(day({ checkIn: backdated }));
-    vi.mocked(checkInsApi.cancelCheckIn).mockResolvedValue();
-    const { onChanged, user } = renderBar();
-
-    expect(await screen.findByText("↩️ เมื่อวาน (อ. 24 พ.ย. 2569) Check-in ย้อนหลังแล้ว")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "ยกเลิก" }));
-    const confirm = await screen.findByRole("dialog", { name: "ยกเลิก Check-in ของเมื่อวานไหม?" });
-    expect(checkInsApi.cancelCheckIn).not.toHaveBeenCalled();
-    await user.click(within(confirm).getByRole("button", { name: "ยกเลิก Check-in" }));
-
+    renderBar();
     await vi.waitFor(() => {
-      expect(onChanged).toHaveBeenCalled();
+      expect(checkInsApi.getTodayCheckIn).toHaveBeenCalled();
     });
-    expect(checkInsApi.cancelCheckIn).toHaveBeenCalledWith("c1", "ci-y");
+    expect(screen.queryByText(/ย้อนหลังแล้ว/u)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

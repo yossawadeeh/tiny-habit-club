@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
 import { makeApiError } from "@/service/api-error";
@@ -400,21 +401,23 @@ describe("my history calendar", () => {
   });
 });
 
-describe("cancelling yesterday from my calendar ([C #42])", () => {
-  it("offers ยกเลิก on yesterday's normal check-in and hands it to the page", async () => {
-    const { calendar, onCancelCheckIn } = await renderMyCalendar();
+describe("cancelling and editing from my calendar's popup ([C #42], [C #52])", () => {
+  it("offers ยกเลิก Check-in on yesterday's normal check-in and hands it to the page", async () => {
+    const { onCancelCheckIn } = await renderMyCalendar();
     const user = userEvent.setup();
-    await user.click(
-      within(calendar).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }),
+    await user.click(screen.getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
+    const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
+    expect(popup.textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
+    expect(within(popup).queryByRole("button", { name: "✏️ แก้ข้อความ" })).toBeNull();
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
+    expect(onCancelCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ci-2026-11-24" }),
+      true,
     );
-    const detail = within(calendar).getByRole("group", { name: "รายละเอียด อ. 24 พ.ย. 2569" });
-    expect(within(detail).getByRole("status").textContent).toContain("อ. 24 พ.ย. 2569");
-    expect(detail.textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
-    await user.click(within(detail).getByRole("button", { name: "ยกเลิก" }));
-    expect(onCancelCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "ci-2026-11-24" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("has no ยกเลิก on older days, a backdated yesterday or today", async () => {
+  it("offers ยกเลิก Check-in on a backdated yesterday too", async () => {
     const history = november(mind, {
       days: november(mind).days.map((d) =>
         d.date === "2026-11-24"
@@ -422,16 +425,90 @@ describe("cancelling yesterday from my calendar ([C #42])", () => {
           : d,
       ),
     });
-    const { calendar } = await renderMyCalendar(history);
+    const { onCancelCheckIn } = await renderMyCalendar(history);
     const user = userEvent.setup();
-    for (const name of [
-      "จ. 2 พ.ย. 2569 Check-in แล้ว",
-      "อ. 24 พ.ย. 2569 Check-in ย้อนหลัง",
-      "พ. 25 พ.ย. 2569 วันนี้",
-    ]) {
+    await user.click(screen.getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in ย้อนหลัง" }));
+    const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
+    expect(onCancelCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ci-2026-11-24" }),
+      true,
+    );
+  });
+
+  it("offers แก้ข้อความ and ยกเลิก Check-in on today's check-in", async () => {
+    const onEditCheckIn = vi.fn();
+    const onCancelCheckIn = vi.fn();
+    const history = november(mind, {
+      days: november(mind).days.map((d) =>
+        d.date === "2026-11-25" ? { ...d, checkIn: checkIn(d.date, "2026-11-25T01:00:00Z") } : d,
+      ),
+    });
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(history);
+    renderWithProviders(
+      <ClubToday clubId="c" onCancelCheckIn={onCancelCheckIn} onEditCheckIn={onEditCheckIn} />,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "พ. 25 พ.ย. 2569 วันนี้" }));
+    let popup = await screen.findByRole("dialog", { name: "พ. 25 พ.ย. 2569" });
+    await user.click(within(popup).getByRole("button", { name: "✏️ แก้ข้อความ" }));
+    expect(onEditCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "ci-2026-11-25" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "พ. 25 พ.ย. 2569 วันนี้" }));
+    popup = await screen.findByRole("dialog", { name: "พ. 25 พ.ย. 2569" });
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
+    expect(onCancelCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ci-2026-11-25" }),
+      false,
+    );
+  });
+
+  it("opens today's popup when the page asks (the ✅ ทำแล้ว chip)", async () => {
+    const history = november(mind, {
+      days: november(mind).days.map((d) =>
+        d.date === "2026-11-25" ? { ...d, checkIn: checkIn(d.date, "2026-11-25T01:00:00Z") } : d,
+      ),
+    });
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(history);
+    function Page() {
+      const [open, setOpen] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen((n) => n + 1);
+            }}
+          >
+            chip
+          </button>
+          <ClubToday
+            clubId="c"
+            onCancelCheckIn={vi.fn()}
+            onEditCheckIn={vi.fn()}
+            openToday={open}
+          />
+        </>
+      );
+    }
+    renderWithProviders(<Page />);
+    await screen.findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "chip" }));
+    expect(await screen.findByRole("dialog", { name: "พ. 25 พ.ย. 2569" })).toBeTruthy();
+  });
+
+  it("has no ยกเลิก on older days or on today before checking in", async () => {
+    const { calendar } = await renderMyCalendar();
+    const user = userEvent.setup();
+    for (const name of ["จ. 2 พ.ย. 2569 Check-in แล้ว", "พ. 25 พ.ย. 2569 วันนี้"]) {
       await user.click(within(calendar).getByRole("button", { name }));
       expect(within(calendar).getByRole("status")).toBeTruthy();
-      expect(within(calendar).queryByRole("button", { name: "ยกเลิก" })).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("button", { name: /ยกเลิก/u })).toBeNull();
     }
     expect(within(calendar).getByRole("status").textContent).toContain("⏳ วันนี้ยังไม่ได้ Check-in");
   });
@@ -600,8 +677,11 @@ describe("what a check-in said on a tapped day ([C #50], [C #51])", () => {
     expect(
       within(popup).getByRole("img", { name: "รูป Check-in ของฉัน อ. 24 พ.ย. 2569" }),
     ).toBeTruthy();
-    await user.click(within(popup).getByRole("button", { name: "ยกเลิก" }));
-    expect(onCancelCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "ci-2026-11-24" }));
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
+    expect(onCancelCheckIn).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ci-2026-11-24" }),
+      true,
+    );
     expect(screen.queryByRole("dialog", { name: "อ. 24 พ.ย. 2569" })).toBeNull();
   });
 });

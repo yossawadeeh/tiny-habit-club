@@ -16,10 +16,15 @@ export interface ClubTodayProps {
   clubId: string;
   emoji?: string;
   /**
-   * Tapping "ยกเลิก" on yesterday's check-in in my calendar ([C #42]). The
-   * page owns the confirm dialog (it belongs to the check-ins feature).
+   * "ยกเลิก Check-in" on today's or yesterday's check-in in my calendar's
+   * popup ([C #42], [C #52]). The page owns the confirm dialog (it belongs to
+   * the check-ins feature).
    */
-  onCancelCheckIn?: (checkIn: CheckIn) => void;
+  onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
+  /** "✏️ แก้ข้อความ" in today's popup ([C #52]); the page owns the dialog. */
+  onEditCheckIn?: (checkIn: CheckIn) => void;
+  /** Bump to open today's popup in my calendar ([C #52]). */
+  openToday?: number;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]";
@@ -29,7 +34,13 @@ const GRID = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]";
  * period's goal box (US-7.1), my calendar and my streak (US-7.2), and a
  * friend's calendar opened from their row ([C #34]).
  */
-export function ClubToday({ clubId, emoji, onCancelCheckIn }: ClubTodayProps) {
+export function ClubToday({
+  clubId,
+  emoji,
+  onCancelCheckIn,
+  onEditCheckIn,
+  openToday,
+}: ClubTodayProps) {
   const progress = useClubProgress(clubId);
   const [friend, setFriend] = useState<{ member: MemberSummary; progress: PeriodProgress } | null>(
     null,
@@ -73,6 +84,8 @@ export function ClubToday({ clubId, emoji, onCancelCheckIn }: ClubTodayProps) {
           myId={me.member.id}
           myProgress={me.progress}
           onCancelCheckIn={onCancelCheckIn}
+          onEditCheckIn={onEditCheckIn}
+          openToday={openToday}
         />
       ) : null}
       <StreakCard progress={progress.data} />

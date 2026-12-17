@@ -1,7 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
-import { BackdateBar, CancelCheckInDialog, CheckInControl, checkInKeys } from "@/features/checkins";
+import {
+  BackdateBar,
+  CancelCheckInDialog,
+  CheckInControl,
+  EditMessageDialog,
+  checkInKeys,
+} from "@/features/checkins";
 import { ClubHeader, ClubLoader, InviteLinkCard, clubKeys } from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
 import type { CheckIn } from "@/types/check-in";
@@ -10,31 +16,62 @@ import type { CheckIn } from "@/types/check-in";
 export function ClubPage() {
   const { clubId = "" } = useParams();
   const qc = useQueryClient();
-  // Yesterday's check-in being cancelled from my calendar ([C #42]).
-  const [cancelling, setCancelling] = useState<CheckIn | null>(null);
+  // A check-in being cancelled or edited from my calendar's popup ([C #42], [C #52]).
+  const [cancelling, setCancelling] = useState<{ checkIn: CheckIn; yesterday: boolean } | null>(
+    null,
+  );
+  const [editing, setEditing] = useState<CheckIn | null>(null);
+  // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
+  const [openToday, setOpenToday] = useState(0);
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: clubKeys.all });
     void qc.invalidateQueries({ queryKey: checkInKeys.all });
     void qc.invalidateQueries({ queryKey: progressKeys.all });
   }, [qc]);
-  const closeCancel = useCallback(() => {
+  const closeDialogs = useCallback(() => {
     setCancelling(null);
+    setEditing(null);
+  }, []);
+  const cancel = useCallback((checkIn: CheckIn, yesterday: boolean) => {
+    setCancelling({ checkIn, yesterday });
+  }, []);
+  const openTodayPopup = useCallback(() => {
+    setOpenToday((n) => n + 1);
   }, []);
   return (
     <ClubLoader clubId={clubId}>
       {(club) => (
         <>
           <ClubHeader club={club} />
+          <CheckInControl
+            clubId={club.id}
+            checkIn={club.myCheckIn}
+            onChanged={refresh}
+            onOpen={openTodayPopup}
+          />
           <BackdateBar clubId={club.id} onChanged={refresh} />
-          <CheckInControl clubId={club.id} checkIn={club.myCheckIn} onChanged={refresh} />
-          <ClubToday clubId={club.id} emoji={club.emoji} onCancelCheckIn={setCancelling} />
+          <ClubToday
+            clubId={club.id}
+            emoji={club.emoji}
+            onCancelCheckIn={cancel}
+            onEditCheckIn={setEditing}
+            openToday={openToday}
+          />
           <InviteLinkCard club={club} />
           {cancelling ? (
             <CancelCheckInDialog
               clubId={club.id}
-              checkIn={cancelling}
-              yesterday
-              onClose={closeCancel}
+              checkIn={cancelling.checkIn}
+              yesterday={cancelling.yesterday}
+              onClose={closeDialogs}
+              onChanged={refresh}
+            />
+          ) : null}
+          {editing ? (
+            <EditMessageDialog
+              clubId={club.id}
+              checkIn={editing}
+              onClose={closeDialogs}
               onChanged={refresh}
             />
           ) : null}

@@ -16,6 +16,11 @@ export interface CheckInControlProps {
   onChanged: () => void;
   /** Home cards are narrower: the button fills the card. */
   block?: boolean;
+  /**
+   * Club page ([C #52]): once checked in, show only a small "✅ ทำแล้ว" chip that
+   * calls this; the photo, message, edit and cancel live in the calendar popup.
+   */
+  onOpen?: () => void;
 }
 
 type Open = "check-in" | "edit" | "cancel" | "photo" | null;
@@ -25,7 +30,7 @@ type Open = "check-in" | "edit" | "cancel" | "photo" | null;
  * after (PRD 6.2, Look D error-and-special-states.dc.html). The button opens the sheet; the sheet's
  * "✓ Check-in" saves (as the mockup, chosen over a one-tap check-in).
  */
-export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInControlProps) {
+export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: CheckInControlProps) {
   const [open, setOpen] = useState<Open>(null);
   const close = useCallback(() => {
     setOpen(null);
@@ -33,7 +38,18 @@ export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInCon
 
   return (
     <>
-      {checkIn ? (
+      {checkIn && onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          className="inline-flex min-h-touch items-center gap-1.5 self-start rounded-full bg-success-soft px-4 text-sm font-bold text-success-ink hover:bg-success-soft/70"
+        >
+          ✅ ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
+          <span aria-hidden="true" className="text-base">
+            ›
+          </span>
+        </button>
+      ) : checkIn ? (
         <div className="flex items-start gap-3 rounded-input bg-success-soft p-3">
           {checkIn.hasPhoto ? (
             <button

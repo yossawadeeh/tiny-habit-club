@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { Dialog } from "@/components/dialog";
 import { cn } from "@/lib/utils";
@@ -15,10 +15,15 @@ export interface HistoryCalendarProps {
   loadingMonth?: boolean;
   onMonthChange: (month: string) => void;
   /**
-   * My own calendar only: yesterday's normal check-in gets "ยกเลิก" while it
-   * can still be cancelled (BR-C4, [C #42]). Friends' calendars leave it out.
+   * My own calendar only: today's check-in and yesterday's (normal or
+   * backdated) get "ยกเลิก" in the day's popup while they can still be
+   * cancelled (BR-C4, [C #42], [C #52]). Friends' calendars leave it out.
    */
-  onCancelCheckIn?: (checkIn: CheckIn) => void;
+  onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
+  /** My own calendar only: today's popup gets "✏️ แก้ข้อความ" ([C #52]). */
+  onEditCheckIn?: (checkIn: CheckIn) => void;
+  /** Bumped to open today's popup (the page's "✅ ทำแล้ว" chip, [C #52]). */
+  openToday?: number;
 }
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] as const;
@@ -70,32 +75,31 @@ export function HistoryCalendar({
   loadingMonth = false,
   onMonthChange,
   onCancelCheckIn,
+  onEditCheckIn,
+  openToday = 0,
 }: HistoryCalendarProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const { month, firstMonth, lastMonth, days } = history;
   const lead = days.length > 0 ? weekdayOf(days[0].date) : 0;
   const chosen = days.find((d) => d.date === selected) ?? null;
   const yesterday = addDays(history.today, -1);
+  const mine = history.member.isMe;
   const canCancel =
     onCancelCheckIn !== undefined &&
-    history.member.isMe &&
-    chosen?.date === yesterday &&
-    chosen.state === "checked_in" &&
-    chosen.checkIn !== null;
+    mine &&
+    chosen?.checkIn != null &&
+    (chosen.date === history.today || chosen.date === yesterday);
+  const canEdit =
+    onEditCheckIn !== undefined && mine && chosen?.checkIn != null && chosen.date === history.today;
 
-  // After a cancel the "ยกเลิก" button disappears with the refreshed data.
-  // If it took focus with it, put focus back on the day it belonged to.
-  const gridRef = useRef<HTMLUListElement>(null);
-  const hadCancel = useRef(false);
+  // The "✅ ทำแล้ว" chip asks for today's popup: go to this month, pick today.
+  const { today } = history;
   useEffect(() => {
-    if (hadCancel.current && !canCancel && selected) {
-      const active = document.activeElement;
-      if (!active || active === document.body) {
-        gridRef.current?.querySelector<HTMLElement>(`[data-date="${selected}"]`)?.focus();
-      }
-    }
-    hadCancel.current = canCancel;
-  }, [canCancel, selected]);
+    if (openToday === 0) return;
+    setSelected(today);
+    if (month !== lastMonth) onMonthChange(lastMonth);
+    // Only a new request opens it, not a refetch: deps are just the request.
+  }, [openToday]);
 
   const go = (n: number) => {
     setSelected(null);
@@ -141,7 +145,6 @@ export function HistoryCalendar({
         ))}
       </div>
       <ul
-        ref={gridRef}
         aria-label={`ปฏิทิน ${formatThaiMonth(month)}`}
         className="m-0 grid list-none grid-cols-7 gap-1 p-0"
       >
@@ -185,7 +188,7 @@ export function HistoryCalendar({
         })}
       </ul>
 
-      {chosen && hasContent(chosen.checkIn) ? (
+      {chosen?.checkIn && (hasContent(chosen.checkIn) || canCancel || canEdit) ? (
         <DayPopup
           clubId={clubId}
           date={chosen.date}
@@ -196,7 +199,15 @@ export function HistoryCalendar({
             canCancel
               ? (checkIn) => {
                   setSelected(null);
-                  onCancelCheckIn(checkIn);
+                  onCancelCheckIn(checkIn, checkIn.date !== history.today);
+                }
+              : undefined
+          }
+          onEdit={
+            canEdit
+              ? (checkIn) => {
+                  setSelected(null);
+                  onEditCheckIn(checkIn);
                 }
               : undefined
           }
@@ -216,17 +227,6 @@ export function HistoryCalendar({
               {dayDetail(chosen.state, chosen.checkIn)}
             </span>
           </div>
-          {canCancel && chosen.checkIn ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (chosen.checkIn) onCancelCheckIn(chosen.checkIn);
-              }}
-              className="min-h-touch rounded-full bg-danger-soft px-4 text-sm font-bold text-danger-ink hover:bg-danger-soft/70"
-            >
-              ยกเลิก
-            </button>
-          ) : null}
         </div>
       ) : null}
 
@@ -253,6 +253,7 @@ function DayPopup({
   checkIn,
   owner,
   onCancel,
+  onEdit,
   onClose,
 }: {
   clubId: string;
@@ -261,8 +262,10 @@ function DayPopup({
   checkIn: CheckIn;
   /** "ฉัน" or the friend's name, for the photo's alt text. */
   owner: string;
-  /** My yesterday only ([C #42]). */
+  /** My today or yesterday ([C #42], [C #52]). */
   onCancel?: (checkIn: CheckIn) => void;
+  /** My today ([C #52]). */
+  onEdit?: (checkIn: CheckIn) => void;
   onClose: () => void;
 }) {
   const day = formatThaiDate(parseAppDate(date));
@@ -286,16 +289,31 @@ function DayPopup({
           />
         ) : null}
       </div>
-      {onCancel ? (
-        <button
-          type="button"
-          onClick={() => {
-            onCancel(checkIn);
-          }}
-          className="min-h-touch self-start rounded-full bg-danger-soft px-4 text-sm font-bold text-danger-ink hover:bg-danger-soft/70"
-        >
-          ยกเลิก
-        </button>
+      {onEdit || onCancel ? (
+        <div className="flex flex-wrap gap-2">
+          {onEdit ? (
+            <button
+              type="button"
+              onClick={() => {
+                onEdit(checkIn);
+              }}
+              className="min-h-touch rounded-full bg-subtle px-4 text-sm font-bold text-ink hover:bg-line-soft"
+            >
+              ✏️ แก้ข้อความ
+            </button>
+          ) : null}
+          {onCancel ? (
+            <button
+              type="button"
+              onClick={() => {
+                onCancel(checkIn);
+              }}
+              className="min-h-touch rounded-full bg-danger-soft px-4 text-sm font-bold text-danger-ink hover:bg-danger-soft/70"
+            >
+              ยกเลิก Check-in
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </Dialog>
   );
