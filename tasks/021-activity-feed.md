@@ -9,7 +9,7 @@ touches:
     "US-9.1 AC1 ส่วน Check-in (รวมย้อนหลัง), AC2, AC3, AC8 ครบ · AC1 สมาชิก/แก้ Club/เป้าใหม่ อยู่ 022 และ Reaction อยู่ 023",
     "US-5.1 AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10)",
   ]
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
