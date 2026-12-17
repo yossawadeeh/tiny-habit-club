@@ -149,7 +149,8 @@ export function ClubPage() {
   }, []);
   if (gone?.clubId === clubId) return <ClubGoneDialog clubId={clubId} reason={gone.reason} />;
   return (
-    <ClubLoader clubId={clubId}>
+    // key: the page is reused across clubs; start the cards and feed afresh so Bump and the feed's "new item" state never carry over.
+    <ClubLoader key={clubId} clubId={clubId}>
       {(club) => (
         <>
           <ClubHeader

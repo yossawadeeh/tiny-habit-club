@@ -71,7 +71,7 @@
    * below and in the components (useReducedMotion).
    */
   --animate-pop: pop 240ms ease-out; /* M1 button to ✅, M3 member joins "ทำแล้ว" */
-  --animate-rise: rise 1100ms ease-out forwards; /* M1 🎉 floats up */
+  --animate-rise: rise 900ms ease-out forwards; /* M1 🎉 floats up (CelebrationBurst sets the timing too) */
   --animate-bump: bump 240ms ease-out; /* M1, M3 a number counting up */
   --animate-slide-in: slide-in 1000ms ease-out; /* M2 new Activity + highlight */
   --ease-bar: cubic-bezier(0.2, 0.8, 0.2, 1);

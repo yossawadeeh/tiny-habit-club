@@ -13,6 +13,25 @@ const chains = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 // stream says about their counts is left to the fetch that follows my last tap.
 const pending = new WeakMap<QueryClient, Map<string, Set<string>>>();
 
+// Items that came in live from the stream, per club: only these slide in (M2).
+// Items a reload, resync or older page brings are not news to animate.
+const live = new WeakMap<QueryClient, Map<string, Set<string>>>();
+
+/** Ids of the club's items that arrived live from the stream. */
+export function liveArrivals(qc: QueryClient, clubId: string): Set<string> {
+  let byClub = live.get(qc);
+  if (!byClub) {
+    byClub = new Map();
+    live.set(qc, byClub);
+  }
+  let set = byClub.get(clubId);
+  if (!set) {
+    set = new Set();
+    byClub.set(clubId, set);
+  }
+  return set;
+}
+
 /** The check-ins of a club that have a reaction request of mine in flight. */
 export function pendingReactions(qc: QueryClient, clubId: string): Set<string> {
   let byClub = pending.get(qc);
@@ -91,6 +110,7 @@ export function feedSync(qc: QueryClient, clubId: string) {
       else await reload();
       return;
     }
+    if (insert) liveArrivals(qc, clubId).add(item.id);
     await set((d) => upsertActivity(d, item, { insert }));
   };
 

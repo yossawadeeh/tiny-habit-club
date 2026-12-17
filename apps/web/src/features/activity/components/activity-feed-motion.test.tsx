@@ -140,4 +140,17 @@ describe("M2: a new Activity slides in with a highlight (PRD 7.1)", () => {
     await screen.findByText("คน2");
     expect(item("2").className).not.toContain("animate-slide-in");
   });
+
+  it("does not animate what a resync or reload brings (only live arrivals do)", async () => {
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(1)]))
+      .mockResolvedValueOnce(page([activity(2), activity(1)]));
+    renderFeed();
+    await screen.findByText("คน1");
+    act(() => {
+      streamListener?.({ kind: "resync" });
+    });
+    await screen.findByText("คน2");
+    expect(item("2").className).not.toContain("animate-slide-in");
+  });
 });

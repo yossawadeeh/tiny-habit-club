@@ -151,4 +151,23 @@ describe("M1: checking in (PRD 7.1)", () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("does not restart the timer when a refetch gives a new check-in object", async () => {
+    vi.mocked(checkInsApi.createCheckIn).mockResolvedValue(done);
+    const { rerender, ui, onChanged } = await checkInThroughSheet();
+    await vi.waitFor(() => {
+      expect(onChanged).toHaveBeenCalled();
+    });
+    vi.useFakeTimers();
+    rerender(ui(done));
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(burst()).not.toBeNull();
+    rerender(ui({ ...done })); // same check-in, fresh object from a refetch
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(burst()).toBeNull(); // 700 + 500 = 1200 since it first showed
+  });
 });

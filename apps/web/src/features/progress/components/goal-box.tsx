@@ -75,7 +75,7 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
                         <span className="sr-only">{badge.label} </span>
                       </>
                     ) : null}
-                    <Bump value={p.count}>{p.count}</Bump>/{p.target}
+                    {member.isMe ? <Bump value={p.count}>{p.count}</Bump> : p.count}/{p.target}
                   </span>
                 </span>
                 <span
@@ -93,7 +93,12 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
               </span>
               <span className="w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
                 <span aria-hidden="true">
-                  🔥 <Bump value={p.streak.current}>{p.streak.current}</Bump>
+                  🔥{" "}
+                  {member.isMe ? (
+                    <Bump value={p.streak.current}>{p.streak.current}</Bump>
+                  ) : (
+                    p.streak.current
+                  )}
                 </span>
                 <span className="sr-only">
                   Streak {p.streak.current} {periodUnit(p.streak.goalType)}

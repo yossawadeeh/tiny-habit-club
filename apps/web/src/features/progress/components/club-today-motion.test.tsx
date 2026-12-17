@@ -152,4 +152,35 @@ describe("M3 and M1: today's status (PRD 7.1)", () => {
     expect(document.querySelector(".animate-bump")).toBeNull();
     expect(screen.getByTestId("today-checked-in-count").textContent).toContain("3/4 คน");
   });
+
+  it("bumps the member counts and streaks on my row only; the shared count bumps for all", async () => {
+    const next: ClubProgress = {
+      ...after,
+      members: after.members.map((m) =>
+        m.member.id === "u2"
+          ? {
+              member: ton,
+              progress: prog(3, {
+                checkedInToday: true,
+                streak: { current: 3, longest: 4, goalType: "weekly" },
+              }),
+            }
+          : m,
+      ),
+    };
+    await showThenUpdate(next);
+    const rows = within(screen.getByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" })).getAllByRole(
+      "listitem",
+    );
+    const rowOf = (name: RegExp) => {
+      const row = rows.find((r) => name.test(r.textContent));
+      if (!row) throw new Error("row not found");
+      return row;
+    };
+    expect(rowOf(/ต้น/).querySelector(".animate-bump")).toBeNull();
+    expect(rowOf(/มายด์/).querySelectorAll(".animate-bump")).toHaveLength(2);
+    const goal = screen.getByRole("heading", { name: /เป้าสัปดาห์นี้/ }).closest("section");
+    expect(goal?.textContent).toContain("2/4");
+    expect(goal?.querySelector(":scope > div .animate-bump")?.textContent).toBe("2");
+  });
 });

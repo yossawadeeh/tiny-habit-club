@@ -44,7 +44,9 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
   // plays for it and not for one that was already there or came from elsewhere.
   const [celebrating, setCelebrating] = useState(false);
   const reduced = useReducedMotion();
-  const celebrate = celebrating && checkIn !== null && !reduced;
+  // Whether it is there, not which object: a refetch gives a new object and must not restart the timer.
+  const saved = checkIn !== null;
+  const celebrate = celebrating && saved && !reduced;
   useEffect(() => {
     if (!celebrating) return;
     // The page refreshes first, so the new state may arrive after the sheet closes.
@@ -52,12 +54,12 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
       () => {
         setCelebrating(false);
       },
-      checkIn ? CELEBRATION_MS : CELEBRATION_WAIT_MS,
+      saved ? CELEBRATION_MS : CELEBRATION_WAIT_MS,
     );
     return () => {
       clearTimeout(timer);
     };
-  }, [celebrating, checkIn]);
+  }, [celebrating, saved]);
   const close = useCallback(() => {
     setOpen(null);
   }, []);
