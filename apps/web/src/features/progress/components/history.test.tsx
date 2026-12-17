@@ -501,6 +501,75 @@ describe("a friend's calendar ([C #34])", () => {
   });
 });
 
+describe("what a check-in said on a tapped day ([C #50])", () => {
+  function withCheckIns(who: MemberSummary): MemberHistory {
+    const base = november(who);
+    return {
+      ...base,
+      days: base.days.map((d) => {
+        if (d.date === "2026-11-24" && d.checkIn) {
+          return {
+            ...d,
+            checkIn: {
+              ...d.checkIn,
+              message: "วิ่ง 5 กม. 🏃",
+              hasPhoto: true,
+              editedAt: "2026-11-24T01:00:00Z",
+            },
+          };
+        }
+        if (d.date === "2026-11-23" && d.checkIn) {
+          return { ...d, checkIn: { ...d.checkIn, message: "ลืมกดเมื่อวาน" } };
+        }
+        return d;
+      }),
+    };
+  }
+
+  async function openFriend() {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockImplementation((_c, memberId) =>
+      Promise.resolve(memberId === "u2" ? withCheckIns(ton) : november(mind)),
+    );
+    renderWithProviders(<ClubToday clubId="c" />);
+    const box = await screen.findByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    const user = userEvent.setup();
+    await user.click(within(box).getByRole("button", { name: /ต้น/u }));
+    const dialog = await screen.findByRole("dialog", { name: "📅 ปฏิทินของต้น" });
+    await within(dialog).findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    return { dialog, user };
+  }
+
+  it("shows a friend's message and photo for the day", async () => {
+    const { dialog, user } = await openFriend();
+    await user.click(within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
+    const detail = within(dialog).getByRole("status");
+    expect(detail.textContent).toContain("“วิ่ง 5 กม. 🏃”");
+    expect(detail.textContent).toContain("แก้ไขแล้ว");
+    const photo = within(detail).getByRole("img", { name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569" });
+    expect(photo.getAttribute("src")).toContain("ci-2026-11-24");
+  });
+
+  it("shows the message of a backdated day", async () => {
+    const { dialog, user } = await openFriend();
+    await user.click(
+      within(dialog).getByRole("button", { name: "จ. 23 พ.ย. 2569 Check-in ย้อนหลัง" }),
+    );
+    const detail = within(dialog).getByRole("status");
+    expect(detail.textContent).toContain("“ลืมกดเมื่อวาน”");
+    expect(within(detail).queryByRole("img")).toBeNull();
+  });
+
+  it("shows neither when the check-in has no message or photo", async () => {
+    const { calendar } = await renderMyCalendar();
+    const user = userEvent.setup();
+    await user.click(within(calendar).getByRole("button", { name: "จ. 2 พ.ย. 2569 Check-in แล้ว" }));
+    const detail = within(calendar).getByRole("status");
+    expect(detail.textContent).not.toContain("“");
+    expect(within(detail).queryByRole("img")).toBeNull();
+  });
+});
+
 describe("streak card", () => {
   it("shows my streak, my count this period and the club's longest", async () => {
     await renderMyCalendar();

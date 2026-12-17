@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { cn } from "@/lib/utils";
 import { formatThaiDate, formatThaiMonth, formatThaiTime, parseAppDate } from "@/lib/thai-date";
 import { progressPercent } from "@/lib/progress";
@@ -7,6 +8,7 @@ import type { DayState, HistoryPeriod, MemberHistory } from "../api/progress-api
 import { addDays, addMonths, dayOfMonth, weekdayOf } from "../utils/calendar";
 
 export interface HistoryCalendarProps {
+  clubId: string;
   history: MemberHistory;
   /** Another month is loading: the grid stays and the arrows wait. */
   loadingMonth?: boolean;
@@ -62,6 +64,7 @@ function dayDetail(state: DayState, checkIn: CheckIn | null): string {
  * goal. Moves between the member's first month and this month.
  */
 export function HistoryCalendar({
+  clubId,
   history,
   loadingMonth = false,
   onMonthChange,
@@ -191,6 +194,14 @@ export function HistoryCalendar({
             <span className="text-xs text-muted-strong">
               {dayDetail(chosen.state, chosen.checkIn)}
             </span>
+            {chosen.checkIn?.message ? (
+              <p className="m-0 mt-1 text-sm break-words text-ink-strong">
+                “{chosen.checkIn.message}”
+                {chosen.checkIn.editedAt ? (
+                  <span className="text-xs text-muted"> · แก้ไขแล้ว</span>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           {canCancel && chosen.checkIn ? (
             <button
@@ -202,6 +213,17 @@ export function HistoryCalendar({
             >
               ยกเลิก
             </button>
+          ) : null}
+          {chosen.checkIn?.hasPhoto ? (
+            <CheckInPhotoImage
+              // A new day is a new image: don't carry the last one's failure over.
+              key={chosen.checkIn.id}
+              clubId={clubId}
+              checkInId={chosen.checkIn.id}
+              alt={`รูป Check-in ของ${history.member.isMe ? "ฉัน" : history.member.displayName} ${formatThaiDate(parseAppDate(chosen.date))}`}
+              fallback="โหลดรูปไม่ได้"
+              className="max-h-72 min-h-24 w-full rounded-input bg-subtle object-contain"
+            />
           ) : null}
         </div>
       ) : null}
