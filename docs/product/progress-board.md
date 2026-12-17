@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 8 | 4 | 2 |
 | User Story | 20 | 2 | 2 |
-| Task | 40 | 0 | 13 |
+| Task | 41 | 0 | 12 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -81,7 +81,7 @@
 - ⬜ [045](../../tasks/045-ui-polish-responsive.md) Responsive ที่ 360 / 390 / 768 / 1280 px ทุกหน้า ตาม PRD 7.2 — todo
 - ⬜ [046](../../tasks/046-ui-polish-motion-must.md) Animation M1–M3 (Check-in สำเร็จ, Activity ใหม่, สถานะวันนี้) และโหมดลดการเคลื่อนไหว — todo
 - ⬜ [047](../../tasks/047-ui-polish-motion-should.md) Animation M4–M7 (ถึงเป้า, Reaction, Chat/Presence, เมนู/Dialog/Toast) — todo
-- ⬜ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — todo
+- ✅ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — done
 
 ## Infrastructure — 🟡 in progress
 
