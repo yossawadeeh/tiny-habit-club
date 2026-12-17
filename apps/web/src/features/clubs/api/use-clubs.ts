@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { trimText } from "@/lib/text";
 import { toApiError } from "@/service/api-error";
 import {
@@ -27,6 +28,8 @@ export const clubKeys = {
   detail: (id: string) => [...clubKeys.all, "detail", id] as const,
   invite: (token: string) => [...clubKeys.all, "invite", token] as const,
   members: (id: string) => [...clubKeys.all, "members", id] as const,
+  /** Mutation key of leaving the club: lets the club page tell its own leave from another tab's. */
+  leave: (id: string) => [...clubKeys.all, "leave", id] as const,
 };
 
 // Club data carries "today" and my check-in, so refetch when the tab comes
@@ -114,11 +117,36 @@ function forgetClub(qc: QueryClient, id: string) {
  * about it is dropped, so going back to its URL asks the server (now 404).
  */
 function dropClub(qc: QueryClient, id: string) {
+  unlistClub(qc, id);
+  forgetClub(qc, id);
+}
+
+/** Takes the club out of my list (left menu and Home) and checks the list with the server. */
+function unlistClub(qc: QueryClient, id: string) {
   qc.setQueryData<ClubList>(clubKeys.list(), (list) =>
     list ? { ...list, clubs: list.clubs.filter((c) => c.id !== id) } : list,
   );
-  forgetClub(qc, id);
   void qc.invalidateQueries({ queryKey: clubKeys.list() });
+}
+
+/**
+ * The club is gone for me while its page is open (I left in another tab, was
+ * removed, or it was deleted — task 049): unlist() takes it out of my list at
+ * once; forget() drops everything cached about it, for when the page closes.
+ */
+export function useClubGone(id: string) {
+  const qc = useQueryClient();
+  return useMemo(
+    () => ({
+      unlist: () => {
+        unlistClub(qc, id);
+      },
+      forget: () => {
+        forgetClub(qc, id);
+      },
+    }),
+    [qc, id],
+  );
 }
 
 /** Runs fn; CLUB_NOT_FOUND means it already happened (e.g. in another tab): same outcome. */
@@ -133,6 +161,7 @@ async function ignoreClubNotFound(fn: () => Promise<void>) {
 export function useLeaveClub(id: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: clubKeys.leave(id),
     mutationFn: () => ignoreClubNotFound(() => leaveClub(id)),
     onSuccess: () => {
       dropClub(qc, id);
@@ -142,7 +171,7 @@ export function useLeaveClub(id: string) {
 
 /**
  * Owner deletes the club (US-5.3) with the typed name, trimmed ([C #39]).
- * Other members' open tabs get 404 on their next request (real-time is 020).
+ * Members with the club open are told at once over its stream (task 049).
  */
 export function useDeleteClub(id: string) {
   const qc = useQueryClient();

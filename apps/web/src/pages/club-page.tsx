@@ -9,7 +9,13 @@ import {
   EditMessageDialog,
   checkInKeys,
 } from "@/features/checkins";
-import { ClubHeader, ClubLoader, clubKeys } from "@/features/clubs";
+import {
+  ClubGoneDialog,
+  ClubHeader,
+  ClubLoader,
+  clubKeys,
+  type ClubGoneReason,
+} from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
 import { ReconnectBanner } from "@/components/reconnect-banner";
 import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
@@ -19,10 +25,15 @@ import type { StreamEndReason } from "@/service/club-stream";
 import { formatThaiDate, parseAppDate, thaiWeekdayName } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 
+/** Stream events about members: the today card, goal box and member count change (US-5.1 AC5). */
+const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
+
 /**
  * Club page (Look D club.dc.html). Live updates come over the club's SSE
  * stream (F9): events only invalidate queries, the data comes from the API.
- * The activity feed and chat arrive with tasks 021 and F10.
+ * Losing access while the page is open (left in another tab, removed, club
+ * deleted) shows a dialog that leads Home (task 049). The activity feed and
+ * chat arrive with tasks 021 and F10.
  */
 export function ClubPage() {
   const { clubId = "" } = useParams();
@@ -38,6 +49,8 @@ export function ClubPage() {
     null,
   );
   const [editing, setEditing] = useState<CheckIn | null>(null);
+  // Access to this club ended while the page was open (keyed by club: the page is reused across clubs).
+  const [gone, setGone] = useState<{ clubId: string; reason: ClubGoneReason } | null>(null);
   // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
   const [openToday, setOpenToday] = useState(0);
   const refresh = useCallback(() => {
@@ -49,6 +62,13 @@ export function ClubPage() {
     (signal: ClubStreamSignal) => {
       if (signal.kind === "resync") {
         refresh();
+        return;
+      }
+      if (MEMBER_EVENTS.has(signal.message.type)) {
+        // About me: access.revoked follows and ends the stream.
+        if (memberIdOf(signal.message.data) === user?.id) return;
+        void qc.invalidateQueries({ queryKey: progressKeys.all });
+        void qc.invalidateQueries({ queryKey: clubKeys.all });
         return;
       }
       if (!signal.message.type.startsWith("checkin.")) return;
@@ -65,13 +85,18 @@ export function ClubPage() {
   const onStreamEnd = useCallback(
     (reason: StreamEndReason) => {
       if (reason === "unauthenticated") onSessionExpired();
-      // Not a member any more (or the club is gone): the club query gets the
-      // same 404 and the page shows "ไม่พบ Club นี้". The dialogs are task 049.
+      else if (reason === "revoked") {
+        // Leaving from this tab: the leave dialog shows its toast and goes Home.
+        if (qc.isMutating({ mutationKey: clubKeys.leave(clubId) }) > 0) return;
+        setGone({ clubId, reason: "revoked" });
+      } else if (reason === "club-deleted") setGone({ clubId, reason: "deleted" });
+      // Refused when (re)connecting: not a member any more, or the club is
+      // gone. The club query gets the same 404 and the page shows "ไม่พบ Club นี้".
       else if (reason === "not-found") void qc.invalidateQueries({ queryKey: clubKeys.all });
       // Must set a new password first: RequireAuth takes over (US-12.1 AC4).
       else void qc.invalidateQueries({ queryKey: authKeys.all });
     },
-    [qc],
+    [qc, clubId],
   );
   useClubStreamEvents(clubId, onStream);
   const streamStatus = useClubStream(clubId, { onEnd: onStreamEnd });
@@ -85,6 +110,7 @@ export function ClubPage() {
   const openTodayPopup = useCallback(() => {
     setOpenToday((n) => n + 1);
   }, []);
+  if (gone?.clubId === clubId) return <ClubGoneDialog clubId={clubId} reason={gone.reason} />;
   return (
     <ClubLoader clubId={clubId}>
       {(club) => (
