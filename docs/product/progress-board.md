@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 6 | 5 | 3 |
 | User Story | 18 | 3 | 3 |
-| Task | 38 | 0 | 15 |
+| Task | 38 | 1 | 14 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -57,7 +57,7 @@
 
 ## F9 · Live Activity (SSE) — 🟡 in progress
 
-- 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md), [021](../../tasks/021-activity-feed.md), [022](../../tasks/022-activity-club-events.md) todo · ⚠️ ส่วน Stream: AC4–AC7 ครบ, AC3 เฉพาะเหตุการณ์ Check-in (Feed UI/AC1/AC2/AC8 อยู่ 021–023) · AC1 ส่วน Check-in (รวมย้อนหลัง), AC2, AC3, AC8 ครบ · AC1 สมาชิก/แก้ Club/เป้าใหม่ อยู่ 022 และ Reaction อยู่ 023
+- 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md), [021](../../tasks/021-activity-feed.md), [022](../../tasks/022-activity-club-events.md) review · ⚠️ ส่วน Stream: AC4–AC7 ครบ, AC3 เฉพาะเหตุการณ์ Check-in (Feed UI/AC1/AC2/AC8 อยู่ 021–023) · AC1 ส่วน Check-in (รวมย้อนหลัง), AC2, AC3, AC8 ครบ · AC1 สมาชิก/แก้ Club/เป้าใหม่ อยู่ 022 และ Reaction อยู่ 023
 - ✅ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — done
 - ⬜ [053](../../tasks/053-club-stream-resync-cancel-inflight.md) หน้า Club ยกเลิกการโหลดที่ค้างก่อนโหลดใหม่เมื่อ Stream resync (ไม่พลาดการเปลี่ยนแปลงตอนเปิดหน้า) — todo
 
