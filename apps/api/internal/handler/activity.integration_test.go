@@ -151,6 +151,18 @@ func TestActivityFeedOnlyForMembersE12(t *testing.T) {
 	if st, code := send(t, owner, http.MethodGet, base+"/activities/999999999", "", nil, nil); st != 404 || code != "ACTIVITY_NOT_FOUND" {
 		t.Fatalf("missing item: %d %s, want 404 ACTIVITY_NOT_FOUND", st, code)
 	}
+
+	// An item of another club, asked through a club the user is a member of,
+	// does not exist there: the id alone never crosses clubs.
+	otherBase, _ := newStreamClub(t, s, outsider, nil)
+	checkIn(t, outsider, otherBase, "ของอีก Club")
+	otherID := mustActivities(t, outsider, otherBase+"/activities").Items[0].ID
+	if st, code := send(t, owner, http.MethodGet, base+"/activities/"+otherID, "", nil, nil); st != 404 || code != "ACTIVITY_NOT_FOUND" {
+		t.Fatalf("other club's item via own club: %d %s, want 404 ACTIVITY_NOT_FOUND", st, code)
+	}
+	if st, code := send(t, outsider, http.MethodGet, otherBase+"/activities/"+id, "", nil, nil); st != 404 || code != "ACTIVITY_NOT_FOUND" {
+		t.Fatalf("reverse: %d %s, want 404 ACTIVITY_NOT_FOUND", st, code)
+	}
 }
 
 // A member who left keeps their items, shown with their current name and

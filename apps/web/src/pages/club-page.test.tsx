@@ -316,6 +316,30 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     await user.keyboard("{ArrowLeft}");
     expect(todayTab.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(todayTab);
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(activityTab);
+    await user.keyboard("{Home}");
+    expect(document.activeElement).toBe(todayTab);
+    expect(activityPanel?.getAttribute("role")).toBe("tabpanel");
+  });
+
+  it("shows both panels as plain sections from md up, where the tabs are hidden", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(min-width: 48rem)",
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    try {
+      fakeApi();
+      renderClubPage();
+      await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+      expect(screen.queryAllByRole("tabpanel")).toHaveLength(0);
+      expect(
+        document.getElementById("club-panel-activity")?.getAttribute("aria-labelledby"),
+      ).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("puts a friend's check-in from the stream on top of the feed (US-9.1 AC3)", async () => {

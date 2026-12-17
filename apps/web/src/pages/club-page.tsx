@@ -20,6 +20,7 @@ import {
 } from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
 import { MobileTabs, type MobileTab } from "@/components/mobile-tabs";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ReconnectBanner } from "@/components/reconnect-banner";
 import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
 import { useServerToday } from "@/hooks/use-server-today";
@@ -66,6 +67,10 @@ export function ClubPage() {
   // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
   const [openToday, setOpenToday] = useState(0);
   const [tab, setTab] = useState<ClubTab>("today");
+  // From md up the tabs are hidden and both panels show: plain sections then.
+  const wide = useMediaQuery("(min-width: 48rem)");
+  const panelRole = (panelId: string) =>
+    wide ? {} : { role: "tabpanel", "aria-labelledby": `tab-${panelId}` };
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: clubKeys.all });
     void qc.invalidateQueries({ queryKey: checkInKeys.all });
@@ -147,8 +152,7 @@ export function ClubPage() {
           <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
           <div
             id="club-panel-today"
-            role="tabpanel"
-            aria-labelledby="tab-club-panel-today"
+            {...panelRole("club-panel-today")}
             className={tab === "today" ? undefined : "hidden md:block"}
           >
             <ClubToday
@@ -161,8 +165,7 @@ export function ClubPage() {
           </div>
           <div
             id="club-panel-activity"
-            role="tabpanel"
-            aria-labelledby="tab-club-panel-activity"
+            {...panelRole("club-panel-activity")}
             className={tab === "activity" ? undefined : "hidden md:block"}
           >
             <ActivityFeed clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} />

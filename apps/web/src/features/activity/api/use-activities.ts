@@ -47,7 +47,14 @@ export function useActivityLiveUpdates(clubId: string): void {
         await qc.cancelQueries({ queryKey: key });
         await qc.invalidateQueries({ queryKey: key });
       };
-      const set = (change: (d: Feed | undefined) => Feed | undefined) => {
+      // A load that started meanwhile (an older page, a refetch) builds on
+      // the pages it started from and would overwrite this change when it
+      // lands: load again instead, which already sees it.
+      const set = async (change: (d: Feed | undefined) => Feed | undefined) => {
+        if (qc.getQueryState(key)?.fetchStatus === "fetching") {
+          await reload();
+          return;
+        }
         qc.setQueryData<Feed>(key, change);
       };
       const run = (task: () => Promise<unknown>) => {
@@ -71,17 +78,20 @@ export function useActivityLiveUpdates(clubId: string): void {
           return;
         }
         if (type === "checkin.deleted") {
-          set((d) => removeActivity(d, id));
+          await set((d) => removeActivity(d, id));
           return;
         }
+        let item;
         try {
-          const item = await getActivity(clubId, id);
-          set((d) => upsertActivity(d, item, { insert: type === "checkin.created" }));
+          item = await getActivity(clubId, id);
         } catch (err) {
           // Gone already (cancelled right after): nothing to show.
-          if (toApiError(err).code === "ACTIVITY_NOT_FOUND") set((d) => removeActivity(d, id));
+          if (toApiError(err).code === "ACTIVITY_NOT_FOUND")
+            await set((d) => removeActivity(d, id));
           else await reload();
+          return;
         }
+        await set((d) => upsertActivity(d, item, { insert: type === "checkin.created" }));
       });
     },
     [qc, clubId],

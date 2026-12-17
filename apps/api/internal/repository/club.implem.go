@@ -224,6 +224,21 @@ func (r *clubRepository) FindByInviteToken(ctx context.Context, token string, to
 	return &s, nil
 }
 
+func (r *clubRepository) MemberClubID(ctx context.Context, clubPublicID string, userID uint) (uint, error) {
+	var ids []uint
+	err := r.db.Conn(ctx).Table("clubs").
+		Joins("JOIN club_members ON club_members.club_id = clubs.id AND club_members.left_at IS NULL").
+		Where("clubs.public_id = ? AND club_members.user_id = ?", clubPublicID, userID).
+		Limit(1).Pluck("clubs.id", &ids).Error
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, ErrNotFound
+	}
+	return ids[0], nil
+}
+
 func (r *clubRepository) IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error) {
 	var n int64
 	err := r.db.Conn(ctx).Model(&models.ClubMember{}).

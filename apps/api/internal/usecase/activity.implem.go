@@ -5,11 +5,9 @@ import (
 	"errors"
 	"strconv"
 
-	"tiny-habit-club/api/infrastructure/config"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models/composeModel"
 	apperror "tiny-habit-club/api/shared/error"
-	"tiny-habit-club/api/shared/utils"
 	"tiny-habit-club/api/third-party/storage"
 )
 
@@ -19,17 +17,15 @@ var (
 )
 
 type activityUsecase struct {
-	cfg        *config.Config
 	clubs      repository.ClubRepository
 	activities repository.ActivityRepository
 	storage    storage.Storage
-	clock      utils.Clock
 }
 
 // NewActivityUsecase returns the ActivityUsecase.
-func NewActivityUsecase(cfg *config.Config, clubs repository.ClubRepository, activities repository.ActivityRepository,
-	st storage.Storage, clock utils.Clock) ActivityUsecase {
-	return &activityUsecase{cfg: cfg, clubs: clubs, activities: activities, storage: st, clock: clock}
+func NewActivityUsecase(clubs repository.ClubRepository, activities repository.ActivityRepository,
+	st storage.Storage) ActivityUsecase {
+	return &activityUsecase{clubs: clubs, activities: activities, storage: st}
 }
 
 func (u *activityUsecase) List(ctx context.Context, userID uint, clubPublicID, before string) (*ActivityPage, error) {
@@ -108,14 +104,14 @@ func (u *activityUsecase) views(ctx context.Context, userID uint, items []compos
 
 // memberClubID is the club's id if userID is an active member (CLUB_NOT_FOUND otherwise).
 func (u *activityUsecase) memberClubID(ctx context.Context, userID uint, clubPublicID string) (uint, error) {
-	club, err := u.clubs.FindForMember(ctx, clubPublicID, userID, utils.Today(u.clock, u.cfg.Location))
+	id, err := u.clubs.MemberClubID(ctx, clubPublicID, userID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return 0, ErrClubNotFound
 	}
 	if err != nil {
 		return 0, apperror.Internal(err)
 	}
-	return club.Club.ID, nil
+	return id, nil
 }
 
 // parseActivityID reads an item id; 0 if it is not a positive integer.

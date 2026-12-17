@@ -36,6 +36,9 @@ type ClubRepository interface {
 	ReplacePendingGoal(ctx context.Context, clubID uint, today time.Time, g *models.ClubGoal) error
 	// FindByInviteToken returns the club and its active member count, or ErrNotFound.
 	FindByInviteToken(ctx context.Context, token string, today time.Time) (*composeModel.ClubSummary, error)
+	// MemberClubID is the club's id if userID is an active member of it, else
+	// ErrNotFound. A lighter FindForMember for checks that need only the id.
+	MemberClubID(ctx context.Context, clubPublicID string, userID uint) (uint, error)
 	// IsActiveMember reports whether userID is an active member of clubID.
 	IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error)
 	// Join adds userID as a member in one transaction that locks the club row

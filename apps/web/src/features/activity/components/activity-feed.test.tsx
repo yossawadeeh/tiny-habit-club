@@ -205,6 +205,89 @@ describe("ActivityFeed items (US-9.1, US-6.1, US-6.2, US-5.1)", () => {
   });
 });
 
+describe("ActivityFeed loads older items on scrolling (US-9.1 AC2)", () => {
+  // jsdom has no IntersectionObserver: this one reports the end of the list
+  // as in view once `inView` is set, on observe() and when told to.
+  let inView = false;
+  const observers = new Set<FakeObserver>();
+  class FakeObserver {
+    constructor(private readonly cb: IntersectionObserverCallback) {}
+    observe() {
+      observers.add(this);
+      if (inView) {
+        queueMicrotask(() => {
+          this.fire();
+        });
+      }
+    }
+    disconnect() {
+      observers.delete(this);
+    }
+    fire() {
+      if (!observers.has(this)) return;
+      this.cb(
+        [{ isIntersecting: inView } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      );
+    }
+  }
+  const scrollToEnd = () => {
+    inView = true;
+    act(() => {
+      for (const o of observers) o.fire();
+    });
+  };
+
+  beforeEach(() => {
+    inView = false;
+    observers.clear();
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("loads the next page when the end of the list comes into view", async () => {
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(6)], "6"))
+      .mockResolvedValueOnce(page([activity(5)]));
+    renderFeed();
+    await screen.findByText("คน6");
+    scrollToEnd();
+    await screen.findByText("คน5");
+    expect(vi.mocked(activityApi.getActivities).mock.lastCall?.slice(0, 2)).toEqual(["c1", "6"]);
+  });
+
+  it("waits for a reload in flight, then loads the next page", async () => {
+    let finishReload: (p: ActivityPage) => void = () => undefined;
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(6)], "6"))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishReload = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(page([activity(5)]));
+    renderFeed();
+    await screen.findByText("คน6");
+    act(() => {
+      streamListener?.({ kind: "resync" });
+    });
+    await waitFor(() => {
+      expect(activityApi.getActivities).toHaveBeenCalledTimes(2);
+    });
+    scrollToEnd();
+    await act(async () => {
+      finishReload(page([activity(7), activity(6)], "6"));
+      await Promise.resolve();
+    });
+    await screen.findByText("คน7");
+    await screen.findByText("คน5");
+    expect(vi.mocked(activityApi.getActivities).mock.lastCall?.slice(0, 2)).toEqual(["c1", "6"]);
+    expect(names()).toEqual(["7", "6", "5"]);
+  });
+});
+
 describe("ActivityFeed live updates from the club stream (US-9.1 AC3, US-6.1 AC4)", () => {
   it("puts a new check-in on top once, however often it is announced", async () => {
     vi.mocked(activityApi.getActivities).mockResolvedValue(page([activity(1)]));
@@ -281,6 +364,72 @@ describe("ActivityFeed live updates from the club stream (US-9.1 AC3, US-6.1 AC4
     finishFirst(page([]));
     expect(await screen.findByText("คน1")).toBeTruthy();
     expect(screen.queryByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!")).toBeNull();
+  });
+
+  it("keeps a live item that arrives while an older page is loading", async () => {
+    let finishItem: (a: Activity) => void = () => undefined;
+    let finishOlder: (p: ActivityPage) => void = () => undefined;
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(6), activity(5)], "5"))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishOlder = resolve;
+        }),
+      )
+      .mockResolvedValue(page([activity(7), activity(6), activity(5)], "5"));
+    vi.mocked(activityApi.getActivity).mockReturnValue(
+      new Promise((resolve) => {
+        finishItem = resolve;
+      }),
+    );
+    renderFeed();
+    await screen.findByText("คน6");
+    send("checkin.created", { checkInId: "ci7", activityId: "7" });
+    await waitFor(() => {
+      expect(activityApi.getActivity).toHaveBeenCalledTimes(1);
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "ดูรายการเก่ากว่า" }));
+    await waitFor(() => {
+      expect(activityApi.getActivities).toHaveBeenCalledTimes(2);
+    });
+    await act(async () => {
+      finishItem(activity(7));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      finishOlder(page([activity(4)]));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(names()).toContain("7");
+    });
+  });
+
+  it("does not cancel a reload in flight to load older items", async () => {
+    let finishReload: (p: ActivityPage) => void = () => undefined;
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(6)], "6"))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishReload = resolve;
+        }),
+      )
+      .mockResolvedValue(page([activity(5)]));
+    renderFeed();
+    await screen.findByText("คน6");
+    act(() => {
+      streamListener?.({ kind: "resync" });
+    });
+    await waitFor(() => {
+      expect(activityApi.getActivities).toHaveBeenCalledTimes(2);
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "ดูรายการเก่ากว่า" }));
+    await act(async () => {
+      finishReload(page([activity(7), activity(6)], "6"));
+      await Promise.resolve();
+    });
+    await screen.findByText("คน7");
+    expect(activityApi.getActivities).toHaveBeenCalledTimes(2);
   });
 
   it("reloads the feed on resync, and when a member leaves (their ออกจาก Club แล้ว label)", async () => {

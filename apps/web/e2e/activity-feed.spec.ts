@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import {
   ACCOUNTS,
   cancelCheckIn,
@@ -23,17 +23,32 @@ async function feedSnapshot(page: Page): Promise<{ id: string; text: string }[]>
   );
 }
 
+/** How many items the club's feed has, as the API returns them. */
+async function countFeedItems(member: APIRequestContext, clubId: string): Promise<number> {
+  const res = await member.get(`/api/clubs/${clubId}/activities`);
+  expect(res.ok(), await res.text()).toBe(true);
+  return ((await res.json()) as { data: { item: { items: unknown[] } } }).data.item.items.length;
+}
+
+type StreamWindow = Window & { __streamReady?: number; __dropClubStream?: () => void };
+
 /**
- * Playwright's setOffline does not cut a fetch stream that is already open
- * (checked with Chromium), so the page's fetch is wrapped (test only, before
- * the app loads) to let the test abort the open club stream like a dropped
- * connection: window.__dropClubStream().
+ * Wraps the page's fetch (test only, before the app loads) for the club
+ * stream: counts the "ready" events the page receives (window.__streamReady)
+ * and lets the test abort the open stream like a dropped connection
+ * (window.__dropClubStream()). Playwright's setOffline does not cut a fetch
+ * stream that is already open (checked with Chromium).
  */
-async function allowDroppingTheStream(page: Page): Promise<void> {
+async function watchTheStream(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    const w = window as StreamWindow;
     const open: AbortController[] = [];
     const original = window.fetch.bind(window);
-    window.fetch = (input, init) => {
+    w.__streamReady = 0;
+    w.__dropClubStream = () => {
+      for (const c of open.splice(0)) c.abort();
+    };
+    window.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (!url.endsWith("/stream")) return original(input, init);
       const cut = new AbortController();
@@ -41,20 +56,45 @@ async function allowDroppingTheStream(page: Page): Promise<void> {
         cut.abort();
       });
       open.push(cut);
-      return original(input, { ...init, signal: cut.signal });
-    };
-    (window as unknown as { __dropClubStream: () => void }).__dropClubStream = () => {
-      for (const c of open.splice(0)) c.abort();
+      const res = await original(input, { ...init, signal: cut.signal });
+      if (!res.body) return res;
+      const [watched, forApp] = res.body.tee();
+      void (async () => {
+        const reader = watched.getReader();
+        const decoder = new TextDecoder();
+        let text = "";
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return;
+            text += decoder.decode(value, { stream: true });
+            const at = text.lastIndexOf("event: ready\n");
+            if (at >= 0) {
+              w.__streamReady = (w.__streamReady ?? 0) + text.split("event: ready\n").length - 1;
+              text = text.slice(at + "event: ready\n".length);
+            }
+          }
+        } catch {
+          // dropped: the app reconnects with a new fetch
+        }
+      })();
+      return new Response(forApp, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: res.headers,
+      });
     };
   });
 }
 
 /**
- * Opens the club page once its stream is live and every load of the feed has
- * settled (the feed loads again if the stream opens while it is loading).
- * Returns the item fetches made from then on: only a stream event makes one.
+ * Opens the club page once its stream is live (the page got "ready") and every
+ * load of the feed has settled, the reload that "ready" starts included, with
+ * no new load for a moment. Returns the item fetches made from then on: only a
+ * stream event makes one.
  */
 async function openClub(page: Page, clubId: string): Promise<string[]> {
+  await watchTheStream(page);
   const feedUrl = (url: string) => url.endsWith(`/clubs/${clubId}/activities`);
   let started = 0;
   let settled = 0;
@@ -66,11 +106,20 @@ async function openClub(page: Page, clubId: string): Promise<string[]> {
   };
   page.on("requestfinished", settle);
   page.on("requestfailed", settle);
-  const streamOpen = page.waitForResponse((r) => r.url().endsWith(`/clubs/${clubId}/stream`));
   await page.goto(`/clubs/${clubId}`);
-  await streamOpen;
+  await page.waitForFunction(() => ((window as StreamWindow).__streamReady ?? 0) >= 1);
   await expect(page.getByRole("heading", { name: "⚡ Activity" })).toBeVisible();
-  await expect.poll(() => started >= 1 && settled === started).toBe(true);
+  let seen = -1;
+  await expect
+    .poll(
+      () => {
+        const quiet = started >= 1 && settled === started && started === seen;
+        seen = started;
+        return quiet;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
   const itemFetches: string[] = [];
   page.on("request", (r) => {
     if (/\/activities\/\d+$/.test(r.url())) itemFetches.push(r.url());
@@ -111,14 +160,13 @@ test.describe("activity feed", () => {
     await joinClub(friend.request, club);
     await joinClub(member.request, club);
     const page = await friend.newPage();
-    await allowDroppingTheStream(page);
     const itemFetches = await openClub(page, club.id);
     await expect(page.getByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!")).toBeVisible();
 
     // The friend's connection drops, and stays down: reconnecting fails while offline.
     await friend.setOffline(true);
     await page.evaluate(() => {
-      (window as unknown as { __dropClubStream: () => void }).__dropClubStream();
+      (window as StreamWindow).__dropClubStream?.();
     });
     await expect(page.getByText("กำลังเชื่อมต่อใหม่…")).toBeVisible({ timeout: 5000 });
 
@@ -126,15 +174,20 @@ test.describe("activity feed", () => {
     const ownerCI = await checkIn(owner.request, club, "ก่อนแก้");
     await editCheckIn(owner.request, club, ownerCI, "วิ่ง 5 กม. แก้แล้ว");
     const memberCI = await checkIn(member.request, club, "กดผิด");
+    const beforeCancel = await countFeedItems(member.request, club.id);
     await cancelCheckIn(member.request, club, memberCI);
+    expect(await countFeedItems(member.request, club.id), "the cancel removed an item").toBe(
+      beforeCancel - 1,
+    );
 
     // Back online: the stream resumes with Last-Event-ID and replays what was missed.
     await friend.setOffline(false);
     await expect(page.getByText("กำลังเชื่อมต่อใหม่…")).toBeHidden({ timeout: 10_000 });
     const feed = page.getByRole("list", { name: "รายการ Activity" });
     await expect(feed.getByText("“วิ่ง 5 กม. แก้แล้ว”")).toBeVisible({ timeout: 5000 });
+    // Only the owner's item: the member's cancelled one is gone.
     await expect(feed.locator("[data-activity-id]")).toHaveCount(1);
-    await expect(feed).not.toContainText("กดผิด");
+    await expect(feed.locator("[data-activity-id]")).toContainText(ACCOUNTS.owner.displayName);
     await expect(feed).toContainText("แก้ไขแล้ว");
     expect(
       itemFetches.length,

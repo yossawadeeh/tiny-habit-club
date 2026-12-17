@@ -17,13 +17,21 @@ export interface MobileTabsProps<T extends string> {
 
 /**
  * Segmented tabs for phones (PRD 6.1, Look D mobile-club.dc.html): hidden from
- * md up, where every panel shows side by side. Arrow keys move between tabs.
+ * md up, where every panel shows side by side (give panels their tabpanel
+ * role only below md, see `useMediaQuery`). Arrow keys move between tabs,
+ * Home and End go to the first and last.
  */
 export function MobileTabs<T extends string>({ label, tabs, value, onChange }: MobileTabsProps<T>) {
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     const i = tabs.findIndex((t) => t.id === value);
-    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    const to: Record<string, number> = {
+      ArrowRight: (i + 1) % tabs.length,
+      ArrowLeft: (i + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    if (!(e.key in to)) return;
+    const next = tabs[to[e.key]];
     e.preventDefault();
     onChange(next.id);
     document.getElementById(`tab-${next.panelId}`)?.focus();

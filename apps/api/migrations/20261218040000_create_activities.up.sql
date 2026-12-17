@@ -19,6 +19,10 @@ CREATE TABLE activities (
 CREATE INDEX activities_club_id_idx ON activities (club_id, id DESC);
 -- One item per check-in (editing the message adds none, US-6.1 AC1.4).
 CREATE UNIQUE INDEX activities_check_in_uniq ON activities (check_in_id) WHERE type = 'checkin';
+-- Cascade deletes of a check-in or a user find their items without a scan
+-- (the unique index above covers check-in items only).
+CREATE INDEX activities_check_in_id_idx ON activities (check_in_id);
+CREATE INDEX activities_actor_id_idx ON activities (actor_id);
 
 -- Check-ins made before this table existed get their item, oldest first.
 INSERT INTO activities (club_id, actor_id, type, check_in_id, created_at)

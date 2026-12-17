@@ -31,20 +31,22 @@ export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
   const items = feedItems(feed.data).filter(
     (a): a is typeof a & { checkIn: CheckIn } => a.type === "checkin" && a.checkIn !== null,
   );
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
+  // Never cancel a (re)load in flight: it may carry a live change. While one
+  // runs this does nothing; the observer below re-arms once it is done.
   const loadOlder = () => {
-    void fetchNextPage();
+    void fetchNextPage({ cancelRefetch: false });
   };
 
   // Scrolling near the end loads the next (older) page.
   const sentinel = useRef<HTMLDivElement>(null);
-  const canAutoLoad = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  const canAutoLoad = hasNextPage && !isFetching && !isFetchNextPageError;
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !canAutoLoad || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void fetchNextPage();
+        if (entries.some((e) => e.isIntersecting)) void fetchNextPage({ cancelRefetch: false });
       },
       { rootMargin: "200px" },
     );
