@@ -9,7 +9,7 @@ import {
   EditMessageDialog,
   checkInKeys,
 } from "@/features/checkins";
-import { ClubHeader, ClubLoader, InviteLinkCard, clubKeys } from "@/features/clubs";
+import { ClubHeader, ClubLoader, clubKeys } from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
 import { useServerToday } from "@/hooks/use-server-today";
 import { formatThaiDate, parseAppDate, thaiWeekdayName } from "@/lib/thai-date";
@@ -71,7 +71,6 @@ export function ClubPage() {
             onEditCheckIn={setEditing}
             openToday={openToday}
           />
-          <InviteLinkCard club={club} />
           {cancelling ? (
             <CancelCheckInDialog
               clubId={club.id}
