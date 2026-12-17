@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 29 | 0 | 19 |
+| Task | 29 | 1 | 18 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -29,13 +29,13 @@
 ## F4 · Invite Link — ✅ done
 
 - ✅ **US-4.1** ในฐานะสมาชิก ฉันต้องการคัดลอก Invite Link ไปส่งให้เพื่อน — done · [010](../../tasks/010-invite-link-join.md)
-- ✅ **US-4.2** ในฐานะ Owner ฉันต้องการรีเซ็ตลิงก์เมื่อลิงก์หลุดไปที่อื่น — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md) todo
-- ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md) todo
+- ✅ **US-4.2** ในฐานะ Owner ฉันต้องการรีเซ็ตลิงก์เมื่อลิงก์หลุดไปที่อื่น — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md) review
+- ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md) review
 
 ## F5 · Membership Management — 🟡 in progress
 
 - 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [020](../../tasks/020-activity-sse-stream.md) todo, [024](../../tasks/024-membership-leave.md) · ⚠️ ขาด AC3 ส่วน Real-time: แท็บอื่นของคนที่ออกต้องเห็น Dialog (รอ F9/F10)
-- ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md) todo
+- ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md) review
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md) todo
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
 

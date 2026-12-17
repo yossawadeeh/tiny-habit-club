@@ -186,7 +186,7 @@ func TestConcurrentJoinsNeverExceedTheMemberLimit(t *testing.T) {
 		wg.Add(1)
 		go func(id uint) {
 			defer wg.Done()
-			errs <- clubs.Join(ctx, c.ID, id, time.Now(), maxMembers, 20)
+			errs <- clubs.Join(ctx, c.ID, id, c.InviteToken, time.Now(), maxMembers, 20)
 		}(u.ID)
 	}
 	wg.Wait()
@@ -239,5 +239,61 @@ func TestInviteTokenLookupAndReset(t *testing.T) {
 	}
 	if _, err := clubs.FindByInviteToken(ctx, c.InviteToken, day); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("old token still works: %v", err)
+	}
+}
+
+// A Join that started with the old link must not succeed once a reset that
+// was holding the club row commits (US-4.2 AC1, US-5.2 AC4).
+func TestJoinWaitingOnAResetFailsWithTheOldToken(t *testing.T) {
+	db := openMigratedDB(t)
+	users := repository.NewUserRepository(db)
+	clubs := repository.NewClubRepository(db)
+	ctx := context.Background()
+	owner := newUser("own-" + utils.NewPublicID() + "@x.com")
+	friend := newUser("join-" + utils.NewPublicID() + "@x.com")
+	for _, u := range []*models.User{owner, friend} {
+		if err := users.Create(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM clubs WHERE owner_id = ?", owner.ID)
+		db.Delete(&models.User{}, owner.ID)
+		db.Delete(&models.User{}, friend.ID)
+	})
+	c, g := newClub(owner.ID, time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC))
+	if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+		t.Fatal(err)
+	}
+	oldToken := c.InviteToken
+
+	// wrong token: not found, nothing joined
+	if err := clubs.Join(ctx, c.ID, friend.ID, "nope", time.Now(), 30, 20); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("wrong token err = %v, want ErrNotFound", err)
+	}
+
+	reset := db.Begin()
+	if err := reset.Exec("UPDATE clubs SET invite_token = ? WHERE id = ?", utils.NewPublicID(), c.ID).Error; err != nil {
+		reset.Rollback()
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- clubs.Join(ctx, c.ID, friend.ID, oldToken, time.Now(), 30, 20) }()
+	select {
+	case err := <-done:
+		reset.Rollback()
+		t.Fatalf("join finished while the reset held the lock: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := reset.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("join with the reset token err = %v, want ErrNotFound", err)
+	}
+	var n int64
+	db.Model(&models.ClubMember{}).Where("club_id = ? AND user_id = ?", c.ID, friend.ID).Count(&n)
+	if n != 0 {
+		t.Fatalf("friend joined with a reset link (%d rows)", n)
 	}
 }

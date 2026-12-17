@@ -44,7 +44,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []*models.Club{doomed, kept} {
-		if err := clubs.Join(ctx, c.ID, friend.ID, at, 30, 20); err != nil {
+		if err := clubs.Join(ctx, c.ID, friend.ID, c.InviteToken, at, 30, 20); err != nil {
 			t.Fatal(err)
 		}
 	}

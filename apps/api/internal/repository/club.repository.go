@@ -42,7 +42,7 @@ type ClubRepository interface {
 	// (so concurrent joins can't exceed maxMembers, US-4.3 AC8) and then the
 	// user row (maxClubs, BR-M3). Errors: ErrAlreadyMember, ErrClubFull,
 	// ErrMembershipLimit, ErrNotFound.
-	Join(ctx context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error
+	Join(ctx context.Context, clubID, userID uint, inviteToken string, at time.Time, maxMembers, maxClubs int) error
 	// SetInviteToken replaces the invite token; the old link stops working at once.
 	SetInviteToken(ctx context.Context, clubID uint, token string, at time.Time) error
 }

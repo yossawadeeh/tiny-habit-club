@@ -162,10 +162,10 @@ func (f *fakeClubs) IsActiveMember(_ context.Context, clubID, userID uint) (bool
 	return false, nil
 }
 
-func (f *fakeClubs) Join(_ context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
+func (f *fakeClubs) Join(_ context.Context, clubID, userID uint, inviteToken string, at time.Time, maxMembers, maxClubs int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, ok := f.clubs[clubID]; !ok {
+	if c, ok := f.clubs[clubID]; !ok || c.InviteToken != inviteToken {
 		return repository.ErrNotFound
 	}
 	count := 0

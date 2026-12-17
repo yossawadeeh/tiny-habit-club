@@ -179,11 +179,15 @@ func (r *clubRepository) IsActiveMember(ctx context.Context, clubID, userID uint
 
 // Join locks the club row, then the user row. Club creation only locks the
 // user row, so the order (club → user) can't deadlock with it.
-func (r *clubRepository) Join(ctx context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
+// The lock is taken only while the club still has inviteToken, so a Join that
+// waited on a reset/remove (which change the token) gets ErrNotFound
+// (US-4.2 AC1, US-5.2 AC4).
+func (r *clubRepository) Join(ctx context.Context, clubID, userID uint, inviteToken string, at time.Time, maxMembers, maxClubs int) error {
 	return r.db.InTx(ctx, func(ctx context.Context) error {
 		tx := r.db.Conn(ctx)
 		var c models.Club
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&c, clubID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").
+			Where("id = ? AND invite_token = ?", clubID, inviteToken).Take(&c).Error; err != nil {
 			return mapErr(err)
 		}
 		var u models.User

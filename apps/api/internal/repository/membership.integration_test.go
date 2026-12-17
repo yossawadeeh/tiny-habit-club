@@ -37,7 +37,7 @@ func TestLeaveSetsLeftAtAndRejoinAddsANewRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	firstJoin := time.Date(2026, 11, 2, 3, 0, 0, 0, time.UTC)
-	if err := clubs.Join(ctx, c.ID, friend.ID, firstJoin, 30, 20); err != nil {
+	if err := clubs.Join(ctx, c.ID, friend.ID, c.InviteToken, firstJoin, 30, 20); err != nil {
 		t.Fatal(err)
 	}
 	ci := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: c.ID, UserID: friend.ID, CheckDate: day.AddDate(0, 0, 2), CreatedAt: firstJoin}
@@ -70,7 +70,7 @@ func TestLeaveSetsLeftAtAndRejoinAddsANewRow(t *testing.T) {
 	}
 
 	rejoin := time.Date(2026, 11, 25, 3, 0, 0, 0, time.UTC)
-	if err := clubs.Join(ctx, c.ID, friend.ID, rejoin, 30, 20); err != nil {
+	if err := clubs.Join(ctx, c.ID, friend.ID, c.InviteToken, rejoin, 30, 20); err != nil {
 		t.Fatalf("rejoin: %v", err)
 	}
 	s, err := clubs.FindForMember(ctx, c.PublicID, friend.ID, day)
@@ -113,7 +113,7 @@ func TestRemoveAndInviteResetHappenTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := time.Date(2026, 11, 2, 3, 0, 0, 0, time.UTC)
-	if err := clubs.Join(ctx, c.ID, friend.ID, joined, 30, 20); err != nil {
+	if err := clubs.Join(ctx, c.ID, friend.ID, c.InviteToken, joined, 30, 20); err != nil {
 		t.Fatal(err)
 	}
 
