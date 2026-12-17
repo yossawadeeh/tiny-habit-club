@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"tiny-habit-club/api/models"
 )
@@ -14,5 +15,7 @@ type FileRepository interface {
 	// the same as a missing one).
 	FindUnused(ctx context.Context, publicID string, ownerID uint, purpose string) (*models.File, error)
 	FindByID(ctx context.Context, id uint) (*models.File, error)
-	Delete(ctx context.Context, id uint) error
+	// DeleteUnused removes the file row and queues its object for deletion in
+	// one transaction (task 032).
+	DeleteUnused(ctx context.Context, f *models.File, at time.Time) error
 }

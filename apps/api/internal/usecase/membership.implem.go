@@ -3,8 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"sync"
-	"time"
 
 	"go.uber.org/zap"
 
@@ -33,11 +31,7 @@ type membershipUsecase struct {
 	clock   utils.Clock
 	cfg     *config.Config
 	log     *zap.Logger
-	cleanup sync.WaitGroup // photo deletions still running after DeleteClub returned
 }
-
-// storageCleanupTimeout bounds the photo deletion that outlives a DeleteClub request.
-const storageCleanupTimeout = 2 * time.Minute
 
 // NewMembershipUsecase returns the MembershipUsecase.
 func NewMembershipUsecase(cfg *config.Config, clubs repository.ClubRepository, members repository.MembershipRepository,
@@ -134,42 +128,16 @@ func (u *membershipUsecase) DeleteClub(ctx context.Context, userID uint, clubPub
 	if utils.TrimText(typedName) != club.Club.Name {
 		return ErrClubDeleteNameMismatch
 	}
-	keys, err := u.members.DeleteClub(ctx, club.Club.ID)
+	// The photos are queued in the same transaction and deleted by the
+	// storage cleanup worker, even across a restart (E21, task 032).
+	err = u.members.DeleteClub(ctx, club.Club.ID, u.clock.Now())
 	if errors.Is(err, repository.ErrNotFound) { // deleted in another tab a moment ago
 		return ErrClubNotFound
 	}
 	if err != nil {
 		return apperror.Internal(err)
 	}
-	u.deletePhotos(ctx, club.Club.PublicID, keys)
 	return nil
-}
-
-// deletePhotos removes the deleted club's photos from storage (E21). The rows
-// are already gone, so storage comes last: a failure leaves an orphan object,
-// never a check-in without its photo. It runs in the background, detached from
-// the request, so the owner closing the tab or the client giving up can't stop
-// it half way. A failed key is logged as "orphan storage object" (task 032).
-func (u *membershipUsecase) deletePhotos(ctx context.Context, clubPublicID string, keys []string) {
-	if len(keys) == 0 {
-		return
-	}
-	u.cleanup.Add(1)
-	go func() {
-		defer u.cleanup.Done()
-		// Nothing recovers panics outside the request: one here would stop the API.
-		defer func() {
-			if r := recover(); r != nil {
-				u.log.Error("photo cleanup panicked", zap.String("club", clubPublicID), zap.Any("panic", r))
-			}
-		}()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storageCleanupTimeout)
-		defer cancel()
-		failed, _ := u.storage.DeleteMany(ctx, keys) // every failure is in failed, with its reason
-		for _, f := range failed {
-			u.log.Warn("orphan storage object", zap.String("club", clubPublicID), zap.String("key", f.Key), zap.String("reason", f.Reason))
-		}
-	}()
 }
 
 // memberClub returns the club if userID is an active member (CLUB_NOT_FOUND otherwise).

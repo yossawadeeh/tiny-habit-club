@@ -72,9 +72,8 @@ func (r *checkInRepository) UpdateMessage(ctx context.Context, id uint, message 
 		Updates(map[string]any{"message": message, "edited_at": editedAt}).Error
 }
 
-func (r *checkInRepository) Delete(ctx context.Context, c *models.CheckIn) (*string, error) {
-	var key *string
-	err := r.db.InTx(ctx, func(ctx context.Context) error {
+func (r *checkInRepository) Delete(ctx context.Context, c *models.CheckIn, at time.Time) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
 		tx := r.db.Conn(ctx)
 		if err := tx.Delete(&models.CheckIn{}, c.ID).Error; err != nil {
 			return err
@@ -89,8 +88,6 @@ func (r *checkInRepository) Delete(ctx context.Context, c *models.CheckIn) (*str
 		if err := tx.Delete(&models.File{}, f.ID).Error; err != nil {
 			return err
 		}
-		key = &f.StorageKey
-		return nil
+		return enqueueDeletions(tx, []string{f.StorageKey}, models.DeletionCheckInCancelled, at)
 	})
-	return key, err
 }

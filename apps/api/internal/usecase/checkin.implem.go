@@ -121,7 +121,8 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 		row.FileID = &file.ID
 	}
 	c, created, err := u.checkIns.CreateOnce(ctx, row)
-	if errors.Is(err, repository.ErrDuplicate) { // the file was attached elsewhere meanwhile
+	if errors.Is(err, repository.ErrDuplicate) || // the file was attached elsewhere meanwhile
+		errors.Is(err, repository.ErrFileGone) { // or swept as an unused upload (task 032)
 		return nil, false, ErrCheckInFileInvalid
 	}
 	if errors.Is(err, repository.ErrClubGone) { // deleted by the owner a moment ago
@@ -150,12 +151,12 @@ func (u *checkInUsecase) existingWithFile(ctx context.Context, clubID, userID ui
 	return c, true
 }
 
+// discardFile drops the unused upload; its object is deleted by the storage
+// cleanup worker (task 032). If this fails the sweep job removes it later.
 func (u *checkInUsecase) discardFile(ctx context.Context, f *models.File) {
-	if err := u.files.Delete(ctx, f.ID); err != nil {
+	if err := u.files.DeleteUnused(ctx, f, u.clock.Now()); err != nil {
 		u.log.Warn("unused file row", zap.Uint("id", f.ID), zap.Error(err))
-		return
 	}
-	deleteObjectQuietly(ctx, u.storage, u.log, f.StorageKey)
 }
 
 func (u *checkInUsecase) EditMessage(ctx context.Context, userID uint, clubPublicID, checkInPublicID, message string) (*models.CheckIn, error) {
@@ -189,12 +190,9 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 	if day != today.Format(dateLayout) && day != today.AddDate(0, 0, -1).Format(dateLayout) {
 		return ErrCheckInCancelClosed
 	}
-	key, err := u.checkIns.Delete(ctx, c)
-	if err != nil {
+	// The photo object is queued in the same transaction (task 032).
+	if err := u.checkIns.Delete(ctx, c, u.clock.Now()); err != nil {
 		return apperror.Internal(err)
-	}
-	if key != nil {
-		deleteObjectQuietly(ctx, u.storage, u.log, *key)
 	}
 	return nil
 }

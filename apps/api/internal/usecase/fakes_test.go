@@ -19,9 +19,12 @@ type fakeUsers struct {
 	byID   map[uint]*models.User
 
 	failSetAvatar bool // next SetAvatarKey fails (simulated DB error)
+	outbox        *fakeOutbox
 }
 
-func newFakeUsers() *fakeUsers { return &fakeUsers{byID: map[uint]*models.User{}} }
+func newFakeUsers() *fakeUsers {
+	return &fakeUsers{byID: map[uint]*models.User{}, outbox: newFakeOutbox()}
+}
 
 func (f *fakeUsers) Create(_ context.Context, u *models.User) error {
 	f.mu.Lock()

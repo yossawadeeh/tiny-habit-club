@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
+	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
 )
@@ -178,6 +181,7 @@ func TestCheckInAgainKeepsTheFirstPhoto(t *testing.T) {
 	if err != nil || created || again.PublicID != c.PublicID || *again.FileID != *c.FileID {
 		t.Fatalf("repeat with a new file: created=%v err=%v", created, err)
 	}
+	runCleanup(t, e.files.outbox, e.storage)
 	if e.files.count() != 1 || len(e.storage.keys()) != 1 {
 		t.Fatalf("files=%d objects=%d, want the unused second photo removed", e.files.count(), len(e.storage.keys()))
 	}
@@ -192,8 +196,12 @@ func TestCancelDeletesThePhotoForGood(t *testing.T) {
 	if err := e.uc.Cancel(context.Background(), 7, e.clubID, c.PublicID); err != nil {
 		t.Fatal(err)
 	}
-	if e.files.count() != 0 || len(e.storage.keys()) != 0 {
-		t.Fatalf("files=%d objects=%v, want both gone", e.files.count(), e.storage.keys())
+	if q := e.files.outbox.queued(); e.files.count() != 0 || len(q) != 1 {
+		t.Fatalf("files=%d queued=%v, want the row gone and the photo queued in the same step", e.files.count(), q)
+	}
+	runCleanup(t, e.files.outbox, e.storage)
+	if len(e.storage.keys()) != 0 {
+		t.Fatalf("objects=%v, want the photo gone after the worker", e.storage.keys())
 	}
 }
 
@@ -222,4 +230,21 @@ func TestPhotoURLOnlyForActiveMembers(t *testing.T) {
 	}
 	_, err = e.uc.PhotoURL(ctx, 7, e.clubID, noPhoto.PublicID)
 	wantCode(t, err, "PHOTO_NOT_FOUND")
+}
+
+// sweptFileCheckIns answers like Postgres when the photo's files row was
+// swept as an unused upload just before the insert: a file_id foreign-key
+// violation (task 032).
+type sweptFileCheckIns struct{ *fakeCheckIns }
+
+func (sweptFileCheckIns) CreateOnce(context.Context, *models.CheckIn) (*models.CheckIn, bool, error) {
+	return nil, false, repository.ErrFileGone
+}
+
+func TestCheckInWithASweptPhotoIsFileInvalidNotA500(t *testing.T) {
+	e := newCheckInEnv(t)
+	fileID := e.upload(t, 7)
+	uc := usecase.NewCheckInUsecase(testConfig(t), e.clubs, sweptFileCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop())
+	_, _, err := uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{FileID: fileID})
+	wantAppError(t, err, usecase.ErrCheckInFileInvalid)
 }

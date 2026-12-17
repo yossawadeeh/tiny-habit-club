@@ -76,12 +76,30 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	checkIn(kept.ID, owner.ID, keptPhoto)
 	checkIn(kept.ID, friend.ID, nil)
 
-	keys, err := members.DeleteClub(ctx, doomed.ID)
-	if err != nil {
+	photoKeys := []string{ownersPhoto.StorageKey, friendsPhoto.StorageKey}
+	t.Cleanup(func() { db.Gorm().Exec("DELETE FROM storage_deletions WHERE storage_key IN ?", photoKeys) })
+
+	// A rolled back delete queues nothing (task 032: same transaction).
+	errRollback := errors.New("rollback")
+	if err := db.InTx(ctx, func(ctx context.Context) error {
+		if err := members.DeleteClub(ctx, doomed.ID, at); err != nil {
+			return err
+		}
+		return errRollback
+	}); !errors.Is(err, errRollback) {
+		t.Fatalf("rolled back delete = %v", err)
+	}
+	outbox := repository.NewStorageDeletionRepository(db)
+	if rows, _ := outbox.Pending(ctx, photoKeys); len(rows) != 0 {
+		t.Fatalf("outbox rows after a rollback: %+v", rows)
+	}
+
+	if err := members.DeleteClub(ctx, doomed.ID, at); err != nil {
 		t.Fatal(err)
 	}
-	if len(keys) != 2 || !contains(keys, ownersPhoto.StorageKey) || !contains(keys, friendsPhoto.StorageKey) {
-		t.Fatalf("keys = %v, want both photos of the deleted club", keys)
+	rows, err := outbox.Pending(ctx, photoKeys)
+	if err != nil || len(rows) != 2 || rows[0].Reason != models.DeletionClubDeleted || !rows[0].NextAttemptAt.Equal(at) {
+		t.Fatalf("outbox = %+v (%v), want both photos of the deleted club queued (E21)", rows, err)
 	}
 	count := func(table, where string, args ...any) int64 {
 		var n int64
@@ -105,7 +123,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		t.Fatal("deleted rows of another club or an unused upload")
 	}
 
-	if _, err := members.DeleteClub(ctx, doomed.ID); !errors.Is(err, repository.ErrNotFound) {
+	if err := members.DeleteClub(ctx, doomed.ID, at); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("second delete = %v, want ErrNotFound", err)
 	}
 
@@ -118,6 +136,13 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	goal := &models.ClubGoal{GoalType: models.GoalWeekly, Target: 4, EffectiveFrom: day.AddDate(0, 0, 14), CreatedAt: at}
 	if err := clubs.ReplacePendingGoal(ctx, doomed.ID, day, goal); !errors.Is(err, repository.ErrClubGone) {
 		t.Fatalf("pending goal for a deleted club = %v, want ErrClubGone", err)
+	}
+	// A photo whose files row was swept meanwhile is not a 500 either.
+	swept := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: kept.ID, UserID: friend.ID, CheckDate: day.AddDate(0, 0, 2), CreatedAt: at}
+	missingFile := uint(1 << 40)
+	swept.FileID = &missingFile
+	if _, _, err := checkIns.CreateOnce(ctx, swept); !errors.Is(err, repository.ErrFileGone) {
+		t.Fatalf("check-in with a deleted file row = %v, want ErrFileGone", err)
 	}
 	// Any other foreign-key violation is not mistaken for it.
 	stranger := &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: kept.ID, UserID: 1 << 40, CheckDate: day, CreatedAt: at}

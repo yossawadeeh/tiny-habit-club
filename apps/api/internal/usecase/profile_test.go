@@ -73,6 +73,10 @@ func TestSetAvatarStoresProcessedImageAndReplacesTheOldOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if q := e.users.outbox.queued(); len(q) != 1 || q[0] != first {
+		t.Fatalf("queued = %v, want the old avatar %s", q, first)
+	}
+	runCleanup(t, e.users.outbox, e.storage)
 	if keys := e.storage.keys(); len(keys) != 1 || keys[0] != *u2.AvatarKey || keys[0] == first {
 		t.Fatalf("storage keys = %v, want only the new avatar (F2 AC7)", keys)
 	}
@@ -137,6 +141,7 @@ func TestRemoveAvatarDeletesTheFile(t *testing.T) {
 	if err != nil || u.AvatarKey != nil {
 		t.Fatalf("got %+v %v", u, err)
 	}
+	runCleanup(t, e.users.outbox, e.storage)
 	if len(e.storage.keys()) != 0 {
 		t.Fatal("old avatar file must be deleted (F2 AC7)")
 	}

@@ -8,6 +8,7 @@ import (
 	"tiny-habit-club/api/infrastructure/database"
 	"tiny-habit-club/api/infrastructure/httpserver"
 	"tiny-habit-club/api/infrastructure/token"
+	"tiny-habit-club/api/infrastructure/worker"
 	"tiny-habit-club/api/internal/handler"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
@@ -44,6 +45,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewFileRepository,
 					repository.NewProgressRepository,
 					repository.NewMembershipRepository,
+					repository.NewStorageDeletionRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
@@ -56,6 +58,7 @@ func newServeCmd() *cobra.Command {
 					usecase.NewCalendarUsecase,
 					usecase.NewProgressUsecase,
 					usecase.NewMembershipUsecase,
+					usecase.NewStorageCleanupUsecase,
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
 					middlewares.NewRequireAuth,
@@ -84,6 +87,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterMembershipRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
+					worker.StartStorageCleanup,
 				),
 			).Run()
 		},

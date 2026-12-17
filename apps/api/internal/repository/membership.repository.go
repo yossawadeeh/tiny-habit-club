@@ -14,6 +14,11 @@ import (
 // DeleteClub locked, then hit the club_id foreign key.
 var ErrClubGone = errors.New("club deleted")
 
+// ErrFileGone is returned when a check-in's photo row was deleted before the
+// check-in was inserted (the sweep of unused uploads, task 032): the insert
+// hit the file_id foreign key.
+var ErrFileGone = errors.New("file deleted")
+
 // MembershipRepository changes who is in a club (F5). Rows of club_members
 // are never deleted: leaving or being removed sets left_at and joining again
 // adds a new row, so history stays and a returning member starts over
@@ -36,7 +41,7 @@ type MembershipRepository interface {
 	// DeleteClub deletes the club with every row that belongs to it in one
 	// transaction (US-5.3 AC2): members, goal history and check-ins go by
 	// ON DELETE CASCADE, and the files of those check-ins are deleted too. It
-	// returns the storage keys of those photos for the caller to delete after
-	// the commit (E21). ErrNotFound if the club no longer exists.
-	DeleteClub(ctx context.Context, clubID uint) ([]string, error)
+	// queues those photos for deletion in the same transaction (E21, task
+	// 032). ErrNotFound if the club no longer exists.
+	DeleteClub(ctx context.Context, clubID uint, at time.Time) error
 }

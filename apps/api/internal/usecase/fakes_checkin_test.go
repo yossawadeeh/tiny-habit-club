@@ -77,7 +77,7 @@ func (f *fakeCheckIns) UpdateMessage(_ context.Context, id uint, message *string
 	return nil
 }
 
-func (f *fakeCheckIns) Delete(ctx context.Context, c *models.CheckIn) (*string, error) {
+func (f *fakeCheckIns) Delete(ctx context.Context, c *models.CheckIn, at time.Time) error {
 	f.mu.Lock()
 	kept := f.rows[:0]
 	for _, r := range f.rows {
@@ -88,14 +88,14 @@ func (f *fakeCheckIns) Delete(ctx context.Context, c *models.CheckIn) (*string, 
 	f.rows = kept
 	f.mu.Unlock()
 	if c.FileID == nil {
-		return nil, nil
+		return nil
 	}
 	file, err := f.files.FindByID(ctx, *c.FileID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	_ = f.files.Delete(ctx, file.ID)
-	return &file.StorageKey, nil
+	f.files.delete(file.ID)
+	return f.files.outbox.Enqueue(ctx, []string{file.StorageKey}, models.DeletionCheckInCancelled, at)
 }
 
 func (f *fakeCheckIns) usesFile(fileID uint) bool {

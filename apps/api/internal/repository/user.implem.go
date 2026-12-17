@@ -6,16 +6,20 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm/clause"
 
 	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/models"
 )
 
-type userRepository struct{ users *repo.Repository[models.User] }
+type userRepository struct {
+	db    *repo.DB
+	users *repo.Repository[models.User]
+}
 
 // NewUserRepository returns the Postgres-backed UserRepository.
 func NewUserRepository(db *repo.DB) UserRepository {
-	return &userRepository{users: repo.New[models.User](db)}
+	return &userRepository{db: db, users: repo.New[models.User](db)}
 }
 
 func (r *userRepository) Create(ctx context.Context, u *models.User) error {
@@ -42,7 +46,20 @@ func (r *userRepository) UpdateDisplayName(ctx context.Context, id uint, name st
 }
 
 func (r *userRepository) SetAvatarKey(ctx context.Context, id uint, key *string, at time.Time) error {
-	return r.update(ctx, id, map[string]any{"avatar_key": key, "updated_at": at})
+	return r.db.InTx(ctx, func(ctx context.Context) error {
+		var u models.User
+		if err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "avatar_key").
+			Where("id = ?", id).Take(&u).Error; err != nil {
+			return mapErr(err)
+		}
+		if err := r.update(ctx, id, map[string]any{"avatar_key": key, "updated_at": at}); err != nil {
+			return err
+		}
+		if u.AvatarKey == nil || (key != nil && *key == *u.AvatarKey) {
+			return nil
+		}
+		return enqueueDeletions(r.db.Conn(ctx), []string{*u.AvatarKey}, models.DeletionAvatarReplaced, at)
+	})
 }
 
 func (r *userRepository) update(ctx context.Context, id uint, values map[string]any) error {
