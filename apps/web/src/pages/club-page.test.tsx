@@ -93,6 +93,15 @@ const responses: Record<string, unknown> = {
     actor: { id: "u2", displayName: "แฟน", avatarUrl: null, isMe: false, hasLeft: false },
     checkIn: { ...yesterday, id: "ci-7", date: "2026-11-25", message: "วิ่งแล้ว" },
   },
+  "get /clubs/c/activities/9": {
+    id: "9",
+    type: "club_updated",
+    createdAt: "2026-11-25T07:00:00+07:00",
+    actor: { id: "u1", displayName: "มายด์", avatarUrl: null, isMe: true, hasLeft: false },
+    checkIn: null,
+    changedFields: ["name", "emoji"],
+    goal: null,
+  },
   "delete /clubs/c/check-ins/ci-24": null,
   "get /auth/me": { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null },
 };
@@ -112,12 +121,22 @@ const afterCancel = {
  * Answers from `responses` and records every request as "METHOD /path". After
  * the DELETE, my history comes back without yesterday's check-in.
  */
-function fakeApi(): string[] {
+function fakeApi(overrides: Partial<Record<string, () => unknown>> = {}): string[] {
   const calls: string[] = [];
   const table = { ...responses };
   const adapter: Adapter = (config) => {
     const key = `${config.method ?? "get"} ${config.url ?? ""}`;
     calls.push(key);
+    const override = overrides[key];
+    if (override) {
+      return Promise.resolve({
+        data: { data: { item: override() } },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      });
+    }
     if (!(key in table)) {
       return Promise.reject(new Error(`unexpected request ${key}`));
     }
@@ -358,6 +377,62 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(feed.textContent).toContain("แฟน");
     expect(feed.textContent).toContain("“วิ่งแล้ว”");
     expect(calls).toContain("get /clubs/c/activities/7");
+  });
+});
+
+describe("club page: club events from the stream (task 022, RT-S2)", () => {
+  it("changes the header and shows the pending-goal bar and the item when the owner edits the club", async () => {
+    let current: unknown = club;
+    const calls = fakeApi({ "get /clubs/c": () => current });
+    const stream = fakeStream();
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(calls.filter((c) => c === "get /clubs/c").length).toBeGreaterThanOrEqual(2);
+    });
+    expect(screen.queryByText("จะเปลี่ยนเป็น", { exact: false })).toBeNull();
+
+    current = {
+      ...club,
+      name: "อ่านเล่ม",
+      emoji: "📖",
+      pendingGoal: { type: "weekly", target: 3, effectiveFrom: "2026-11-29" },
+    };
+    await stream.send('id: 2\nevent: club.updated\ndata: {"memberId":"u1","activityId":"9"}\n\n');
+
+    expect(await screen.findByRole("heading", { name: /อ่านเล่ม/ })).toBeTruthy();
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "ตั้งแต่ อา. 29 พ.ย. 2569 เป้าของ Club จะเปลี่ยนเป็น 📆 อย่างน้อย 3 ครั้ง/สัปดาห์",
+    );
+    const feed = await screen.findByRole("list", { name: "รายการ Activity" });
+    expect(feed.textContent).toContain("มายด์ (คุณ) แก้ข้อมูล Club: ชื่อ, Emoji");
+    expect(calls).toContain("get /clubs/c/activities/9");
+  });
+
+  it("refetches the today card, the club and the feed when a member joins", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(count("get /clubs/c")).toBeGreaterThanOrEqual(2);
+    });
+    const progressLoads = count("get /clubs/c/progress");
+    const clubLoads = count("get /clubs/c");
+    const feedLoads = count("get /clubs/c/activities");
+
+    await stream.send('id: 2\nevent: member.joined\ndata: {"memberId":"u2","activityId":"11"}\n\n');
+    await waitFor(() => {
+      expect(count("get /clubs/c/progress")).toBe(progressLoads + 1);
+    });
+    await waitFor(() => {
+      expect(count("get /clubs/c/activities")).toBe(feedLoads + 1);
+    });
+    expect(count("get /clubs/c")).toBe(clubLoads + 1);
   });
 });
 

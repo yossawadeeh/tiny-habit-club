@@ -16,6 +16,8 @@ const item = (id: number, message: string | null = null): Activity => ({
     editedAt: null,
     createdAt: "2026-11-25T06:58:00+07:00",
   },
+  changedFields: [],
+  goal: null,
 });
 
 const feed = (...pages: { ids: number[]; next: string | null }[]): Feed => ({

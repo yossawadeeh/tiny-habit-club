@@ -30,7 +30,7 @@ export const ACCOUNTS = {
   },
 } satisfies Record<string, Account>;
 
-/** Every club the E2E creates has this name, so leftovers can be found and deleted. */
+/** Every club the E2E creates has this name (or starts with it), so leftovers can be found and deleted. */
 export const E2E_CLUB_NAME = "E2E วิ่งเช้า";
 
 export interface E2EClub {
@@ -118,8 +118,37 @@ export async function deleteE2EClubs(owner: APIRequestContext): Promise<void> {
   expect(res.ok(), await res.text()).toBe(true);
   const clubs = ((await res.json()) as Envelope<{ id: string; name: string; role: string }[]>).data
     .items;
-  for (const c of clubs.filter((x) => x.name === E2E_CLUB_NAME && x.role === "owner")) {
-    const del = await owner.delete(`/api/clubs/${c.id}`, { data: { name: E2E_CLUB_NAME } });
+  // Also a club a test renamed ("E2E วิ่งเช้า เย็น"), so none is left behind.
+  for (const c of clubs.filter((x) => x.name.startsWith(E2E_CLUB_NAME) && x.role === "owner")) {
+    const del = await owner.delete(`/api/clubs/${c.id}`, { data: { name: c.name } });
     expect(del.ok(), await del.text()).toBe(true);
   }
+}
+
+/** The owner edits the club's name, description and emoji. */
+export async function editClub(
+  owner: APIRequestContext,
+  club: E2EClub,
+  info: { name: string; description?: string; emoji: string },
+): Promise<void> {
+  const res = await owner.patch(`/api/clubs/${club.id}`, {
+    data: { description: "", ...info },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+/** The owner sets the goal from the next period. */
+export async function changeGoal(
+  owner: APIRequestContext,
+  club: E2EClub,
+  goalType: "daily" | "weekly" | "monthly",
+  goalTarget: number,
+): Promise<void> {
+  const res = await owner.put(`/api/clubs/${club.id}/goal`, { data: { goalType, goalTarget } });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+export async function leaveClub(member: APIRequestContext, club: E2EClub): Promise<void> {
+  const res = await member.post(`/api/clubs/${club.id}/leave`);
+  expect(res.ok(), await res.text()).toBe(true);
 }

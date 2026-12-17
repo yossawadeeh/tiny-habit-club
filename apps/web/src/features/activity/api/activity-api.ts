@@ -1,6 +1,7 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/service/envelope";
 import type { CheckIn } from "@/types/check-in";
+import type { GoalType } from "@/types/progress";
 
 /** Who did it, with their current name and picture (US-5.1 AC4). */
 export interface ActivityActor {
@@ -12,10 +13,30 @@ export interface ActivityActor {
   hasLeft: boolean;
 }
 
+/** Item types of the club's own events (task 022); "checkin" is the other kind. */
+export type ActivityEventType =
+  | "member_joined"
+  | "member_left"
+  | "member_removed"
+  | "club_updated"
+  | "goal_pending"
+  | "goal_canceled";
+
+/** The goal a goal item is about as it was set. effectiveFrom (YYYY-MM-DD, goal_pending only) is when it starts. */
+export interface ActivityGoal {
+  type: GoalType;
+  target: number;
+  effectiveFrom: string | null;
+}
+
 /**
  * One item of the club's feed (US-9.1). `id` orders the feed (larger = newer).
  * For type "checkin", checkIn is the check-in as it is now (latest message,
- * editedAt, isBackdated, hasPhoto). Other types arrive with tasks 022–023.
+ * editedAt, isBackdated, hasPhoto). Member items (member_joined, member_left,
+ * member_removed) are about `actor`, the member who joined, left or was
+ * removed. club_updated: the owner (`actor`) changed `changedFields` (name,
+ * description, emoji). goal_pending / goal_canceled carry `goal`. Other types
+ * (reactions, task 023) may arrive: unknown ones are not shown.
  */
 export interface Activity {
   id: string;
@@ -23,6 +44,8 @@ export interface Activity {
   createdAt: string;
   actor: ActivityActor;
   checkIn: CheckIn | null;
+  changedFields: string[];
+  goal: ActivityGoal | null;
 }
 
 /** A page of 30, newest first; nextBefore is the cursor of the older page (null = none). */

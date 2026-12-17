@@ -7,7 +7,9 @@ import { useNow } from "@/hooks/use-now";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import { useActivityFeed, useActivityLiveUpdates } from "../api/use-activities";
+import { isEventActivity } from "../utils/events";
 import { feedItems } from "../utils/feed";
+import { ActivityEventItem } from "./activity-event-item";
 import { ActivityItem } from "./activity-item";
 
 export interface ActivityFeedProps {
@@ -18,7 +20,7 @@ export interface ActivityFeedProps {
 
 /**
  * "⚡ Activity" on the club page (US-9.1, Look D club.dc.html): the club's
- * check-ins newest first, 30 at a time with older ones loaded on scrolling
+ * check-ins and member and club events newest first, 30 at a time with older ones loaded on scrolling
  * (AC2), kept live from the club's stream (AC3). Shows a skeleton while
  * loading, an invitation in an empty club and the error with a retry (PRD 6.2).
  */
@@ -28,8 +30,9 @@ export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
   const now = useNow();
   const toast = useToast();
   const [photo, setPhoto] = useState<CheckIn | null>(null);
+  // Check-ins and the club's own events; types this page doesn't know yet are skipped.
   const items = feedItems(feed.data).filter(
-    (a): a is typeof a & { checkIn: CheckIn } => a.type === "checkin" && a.checkIn !== null,
+    (a) => isEventActivity(a) || (a.type === "checkin" && a.checkIn !== null),
   );
   const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
   // Never cancel a (re)load in flight: it may carry a live change. While one
@@ -111,15 +114,19 @@ export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
     body = (
       <>
         <ul aria-label="รายการ Activity" className="m-0 flex list-none flex-col gap-4 p-0">
-          {items.map((a) => (
-            <ActivityItem
-              key={a.id}
-              clubId={clubId}
-              activity={a}
-              now={now}
-              onOpenPhoto={setPhoto}
-            />
-          ))}
+          {items.map((a) =>
+            isEventActivity(a) ? (
+              <ActivityEventItem key={a.id} activity={a} now={now} />
+            ) : (
+              <ActivityItem
+                key={a.id}
+                clubId={clubId}
+                activity={a as typeof a & { checkIn: CheckIn }}
+                now={now}
+                onOpenPhoto={setPhoto}
+              />
+            ),
+          )}
         </ul>
         <div ref={sentinel} aria-hidden="true" />
         {isFetchingNextPage ? (

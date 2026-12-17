@@ -46,8 +46,14 @@ const activity = (
     createdAt: minutesAgo(5),
     ...ci,
   },
+  changedFields: [],
+  goal: null,
   ...over,
 });
+
+/** A club event item (task 022): the actor is "คน<id>" unless overridden. */
+const eventItem = (id: number, type: string, over: Partial<Activity> = {}): Activity =>
+  activity(id, { type, checkIn: null, ...over });
 
 const page = (items: Activity[], nextBefore: string | null = null): ActivityPage => ({
   items,
@@ -446,5 +452,128 @@ describe("ActivityFeed live updates from the club stream (US-9.1 AC3, US-6.1 AC4
     await waitFor(() => {
       expect(activityApi.getActivities).toHaveBeenCalledTimes(3);
     });
+  });
+
+  it("reloads when a member joins, so a returning member's ออกจาก Club แล้ว chip clears (E13)", async () => {
+    const leftActor = { id: "u1", displayName: "บอส", avatarUrl: null, isMe: false, hasLeft: true };
+    vi.mocked(activityApi.getActivities)
+      .mockResolvedValueOnce(page([activity(1, { actor: leftActor })]))
+      .mockResolvedValueOnce(
+        page([
+          eventItem(2, "member_joined", { actor: { ...leftActor, hasLeft: false } }),
+          activity(1, { actor: { ...leftActor, hasLeft: false } }),
+        ]),
+      );
+    renderFeed();
+    const first = await screen.findByText("บอส");
+    expect(first.closest("li")?.textContent).toContain("ออกจาก Club แล้ว");
+    send("member.joined", { memberId: "u1", activityId: "2" });
+    await waitFor(() => {
+      expect(names()).toEqual(["2", "1"]);
+    });
+    expect(feedList().textContent).not.toContain("ออกจาก Club แล้ว");
+  });
+
+  it("puts a club change on top from its activityId, once (US-9.1 AC3, RT-S2)", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page([activity(1)]));
+    vi.mocked(activityApi.getActivity).mockResolvedValue(
+      eventItem(2, "club_updated", { changedFields: ["name", "emoji"] }),
+    );
+    renderFeed();
+    await screen.findByText("คน1");
+    send("club.updated", { memberId: "u2", activityId: "2" });
+    send("club.updated", { memberId: "u2", activityId: "2" });
+    await screen.findByText(/แก้ข้อมูล Club: ชื่อ, Emoji/);
+    await waitFor(() => {
+      expect(activityApi.getActivity).toHaveBeenCalledTimes(2);
+    });
+    expect(names()).toEqual(["2", "1"]);
+    expect(activityApi.getActivities).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ActivityFeed club events (US-9.1 AC1, US-5.1 AC6, US-5.2 AC3, US-3.2 AC2, PRD 7.3)", () => {
+  const me = { id: "me", displayName: "มายด์", avatarUrl: null, isMe: true, hasLeft: false };
+
+  async function textsOf(items: Activity[]) {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page(items));
+    renderFeed();
+    await screen.findByRole("list", { name: "รายการ Activity" });
+    return within(feedList())
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+  }
+
+  it("says who joined, left and was removed", async () => {
+    const texts = await textsOf([
+      eventItem(3, "member_removed"),
+      eventItem(2, "member_left"),
+      eventItem(1, "member_joined", { actor: me }),
+    ]);
+    expect(texts[0]).toContain("คน3 ถูกลบออกจาก Club");
+    expect(texts[1]).toContain("คน2 ออกจาก Club");
+    expect(texts[2]).toContain("มายด์ (คุณ) เข้าร่วม Club");
+    expect(texts[2]).toContain("5 นาทีที่แล้ว");
+  });
+
+  it("names the fields one save changed, in one item", async () => {
+    const texts = await textsOf([
+      eventItem(2, "club_updated", { actor: me, changedFields: ["name", "description", "emoji"] }),
+      eventItem(1, "club_updated", { changedFields: ["description"] }),
+    ]);
+    expect(texts[0]).toContain("มายด์ (คุณ) แก้ข้อมูล Club: ชื่อ, คำอธิบาย, Emoji");
+    expect(texts[1]).toContain("คน1 แก้ข้อมูล Club: คำอธิบาย");
+  });
+
+  it("announces a pending goal with its start date and goal (PRD 7.3, US-3.2 AC2)", async () => {
+    const texts = await textsOf([
+      eventItem(2, "goal_pending", {
+        goal: { type: "daily", target: 1, effectiveFrom: "2026-11-29" },
+      }),
+      eventItem(1, "goal_pending", {
+        goal: { type: "weekly", target: 3, effectiveFrom: "2026-12-20" },
+      }),
+    ]);
+    expect(texts[0]).toContain("ตั้งแต่ อา. 29 พ.ย. 2569 เป้าของ Club จะเปลี่ยนเป็น ☀️ ทุกวัน");
+    expect(texts[1]).toContain(
+      "ตั้งแต่ อา. 20 ธ.ค. 2569 เป้าของ Club จะเปลี่ยนเป็น 📆 อย่างน้อย 3 ครั้ง/สัปดาห์",
+    );
+  });
+
+  it("says the pending goal was cancelled and what the goal stays", async () => {
+    const texts = await textsOf([
+      eventItem(2, "goal_canceled", {
+        actor: me,
+        goal: { type: "weekly", target: 3, effectiveFrom: null },
+      }),
+      eventItem(1, "goal_pending", {
+        goal: { type: "daily", target: 1, effectiveFrom: "2026-11-29" },
+      }),
+    ]);
+    expect(texts[0]).toContain("มายด์ (คุณ) ยกเลิกเป้าใหม่ เป้ายังเป็น อย่างน้อย 3 ครั้ง/สัปดาห์ เหมือนเดิม");
+    // The earlier "จะเปลี่ยนเป็น…" item stays.
+    expect(texts[1]).toContain("จะเปลี่ยนเป็น ☀️ ทุกวัน");
+  });
+
+  it("shows ออกจาก Club แล้ว on a left member's join item but not on the item that says they left", async () => {
+    const left = { id: "u1", displayName: "บอส", avatarUrl: null, isMe: false, hasLeft: true };
+    const texts = await textsOf([
+      eventItem(3, "member_left", { actor: left }),
+      eventItem(2, "member_removed", { actor: left }),
+      eventItem(1, "member_joined", { actor: left }),
+    ]);
+    expect(texts[0]).not.toContain("ออกจาก Club แล้ว");
+    expect(texts[1]).not.toContain("ออกจาก Club แล้ว");
+    expect(texts[2]).toContain("ออกจาก Club แล้ว");
+  });
+
+  it("is not empty when a club only has events, and skips types it does not know", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(
+      page([eventItem(2, "reaction"), eventItem(1, "member_joined")]),
+    );
+    renderFeed();
+    await screen.findByText(/เข้าร่วม Club/);
+    expect(names()).toEqual(["1"]);
+    expect(screen.queryByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!")).toBeNull();
   });
 });

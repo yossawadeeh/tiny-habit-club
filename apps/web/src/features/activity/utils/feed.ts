@@ -69,7 +69,7 @@ function withPage(data: Feed, index: number, change: (items: Activity[]) => Acti
   };
 }
 
-/** The activityId of a checkin.* stream event (task 021), if it has one. */
+/** The activityId of a checkin.* or club.updated stream event (tasks 021, 022), if it has one. */
 export function activityIdOf(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null || !("activityId" in data)) return undefined;
   return typeof data.activityId === "string" ? data.activityId : undefined;
