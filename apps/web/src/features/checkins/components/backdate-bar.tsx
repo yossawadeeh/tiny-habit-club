@@ -57,17 +57,19 @@ export function BackdateBar({ clubId, onChanged }: BackdateBarProps) {
 
   if (checkIn?.isBackdated) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-input bg-subtle px-4 py-3">
-        <span className="text-sm font-bold text-ink-strong">↩️ {when} Check-in ย้อนหลังแล้ว</span>
-        <Button
-          intent="ghost"
-          size="sm"
+      // A done backdate is a quiet note, not a card: nothing is left to do but maybe undo it.
+      <div className="flex flex-wrap items-center gap-x-1 px-1 text-sm text-muted-strong">
+        <span>↩️ {when} Check-in ย้อนหลังแล้ว</span>
+        <span aria-hidden="true">·</span>
+        <button
+          type="button"
           onClick={() => {
             setCancelling(checkIn);
           }}
+          className="min-h-touch rounded-full px-2 font-semibold text-muted-strong underline underline-offset-2 hover:text-ink"
         >
           ยกเลิก
-        </Button>
+        </button>
         {dialogs}
       </div>
     );

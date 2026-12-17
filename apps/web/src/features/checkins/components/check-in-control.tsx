@@ -34,60 +34,57 @@ export function CheckInControl({ clubId, checkIn, onChanged, block }: CheckInCon
   return (
     <>
       {checkIn ? (
-        <div className="flex flex-col gap-2 rounded-input bg-success-soft px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-start gap-3 rounded-input bg-success-soft p-3">
+          {checkIn.hasPhoto ? (
+            <button
+              type="button"
+              aria-label="ดูรูป Check-in"
+              onClick={() => {
+                setOpen("photo");
+              }}
+              className="size-16 shrink-0 overflow-hidden rounded-input bg-subtle"
+            >
+              <CheckInPhotoImage
+                clubId={clubId}
+                checkInId={checkIn.id}
+                alt="รูป Check-in"
+                fallback="🖼️"
+                className="size-full object-cover"
+              />
+            </button>
+          ) : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-bold text-success-ink">
               ✅ ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
             </span>
-            <div className="flex gap-1">
-              <Button
-                intent="ghost"
-                size="sm"
+            {checkIn.message ? (
+              <p className="m-0 break-words whitespace-pre-line text-sm text-ink-strong">
+                “{checkIn.message}”
+                {checkIn.editedAt ? <span className="text-muted"> · แก้ไขแล้ว</span> : null}
+              </p>
+            ) : null}
+            {/* Secondary actions: small and quiet so the check-in itself leads. */}
+            <div className="-ml-2 flex flex-wrap text-xs font-semibold text-muted-strong">
+              <button
+                type="button"
                 onClick={() => {
                   setOpen("edit");
                 }}
+                className="min-h-touch rounded-full px-2 hover:bg-success/10 hover:text-ink"
               >
                 ✏️ แก้ข้อความ
-              </Button>
-              <Button
-                intent="ghost"
-                size="sm"
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setOpen("cancel");
                 }}
+                className="min-h-touch rounded-full px-2 hover:bg-success/10 hover:text-ink"
               >
                 ยกเลิก
-              </Button>
+              </button>
             </div>
           </div>
-          {checkIn.hasPhoto || checkIn.message ? (
-            <div className="flex items-start gap-3">
-              {checkIn.hasPhoto ? (
-                <button
-                  type="button"
-                  aria-label="ดูรูป Check-in"
-                  onClick={() => {
-                    setOpen("photo");
-                  }}
-                  className="size-16 shrink-0 overflow-hidden rounded-input bg-subtle"
-                >
-                  <CheckInPhotoImage
-                    clubId={clubId}
-                    checkInId={checkIn.id}
-                    alt="รูป Check-in"
-                    fallback="🖼️"
-                    className="size-full object-cover"
-                  />
-                </button>
-              ) : null}
-              {checkIn.message ? (
-                <p className="m-0 min-w-0 break-words text-sm text-ink-strong">
-                  “{checkIn.message}”
-                  {checkIn.editedAt ? <span className="text-muted"> · แก้ไขแล้ว</span> : null}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       ) : (
         <Button
