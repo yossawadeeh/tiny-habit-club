@@ -1,0 +1,87 @@
+# บอร์ดความคืบหน้า
+
+> สร้างอัตโนมัติจาก PRD และ frontmatter ของ Task ด้วย `pnpm tasks:board` **ห้ามแก้ด้วยมือ** ให้แก้ `covers:` / `touches:` ใน Task แล้วสร้างใหม่
+
+| | done | in progress | todo |
+|---|---|---|---|
+| Feature | 4 | 5 | 5 |
+| User Story | 16 | 2 | 6 |
+| Task | 24 | 2 | 5 |
+
+วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
+
+## F1 · Authentication — ✅ done
+
+- ✅ **US-1.1** ในฐานะผู้ใช้ใหม่ ฉันต้องการสมัครด้วย Email และ Password เพื่อเริ่มใช้งาน — done · [004](004-auth-signup-login.md), [019](019-client-password-visibility-toggle.md)
+- ✅ **US-1.2** ในฐานะผู้ใช้ ฉันต้องการ Login และ Logout — done · [004](004-auth-signup-login.md), [005](005-auth-session-logout.md), [019](019-client-password-visibility-toggle.md)
+- ✅ **US-1.3** ในฐานะผู้ใช้ ฉันต้องการเปลี่ยน Password ขณะที่ Login อยู่ — done · [006](006-auth-change-password-account-menu.md), [019](019-client-password-visibility-toggle.md)
+
+## F2 · Profile — ✅ done
+
+- ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](007-profile-name-avatar.md)
+
+## F3 · Club (= Habit) — 🟡 in progress
+
+- ✅ **US-3.1** ในฐานะผู้ใช้ ฉันต้องการสร้าง Club สำหรับ Habit ที่อยากทำ — done · [008](008-club-create-home.md)
+- 🟡 **US-3.2** ในฐานะ Owner ฉันต้องการแก้ไขข้อมูล Club — in progress · [009](009-club-edit-pending-goal.md) · ⚠️ ขาดรายการ Activity ตอนแก้ Club (รอ F9)
+- ✅ **US-3.3** ในฐานะผู้ใช้ ฉันต้องการเห็นรายการ Club ทั้งหมดของฉันพร้อมสถานะวันนี้ (หน้า Home) — done · [008](008-club-create-home.md), [015](015-club-today-and-home-progress.md), [029](029-perf-batch-home-club-summaries.md) todo
+
+## F4 · Invite Link — ✅ done
+
+- ✅ **US-4.1** ในฐานะสมาชิก ฉันต้องการคัดลอก Invite Link ไปส่งให้เพื่อน — done · [010](010-invite-link-join.md)
+- ✅ **US-4.2** ในฐานะ Owner ฉันต้องการรีเซ็ตลิงก์เมื่อลิงก์หลุดไปที่อื่น — done · [010](010-invite-link-join.md), [031](031-invite-join-reset-race.md) todo
+- ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](010-invite-link-join.md), [031](031-invite-join-reset-race.md) todo
+
+## F5 · Membership Management — 🟡 in progress
+
+- ⬜ **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — todo · ยังไม่มี Task
+- ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](025-membership-remove-member.md), [031](031-invite-join-reset-race.md) todo
+- ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](026-club-delete.md), [032](032-storage-orphan-cleanup.md) todo
+- ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](024-membership-leave.md)
+
+## F6 · Check-in — 🟡 in progress
+
+- 🟡 **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — in progress · [012](012-checkin-today.md), [013](013-checkin-photo.md), [035](035-check-in-over-goal-badge.md) todo · ⚠️ ขาดป้ายเกินเป้า ✨ (AC3) ดู Task 035
+- ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](014-checkin-backdate.md)
+- ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](012-checkin-today.md), [014](014-checkin-backdate.md), [016](016-progress-history-calendar.md), [032](032-storage-orphan-cleanup.md) todo
+
+## F7 · Progress Tracking — ✅ done
+
+- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](011-progress-period-engine.md), [015](015-club-today-and-home-progress.md)
+- ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](011-progress-period-engine.md), [016](016-progress-history-calendar.md), [027](027-fix-review-findings-011-013.md)
+
+## F8 · Reaction — ⬜ todo
+
+- ⬜ **US-8.1** ในฐานะสมาชิก ฉันต้องการส่ง Reaction ให้การ Check-in ของเพื่อนเพื่อให้กำลังใจ — todo · ยังไม่มี Task
+
+## F9 · Live Activity (SSE) — ⬜ todo
+
+- ⬜ **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — todo · ยังไม่มี Task
+
+## F10 · Group Chat (WebSocket) — ⬜ todo
+
+- ⬜ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — todo · ยังไม่มี Task
+
+## F11 · Online Presence (WebSocket) — ⬜ todo
+
+- ⬜ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — todo · ยังไม่มี Task
+
+## F12 · Admin Password Reset — ⬜ todo
+
+- ⬜ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — todo · ยังไม่มี Task
+
+## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
+
+- ✅ [028](028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
+- ⬜ [030](030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — todo
+
+## Infrastructure — 🟡 in progress
+
+- ✅ [001](001-infra-docker-compose.md) Docker Compose สำหรับ Postgres และ MinIO — done
+- ✅ [002](002-infra-scaffold-api.md) Scaffold Go API ตาม backend-module — done
+- ✅ [003](003-client-app-shell.md) App Shell ฝั่ง Web และ Design Token ของ Look D — done
+- ✅ [017](017-infra-minio-storage.md) MinIO (build จาก source) สำหรับ Dev และ Integration test แทน gofakes3 — done
+- ✅ [018](018-client-web-env-base-url.md) VITE_API_BASE_URL ค่าว่างต้องใช้ /api (env และโค้ด) — done
+- ⬜ [032](032-storage-orphan-cleanup.md) ลบรูปใน Storage ให้ไม่ตกค้าง (Outbox ของการลบ + Job เก็บกวาด Object ที่ไม่มีแถว files) — todo
+- 🟡 [033](033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — review
+- 🟡 [034](034-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — review

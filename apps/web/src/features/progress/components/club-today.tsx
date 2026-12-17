@@ -25,7 +25,7 @@ export interface ClubTodayProps {
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]";
 
 /**
- * The club page's progress cards (Look D DailyClub): today's card, this
+ * The club page's progress cards (Look D club.dc.html): today's card, this
  * period's goal box (US-7.1), my calendar and my streak (US-7.2), and a
  * friend's calendar opened from their row ([C #34]).
  */

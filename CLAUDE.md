@@ -4,10 +4,12 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 
 ## เอกสารหลัก (อ่านก่อนลงมือ)
 
-- [docs/tiny-habit-club-prd.md](docs/tiny-habit-club-prd.md): **แหล่งความจริงหลัก** ไฟล์ใหญ่ ให้ค้นด้วย heading หรือ ID (เช่น `US-6.1`, `BR-S`, `E16`) แทนการอ่านทั้งไฟล์
-- [docs/tiny-habit-club-handoff.md](docs/tiny-habit-club-handoff.md): ลำดับงาน จุดเสี่ยง และ Definition of Done
-- [docs/adr/](docs/adr/): การตัดสินใจทางเทคนิค ถ้าจะเปลี่ยนการตัดสินใจเดิม ให้เขียน ADR ใหม่ ไม่แก้ฉบับเก่า
-- [issues/](issues/): งานที่ต้องทำ ดูวิธีใช้ที่ [issues/README.md](issues/README.md)
+- [docs/README.md](docs/README.md): แผนที่เอกสาร บอกว่าอ่านอะไรเมื่อไร
+- [docs/product/requirements.md](docs/product/requirements.md): PRD **แหล่งความจริงหลัก** ไฟล์ใหญ่ ให้ค้นด้วย heading หรือ ID (เช่น `US-6.1`, `BR-S`, `E16`) แทนการอ่านทั้งไฟล์ การตัดสินใจใหม่ `[C #n]` บันทึกที่ [docs/product/decision-history.md](docs/product/decision-history.md)
+- [docs/product/mockups/](docs/product/mockups/): Mockup Look D
+- [docs/how-we-work/definition-of-done.md](docs/how-we-work/definition-of-done.md): DoD ของ MVP จุดตรวจท้ายสัปดาห์ และจุดเสี่ยง
+- [docs/technical-decisions/](docs/technical-decisions/): ADR การตัดสินใจทางเทคนิค ถ้าจะเปลี่ยนการตัดสินใจเดิม ให้เขียน ADR ใหม่ ไม่แก้ฉบับเก่า
+- [tasks/](tasks/): งานที่ต้องทำ ไฟล์ละ 1 Task ดูความคืบหน้าราย Feature และ Story ที่ [tasks/board.md](tasks/board.md) (สร้างด้วย `pnpm tasks:board`) กติกาอยู่ที่ [tasks/README.md](tasks/README.md)
 
 ถ้า Mockup กับ PRD ไม่ตรงกัน ให้ยึด PRD ถ้า PRD ไม่ชัด ให้ถามผู้ใช้ ห้ามเดาเอง
 
@@ -33,21 +35,21 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 
 ## วิธีทำงาน
 
-ทำตาม [docs/workflow.md](docs/workflow.md) ทุกครั้ง สรุปย่อ:
+ทำตาม [docs/how-we-work/workflow.md](docs/how-we-work/workflow.md) ทุกครั้ง สรุปย่อ:
 
-1. **วางแผน:** แจ้งแผน 5–10 บรรทัดก่อนลงมือ Issue ที่มี `risk: high` ต้องรอผู้ใช้โอเคแผนก่อน
+1. **วางแผน:** แจ้งแผน 5–10 บรรทัดก่อนลงมือ Task ที่มี `risk: high` ต้องรอผู้ใช้โอเคแผนก่อน และระบุว่าจะทำ Story ไหนเสร็จ (`covers:`) หรือบางส่วน (`touches:`)
 2. **ลงมือ:** สร้าง Branch จาก `develop` ตั้งสถานะ `in-progress` Business Rule และ Edge Case (PRD Section 8–9) ให้**เขียน Test ที่ Fail ก่อน**
-3. **ตรวจเอง:** รัน test, typecheck และ lint แล้วแนบผลจริง ติ๊ก AC ทีละข้อ ฝั่ง frontend รัน `frontend-review` จากนั้นตั้งสถานะ `review` แล้วบอกผู้ใช้ว่าลองอย่างไรและควรดูจุดไหน
+3. **ตรวจเอง:** รัน test, typecheck และ lint แล้วแนบผลจริง ติ๊ก AC ทีละข้อ · ใส่ `covers:` / `touches:` ใน Task · ฝั่ง frontend รัน `frontend-review` · จากนั้นตั้งสถานะ `review` แล้วบอกผู้ใช้ว่าลองอย่างไรและควรดูจุดไหน
 4. **ผู้ใช้ตรวจ:** แก้ตาม Feedback ใน Branch เดิม
-5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `develop` ลบ Branch และตั้งสถานะ `done`
+5. **Merge:** เมื่อผู้ใช้สั่งเท่านั้น `git merge --no-ff` เข้า `develop` ลบ Branch ตั้งสถานะ `done` แล้วรัน `pnpm tasks:board` เพื่ออัปเดตบอร์ด
 
-กติกา: `in-progress` ได้ทีละ 1 Issue · PRD ไม่ชัดและกระทบสิ่งที่ผู้ใช้เห็น → หยุดถาม · เป็นรายละเอียดทางเทคนิค → ตัดสินใจเองแล้วจดไว้ใน Notes · เจองานนอก Scope → สร้าง Issue ใหม่ ห้ามทำแทรก
+กติกา: `in-progress` ได้ทีละ 1 Task · PRD ไม่ชัดและกระทบสิ่งที่ผู้ใช้เห็น → หยุดถาม · เป็นรายละเอียดทางเทคนิค → ตัดสินใจเองแล้วจดไว้ใน Notes · เจองานนอก Scope → สร้าง Task ใหม่ ห้ามทำแทรก
 
 ## go-banana (ADR 0003)
 
 - **ก่อนเขียนโค้ด infra ใหม่ ให้ดู `banana list` ก่อน** ถ้ามี template อยู่แล้วให้ใช้ของทีม ไม่เขียนเอง
 - ติดตั้งหรืออัปเดต template แล้วต้อง commit `apps/api/banana.yaml` และ pin version (`banana config set version <tag>`) เมื่อทีมมี tag
-- **ไม่แก้ไฟล์ใน `internal/engine` และ `internal/repo`** เพราะ `banana update` จะดึงทับ ถ้าต้องเพิ่มพฤติกรรมให้เขียนไฟล์ของเราข้าง ๆ ถ้าจำเป็นต้องแก้ ให้จดไว้ใน Notes ของ Issue และแจ้งทีม
+- **ไม่แก้ไฟล์ใน `internal/engine` และ `internal/repo`** เพราะ `banana update` จะดึงทับ ถ้าต้องเพิ่มพฤติกรรมให้เขียนไฟล์ของเราข้าง ๆ ถ้าจำเป็นต้องแก้ ให้จดไว้ใน Notes ของ Task และแจ้งทีม
 - เมื่อ banana ขัดกับ skill `backend-module` (เช่นเรื่อง swaggo หรือชื่อโฟลเดอร์) **ให้ยึด ADR 0003**
 - Route ทุกตัวต้องมี `.Doc(...)` (summary, tags, `In`/`Out`) เพราะเอกสาร API สร้างจากโค้ด ไม่ใช้ swaggo
 - Handler ตอบผ่าน `shared/response` (`OK`, `Created`, `List`, `Fail`) ซึ่งห่อ envelope ของ banana และใช้ error code ภาษาไทยจาก `AppError`

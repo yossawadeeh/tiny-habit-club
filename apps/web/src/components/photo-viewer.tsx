@@ -9,7 +9,7 @@ export interface PhotoViewerProps {
   onClose: () => void;
 }
 
-/** Full photo (Look D DailyInteractions "ดูรูป Check-in"): ✕, Esc or the backdrop closes it. */
+/** Full photo (Look D interactions.dc.html "ดูรูป Check-in"): ✕, Esc or the backdrop closes it. */
 export function PhotoViewer({ clubId, checkIn, onClose }: PhotoViewerProps) {
   const at = new Date(checkIn.createdAt);
   return (

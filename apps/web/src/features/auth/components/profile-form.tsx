@@ -18,7 +18,7 @@ export interface ProfileFormProps {
   user: CurrentUser;
 }
 
-/** Look D: docs/design/look-d/DailyProfile.dc.html (F2). */
+/** Look D: docs/product/mockups/profile.dc.html (F2). */
 export function ProfileForm({ user }: ProfileFormProps) {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens — Look D "Daily" (docs/design/look-d/*.dc.html).
+ * Design tokens — Look D "Daily" (docs/product/mockups/*.dc.html).
  * Components use these tokens only; no hardcoded hex in components.
  */
 @theme {

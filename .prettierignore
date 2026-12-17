@@ -1,3 +1,4 @@
 docs/
 pnpm-lock.yaml
 apps/api/docs/
+tasks/board.md

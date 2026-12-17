@@ -14,7 +14,10 @@
     "migrate:api": "go -C apps/api run ./cmd/app migrate",
     "test:api": "go -C apps/api test ./...",
     "test:api:integration": "go -C apps/api test -tags integration -count=1 ./...",
-    "lint:api": "go -C apps/api vet ./... && test -z \"$(gofmt -l apps/api)\""
+    "lint:api": "go -C apps/api vet ./... && test -z \"$(gofmt -l apps/api)\"",
+    "tasks:board": "node scripts/tasks-board.mjs",
+    "tasks:board:check": "node scripts/tasks-board.mjs --check",
+    "test:scripts": "node --test scripts/tasks-board.test.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.1",

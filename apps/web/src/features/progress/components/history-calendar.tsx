@@ -39,7 +39,7 @@ const CELL: Record<DayState, string> = {
   future: "text-muted",
 };
 
-/** What a tapped day says (Look D DailyClubUpdates B4). */
+/** What a tapped day says (Look D club-updates.dc.html B4). */
 function dayDetail(state: DayState, checkIn: CheckIn | null): string {
   if (checkIn && (state === "checked_in" || state === "today")) {
     return `✅ Check-in เมื่อ ${formatThaiTime(new Date(checkIn.createdAt))}`;

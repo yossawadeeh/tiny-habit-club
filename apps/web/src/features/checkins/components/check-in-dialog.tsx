@@ -26,7 +26,7 @@ export interface CheckInDialogProps {
 }
 
 /**
- * "Check-in วันนี้" sheet (Look D DailyCheckin), or "Check-in ย้อนหลัง" for
+ * "Check-in วันนี้" sheet (Look D check-in.dc.html), or "Check-in ย้อนหลัง" for
  * yesterday. It asks the server for the day when it opens and sends that date
  * back, so the day is the one the member started on (E2, E19). A photo is uploaded as soon as it is picked and sent
  * as fileId; nothing is saved until "✓ Check-in" (AC1.5, ADR 0004).

@@ -20,7 +20,7 @@ export function RegisterForm({ onSuccess, submitLabel = "สมัครสม�
   } = useForm<RegisterValues>({ resolver: zodResolver(registerSchema) });
 
   const apiError = registerMutation.error ? toApiError(registerMutation.error) : null;
-  // "Email นี้ถูกใช้แล้ว" belongs under the email field (Look D DailyRegister).
+  // "Email นี้ถูกใช้แล้ว" belongs under the email field (Look D register.dc.html).
   const emailError =
     errors.email?.message ?? (apiError?.code === "EMAIL_TAKEN" ? apiError.message : undefined);
   const generalError = apiError && apiError.code !== "EMAIL_TAKEN" ? apiError.message : null;

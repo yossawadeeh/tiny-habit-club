@@ -9,7 +9,7 @@ export interface TodayGreetingProps {
   children?: ReactNode;
 }
 
-/** Home heading (Look D DailyHome): "พ. 25 พ.ย. 2569" over "สวัสดีวันพุธ มายด์ 👋". */
+/** Home heading (Look D home.dc.html): "พ. 25 พ.ย. 2569" over "สวัสดีวันพุธ มายด์ 👋". */
 export function TodayGreeting({ today, name, children }: TodayGreetingProps) {
   const day = today ? parseAppDate(today) : null;
   return (

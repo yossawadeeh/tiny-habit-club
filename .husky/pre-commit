@@ -1,1 +1,6 @@
 pnpm exec lint-staged
+
+# สร้างบอร์ดความคืบหน้าใหม่เมื่อ commit Task หรือ PRD
+if git diff --cached --name-only | grep -qE '^(tasks/[0-9]|docs/product/requirements\.md)'; then
+  node scripts/tasks-board.mjs && git add tasks/board.md
+fi

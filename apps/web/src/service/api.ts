@@ -41,7 +41,7 @@ let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshSession(): Promise<boolean> {
   refreshPromise ??= axios
-    // Backend refresh endpoint: POST /api/auth/refresh (issue 005).
+    // Backend refresh endpoint: POST /api/auth/refresh (task 005).
     .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
     .then(() => true)
     .catch(() => false)

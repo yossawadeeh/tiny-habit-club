@@ -16,7 +16,7 @@ export interface CreateClubFormProps {
   onCreated: (club: Club) => void;
 }
 
-/** Look D: docs/design/look-d/DailyCreateClub.dc.html (US-3.1). */
+/** Look D: docs/product/mockups/create-club.dc.html (US-3.1). */
 export function CreateClubForm({ onCreated }: CreateClubFormProps) {
   const create = useCreateClub();
   const myClubs = useMyClubs();

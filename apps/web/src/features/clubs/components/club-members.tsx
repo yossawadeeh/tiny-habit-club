@@ -12,7 +12,7 @@ export interface ClubMembersProps {
   club: Club;
 }
 
-/** "👥 สมาชิก X/30" in the owner's settings (Look D DailyClubSettings, US-5.2). */
+/** "👥 สมาชิก X/30" in the owner's settings (Look D club-settings.dc.html, US-5.2). */
 export function ClubMembers({ club }: ClubMembersProps) {
   const members = useMembers(club.id);
   const [removing, setRemoving] = useState<Member | null>(null);

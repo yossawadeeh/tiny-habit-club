@@ -21,7 +21,7 @@ import (
 var (
 	ErrHistoryMonthInvalid = apperror.BadRequest("HISTORY_MONTH_INVALID", "ดูประวัติของเดือนนี้ไม่ได้")
 	// ErrHistoryMemberNotFound has the same code as membership's
-	// ErrMemberNotFound (issue 025): the member isn't (or no longer) in the club.
+	// ErrMemberNotFound (task 025): the member isn't (or no longer) in the club.
 	ErrHistoryMemberNotFound = apperror.NotFound("MEMBER_NOT_FOUND", "ไม่พบสมาชิกคนนี้ใน Club")
 )
 

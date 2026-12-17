@@ -11,6 +11,9 @@ apps/api/bin/
 !.env.example
 .claude/settings.local.json
 
+# personal notes (never committed)
+/notes/
+
 # editor / OS cruft
 .DS_Store
 *.local

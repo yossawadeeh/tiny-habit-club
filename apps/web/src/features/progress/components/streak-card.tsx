@@ -7,7 +7,7 @@ export interface StreakCardProps {
 }
 
 /**
- * "🔥 Streak" (US-7.2 AC1, AC2, AC5, Look D DailyClub): my current and
+ * "🔥 Streak" (US-7.2 AC1, AC2, AC5, Look D club.dc.html): my current and
  * longest streak, my count this period and the club's longest streak among
  * current members.
  */

@@ -18,7 +18,7 @@ import { RegisterPage } from "@/pages/register-page";
 
 /**
  * Multi-page app on plain Vite → react-router (routing-decision.md case 3).
- * Every screen from PRD Section 6 has a route; screens are filled in by later issues.
+ * Every screen from PRD Section 6 has a route; screens are filled in by later tasks.
  */
 export function App() {
   return (
@@ -52,7 +52,7 @@ export function AppRoutes() {
         <Route path="account/password" element={<ChangePasswordPage />} />
       </Route>
 
-      <Route path="*" element={<PagePlaceholder title="ไม่พบหน้านี้" issue="—" />} />
+      <Route path="*" element={<PagePlaceholder title="ไม่พบหน้านี้" task="—" />} />
     </Routes>
   );
 }

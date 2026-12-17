@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Backdating against real Postgres (issue 014): the club's start is a DATE
+// Backdating against real Postgres (task 014): the club's start is a DATE
 // column and the join an instant, both read through FindForMember.
 func TestCheckInBackdateEndToEnd(t *testing.T) {
 	srv, db := newCheckInPhotoServer(t)

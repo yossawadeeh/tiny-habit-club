@@ -112,7 +112,7 @@ func (u *clubUsecase) Create(ctx context.Context, userID uint, in CreateClubInpu
 		OwnerID: userID, InviteToken: invite, StartDate: today, CreatedAt: now, UpdatedAt: now,
 	}
 	goal := &models.ClubGoal{GoalType: goalType, Target: target, EffectiveFrom: today, CreatedAt: now}
-	// Only successful creates count (BR-L, issue 008); count, create and
+	// Only successful creates count (BR-L, task 008); count, create and
 	// record happen under one lock so parallel requests can't overshoot.
 	allowed, err := u.limits.ConsumeOnSuccess(ctx, userID, rateActionClubCreate, today.Add(-1), constants.MaxClubCreatesPerDay, now,
 		func(ctx context.Context) error {

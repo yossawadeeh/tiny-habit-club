@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>เข้าสู่ระบบ (Daily)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Thai:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDEB}
+a{color:#B4561A}a:hover{color:#7A3A0E}
+.mut{color:#6E6A64}
+.btn{font:inherit;font-size:16px;font-weight:700;color:#FFFFFF;background:#D9701F;border:0;border-radius:999px;min-height:54px;padding:0 24px;cursor:pointer;width:100%}
+.in{font:inherit;font-size:15px;color:#1E1B18;background:#F4F3F0;border:1.5px solid transparent;border-radius:16px;min-height:52px;padding:0 16px;box-sizing:border-box;width:100%}
+.lb{font-size:14px;font-weight:700}
+.f{display:flex;flex-direction:column;gap:7px}
+.pw{position:relative}.pw .in{padding-right:52px}
+.eye{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#6E6A64;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.eye:hover{color:#1E1B18}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, sans-serif; color: #1E1B18; background: #EDEDEB; min-height: 800px; padding: 36px 24px; box-sizing: border-box">
+<div style="max-width: 1100px; margin: 0 auto; background: #F7F6F3; border-radius: 28px; padding: 14px; display: flex; flex-wrap: wrap; gap: 14px; box-shadow: 0 24px 60px rgba(30, 25, 20, 0.08)">
+
+  <section style="flex: 1 1 380px; position: relative; overflow: hidden; background: #2B2622; color: #FFFFFF; border-radius: 22px; padding: 32px; display: flex; flex-direction: column; gap: 16px; min-height: 560px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px"><span style="width: 38px; height: 38px; border-radius: 12px; background: #FAE7A5; display: flex; align-items: center; justify-content: center; font-size: 20px">🌱</span><span style="font-size: 18px; font-weight: 800">Tiny Habit Club</span></div>
+    <h2 style="margin: 40px 0 0; font-size: 42px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em">ยินดีต้อนรับกลับ 👋</h2>
+    <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #E6DED6; max-width: 320px">เพื่อนใน Club รอดูคุณ Check-in วันนี้อยู่</p>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px">
+      <span style="background: #5F7F55; border-radius: 16px; padding: 10px 14px; font-weight: 800">🔥 5 สัปดาห์</span>
+      <span style="background: #4A423B; border-radius: 16px; padding: 10px 14px; font-weight: 700">✅ 3/5 ทำแล้ว</span>
+    </div>
+    <span aria-hidden="true" style="position: absolute; right: -6px; bottom: -26px; font-size: 180px; line-height: 1">🌻</span>
+  </section>
+
+  <section style="flex: 1 1 420px; background: #FFFFFF; border-radius: 22px; padding: 40px 36px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; justify-content: center">
+    <h1 style="margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.02em">เข้าสู่ระบบ</h1>
+    <div role="alert" style="display: flex; gap: 10px; background: #FDF1F0; border-radius: 16px; padding: 12px 14px; font-size: 14px; color: #8A1C12"><span>⚠️</span><span>Email หรือ Password ไม่ถูกต้อง</span></div>
+    <div class="f"><label class="lb" for="l-email">Email</label><input class="in" id="l-email" type="email" value="mind@gmail.com"></div>
+    <div class="f"><label class="lb" for="l-pw">Password</label><div class="pw"><input class="in" id="l-pw" type="password" value="••••••••"><button type="button" class="eye" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div></div>
+    <span class="mut" style="font-size: 13px">🔑 ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อขอรหัสผ่านชั่วคราว</span>
+    <button class="btn">เข้าสู่ระบบ</button>
+    <span class="mut" style="font-size: 14px; text-align: center">ยังไม่มีบัญชี? <a href="register.dc.html" style="font-weight: 700">สมัครสมาชิก</a></span>
+    <div style="border-top: 1.5px dashed #E2DFD9; padding-top: 14px; font-size: 13px" class="mut">ตัวอย่างเมื่อ Login ผิด 5 ครั้งใน 15 นาที: <b style="color: #8A1C12">⏳ ลองใหม่ได้ในอีก 15 นาที</b></div>
+  </section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
