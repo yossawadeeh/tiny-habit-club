@@ -7,33 +7,47 @@ import { useNow } from "@/hooks/use-now";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import { useActivityFeed, useActivityLiveUpdates } from "../api/use-activities";
+import { useReact } from "../api/use-reactions";
 import { isEventActivity } from "../utils/events";
 import { feedItems } from "../utils/feed";
 import { ActivityEventItem } from "./activity-event-item";
 import { ActivityItem } from "./activity-item";
+import { ReactionBar } from "./reaction-bar";
 
 export interface ActivityFeedProps {
   clubId: string;
   /** The club's invite link, copied from the empty state (PRD 6.2). */
   inviteLink: string;
+  /** Who is looking, so my reaction shows at once under my name (US-8.1 AC3). */
+  me?: { id: string; displayName: string };
 }
+
+const NOBODY = { id: "", displayName: "" };
 
 /**
  * "⚡ Activity" on the club page (US-9.1, Look D club.dc.html): the club's
- * check-ins and member and club events newest first, 30 at a time with older ones loaded on scrolling
- * (AC2), kept live from the club's stream (AC3). Shows a skeleton while
+ * check-ins, reactions to them (US-8.1) and member and club events newest first, 30 at a time
+ * with older ones loaded on scrolling (AC2), kept live from the club's stream (AC3). Shows a skeleton while
  * loading, an invitation in an empty club and the error with a retry (PRD 6.2).
  */
-export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
+export function ActivityFeed({ clubId, inviteLink, me = NOBODY }: ActivityFeedProps) {
   useActivityLiveUpdates(clubId);
   const feed = useActivityFeed(clubId);
   const now = useNow();
   const toast = useToast();
-  const [photo, setPhoto] = useState<CheckIn | null>(null);
+  const react = useReact(clubId, me);
+  // The check-in whose photo is open, by its item: the viewer follows the feed (new reactions) and closes with a cancelled check-in.
+  const [photoItem, setPhotoItem] = useState<string | null>(null);
   // Check-ins and the club's own events; types this page doesn't know yet are skipped.
   const items = feedItems(feed.data).filter(
     (a) => isEventActivity(a) || (a.type === "checkin" && a.checkIn !== null),
   );
+  const photo = items.find(
+    (a): a is typeof a & { checkIn: CheckIn } => a.id === photoItem && a.checkIn !== null,
+  );
+  const reactTo = (a: (typeof items)[number]) => (emoji: string | null) => {
+    if (a.checkIn) react({ activityId: a.id, checkInId: a.checkIn.id }, emoji);
+  };
   const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
   // Never cancel a (re)load in flight: it may carry a live change. While one
   // runs this does nothing; the observer below re-arms once it is done.
@@ -123,7 +137,10 @@ export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
                 clubId={clubId}
                 activity={a as typeof a & { checkIn: CheckIn }}
                 now={now}
-                onOpenPhoto={setPhoto}
+                onOpenPhoto={(item) => {
+                  setPhotoItem(item.id);
+                }}
+                onReact={reactTo(a)}
               />
             ),
           )}
@@ -162,9 +179,17 @@ export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
       {photo ? (
         <PhotoViewer
           clubId={clubId}
-          checkIn={photo}
+          checkIn={photo.checkIn}
+          author={photo.actor.displayName}
+          footer={
+            <ReactionBar
+              reactions={photo.reactions}
+              myReaction={photo.myReaction}
+              onReact={reactTo(photo)}
+            />
+          }
           onClose={() => {
-            setPhoto(null);
+            setPhotoItem(null);
           }}
         />
       ) : null}

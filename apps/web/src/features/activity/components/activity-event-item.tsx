@@ -17,6 +17,7 @@ const ICON: Record<ActivityEventType, string> = {
   club_updated: "✏️",
   goal_pending: "🗓️",
   goal_canceled: "↩️",
+  reaction: "🔥", // the item's own emoji is shown instead (below)
 };
 
 const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
@@ -25,11 +26,12 @@ const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
  * A club event in the feed (Look D club-updates.dc.html "กติการวมรายการ"):
  * a member joined, left or was removed, the owner edited the club, set a
  * goal that starts later or took it back (US-9.1 AC1, [C #37]). The wording
- * follows the PRD; a member who left since says "ออกจาก Club แล้ว" on their
+ * follows the PRD; "X กด 🔥 ให้ Check-in ของ Y" is a reaction to someone
+ * else's check-in (US-9.1 AC1, [C #37], task 023); a member who left since says "ออกจาก Club แล้ว" on their
  * other items (US-5.1 AC4) but not on the item that says they left.
  */
 export function ActivityEventItem({ activity, now }: ActivityEventItemProps) {
-  const { actor, type, goal } = activity;
+  const { actor, type, goal, reaction } = activity;
   const name = (
     <b className="break-words">{actor.isMe ? `${actor.displayName} (คุณ)` : actor.displayName}</b>
   );
@@ -67,6 +69,18 @@ export function ActivityEventItem({ activity, now }: ActivityEventItemProps) {
         </>
       ) : null;
       break;
+    case "reaction":
+      text = reaction ? (
+        <>
+          {name} กด {reaction.emoji} ให้ Check-in ของ{" "}
+          <b className="break-words">
+            {reaction.owner.isMe
+              ? `${reaction.owner.displayName} (คุณ)`
+              : reaction.owner.displayName}
+          </b>
+        </>
+      ) : null;
+      break;
   }
   if (text === null) return null;
   const showLeftChip = actor.hasLeft && type !== "member_left" && type !== "member_removed";
@@ -76,7 +90,7 @@ export function ActivityEventItem({ activity, now }: ActivityEventItemProps) {
         aria-hidden="true"
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-subtle text-base"
       >
-        {ICON[type]}
+        {type === "reaction" && reaction ? reaction.emoji : ICON[type]}
       </span>
       <p className="m-0 flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center text-sm">
         <span className="break-words">{text}</span>

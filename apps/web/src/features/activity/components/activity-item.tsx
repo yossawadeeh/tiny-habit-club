@@ -4,12 +4,15 @@ import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 import type { Activity } from "../api/activity-api";
 import { ActivityTime } from "./activity-time";
+import { ReactionBar } from "./reaction-bar";
 
 export interface ActivityItemProps {
   clubId: string;
   activity: Activity & { checkIn: CheckIn };
   now: Date;
-  onOpenPhoto: (checkIn: CheckIn) => void;
+  onOpenPhoto: (activity: Activity) => void;
+  /** Give, change or (null) take back my reaction to this check-in. */
+  onReact: (emoji: string | null) => void;
 }
 
 const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
@@ -19,9 +22,9 @@ const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
  * current name and picture, when ("5 นาทีที่แล้ว", PRD 7.3), the message with
  * "แก้ไขแล้ว", "ย้อนหลัง" for a backdated one (US-6.2 AC3), "ออกจาก Club แล้ว"
  * for someone who left (US-5.1 AC4) and a thumbnail that opens the full photo
- * (US-6.1 AC1.7).
+ * (US-6.1 AC1.7), then its reactions (US-8.1).
  */
-export function ActivityItem({ clubId, activity, now, onOpenPhoto }: ActivityItemProps) {
+export function ActivityItem({ clubId, activity, now, onOpenPhoto, onReact }: ActivityItemProps) {
   const { actor, checkIn } = activity;
   const name = actor.isMe ? `${actor.displayName} (คุณ)` : actor.displayName;
   return (
@@ -53,7 +56,7 @@ export function ActivityItem({ clubId, activity, now, onOpenPhoto }: ActivityIte
             aria-label={`ดูรูป Check-in ของ ${actor.displayName}`}
             className="h-[110px] w-full max-w-sm cursor-pointer overflow-hidden rounded-input border-0 bg-subtle p-0"
             onClick={() => {
-              onOpenPhoto(checkIn);
+              onOpenPhoto(activity);
             }}
           >
             <CheckInPhotoImage
@@ -65,6 +68,11 @@ export function ActivityItem({ clubId, activity, now, onOpenPhoto }: ActivityIte
             />
           </button>
         ) : null}
+        <ReactionBar
+          reactions={activity.reactions}
+          myReaction={activity.myReaction}
+          onReact={onReact}
+        />
       </div>
     </li>
   );

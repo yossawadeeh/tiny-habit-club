@@ -48,6 +48,9 @@ const activity = (
   },
   changedFields: [],
   goal: null,
+  reactions: [],
+  myReaction: null,
+  reaction: null,
   ...over,
 });
 

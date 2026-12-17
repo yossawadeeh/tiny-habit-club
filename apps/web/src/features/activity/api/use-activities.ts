@@ -1,14 +1,10 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
-import { toApiError } from "@/service/api-error";
-import { activityIdOf, removeActivity, upsertActivity, type Feed } from "../utils/feed";
-import { getActivities, getActivity } from "./activity-api";
-
-export const activityKeys = {
-  all: ["activities"] as const,
-  feed: (clubId: string) => [...activityKeys.all, "feed", clubId] as const,
-};
+import { activityIdOf, removeActivity, removeCheckInActivities, streamIdOf } from "../utils/feed";
+import { getActivities } from "./activity-api";
+import { activityKeys } from "./activity-keys";
+import { feedSync } from "./feed-sync";
 
 /** The club's feed, 30 a page newest first; fetchNextPage loads older ones (US-9.1 AC2). */
 export function useActivityFeed(clubId: string) {
@@ -34,72 +30,63 @@ const isItemEvent = (type: string) => type.startsWith("checkin.") || type === "c
  * Keeps the loaded feed in step with the club's stream (US-9.1 AC3). Events
  * only say what changed; the items come from the API: checkin.created,
  * checkin.updated and club.updated fetch the item by its activityId and put it
- * on top or in place, checkin.deleted drops it, all de-duplicated by id;
- * member.joined, member.left and member.removed reload the feed. Events are handled
- * one at a time in stream order, so a later fetch never brings back an older
- * state. While the feed is (re)loading, or without an activityId, the feed is
- * reloaded instead: that load already sees the change. reset and a fresh
- * connection reload the feed too, so after a refresh it is the same.
+ * on top or in place, checkin.deleted drops it and the reactions to it, all
+ * de-duplicated by id; reaction.set and reaction.deleted (task 023) add, edit
+ * or drop the reaction's item and fetch the check-in's item again, whose
+ * counts changed; member.joined, member.left and member.removed reload the
+ * feed. Events are handled one at a time in stream order, so a later fetch
+ * never brings back an older state. While the feed is (re)loading, or without
+ * an activityId, the feed is reloaded instead: that load already sees the
+ * change. reset and a fresh connection reload the feed too, so after a refresh
+ * it is the same.
  */
 export function useActivityLiveUpdates(clubId: string): void {
   const qc = useQueryClient();
-  const queue = useRef<Promise<void>>(Promise.resolve());
 
   const listener = useCallback(
     (signal: ClubStreamSignal) => {
-      const key = activityKeys.feed(clubId);
-      // A load already in flight may have read the database before this
-      // change: cancel it and load again (invalidating alone would join it
-      // while the feed has no data yet).
-      const reload = async () => {
-        await qc.cancelQueries({ queryKey: key });
-        await qc.invalidateQueries({ queryKey: key });
-      };
-      // A load that started meanwhile (an older page, a refetch) builds on
-      // the pages it started from and would overwrite this change when it
-      // lands: load again instead, which already sees it.
-      const set = async (change: (d: Feed | undefined) => Feed | undefined) => {
-        if (qc.getQueryState(key)?.fetchStatus === "fetching") {
-          await reload();
-          return;
-        }
-        qc.setQueryData<Feed>(key, change);
-      };
-      const run = (task: () => Promise<unknown>) => {
-        queue.current = queue.current.then(task).then(
-          () => undefined,
-          () => undefined,
-        );
-      };
-
+      const sync = feedSync(qc, clubId);
       if (signal.kind === "resync" || MEMBER_EVENTS.has(signal.message.type)) {
-        run(reload);
+        sync.run(sync.reload);
         return;
       }
       const { type, data } = signal.message;
-      if (!isItemEvent(type)) return;
       const id = activityIdOf(data);
-      run(async () => {
-        const state = qc.getQueryState(key);
-        if (id === undefined || state?.data === undefined || state.fetchStatus === "fetching") {
-          await reload();
+
+      if (type === "reaction.set" || type === "reaction.deleted") {
+        // The reaction's own item (none for a reaction to one's own check-in),
+        // and the check-in's item, whose counts and names changed.
+        const checkInItem = streamIdOf(data, "checkInActivityId");
+        sync.run(async () => {
+          if (!sync.canPatch()) {
+            await sync.reload();
+            return;
+          }
+          if (id !== undefined) {
+            if (type === "reaction.deleted") await sync.set((d) => removeActivity(d, id));
+            else await sync.fetchItem(id, { insert: true });
+          }
+          if (checkInItem !== undefined) await sync.fetchItem(checkInItem, { insert: false });
+        });
+        return;
+      }
+
+      if (!isItemEvent(type)) return;
+      sync.run(async () => {
+        if (id === undefined || !sync.canPatch()) {
+          await sync.reload();
           return;
         }
         if (type === "checkin.deleted") {
-          await set((d) => removeActivity(d, id));
+          const checkInId = streamIdOf(data, "checkInId");
+          await sync.set((d) =>
+            checkInId === undefined
+              ? removeActivity(d, id)
+              : removeCheckInActivities(d, id, checkInId),
+          );
           return;
         }
-        let item;
-        try {
-          item = await getActivity(clubId, id);
-        } catch (err) {
-          // Gone already (cancelled right after): nothing to show.
-          if (toApiError(err).code === "ACTIVITY_NOT_FOUND")
-            await set((d) => removeActivity(d, id));
-          else await reload();
-          return;
-        }
-        await set((d) => upsertActivity(d, item, { insert: type !== "checkin.updated" }));
+        await sync.fetchItem(id, { insert: type !== "checkin.updated" });
       });
     },
     [qc, clubId],
