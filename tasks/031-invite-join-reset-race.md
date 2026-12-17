@@ -4,7 +4,7 @@ title: เข้าร่วมด้วยลิงก์เดิมแทร�
 feature: invite-link
 kind: fix
 touches: [US-4.2, US-5.2, US-4.3]
-status: review
+status: done
 week: 3
 estimate: 0.5d
 risk: medium
