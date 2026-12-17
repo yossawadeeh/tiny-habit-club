@@ -15,6 +15,10 @@ type StreamChange struct {
 	Type    string
 	ActorID uint
 	Fields  map[string]string
+	// AfterCommit, if set, runs after the commit and before the event is
+	// published: a member who left loses their streams first, so they don't
+	// get the event about it (task 049).
+	AfterCommit func()
 }
 
 // ClubEventLog writes club changes and their stream event in one transaction
@@ -40,6 +44,7 @@ func NewClubEventLog(tx repository.Transactor, log repository.ClubStreamEventRep
 // repository.ErrClubGone if the club was deleted.
 func (l *ClubEventLog) Record(ctx context.Context, clubID uint, change func(ctx context.Context) (*StreamChange, error)) error {
 	var published *events.ClubEvent
+	var afterCommit func()
 	err := l.tx.InTx(ctx, func(ctx context.Context) error {
 		if err := l.log.LockClub(ctx, clubID); err != nil {
 			return err
@@ -57,9 +62,13 @@ func (l *ClubEventLog) Record(ctx context.Context, clubID uint, change func(ctx 
 			return err
 		}
 		published = &events.ClubEvent{ClubID: clubID, Seq: ev.Seq, Type: ev.Type, Data: payload}
+		afterCommit = c.AfterCommit
 		return nil
 	})
 	if err == nil && published != nil {
+		if afterCommit != nil {
+			afterCommit()
+		}
 		l.hub.Publish(*published)
 	}
 	return err

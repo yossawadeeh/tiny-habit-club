@@ -28,11 +28,11 @@ func isClosed(s *events.ClubSubscription) bool {
 }
 
 func TestEveryStreamOfTheClubGetsTheEventE17(t *testing.T) {
-	hub := events.NewClubStreamHub(events.NewSessionRevocations())
-	tab1 := hub.Subscribe(1, "s-mind")
-	tab2 := hub.Subscribe(1, "s-mind") // a second tab of the same session
-	friend := hub.Subscribe(1, "s-boss")
-	other := hub.Subscribe(2, "s-mind") // another club
+	hub := events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess())
+	tab1 := hub.Subscribe(1, 1, "s-mind")
+	tab2 := hub.Subscribe(1, 1, "s-mind") // a second tab of the same session
+	friend := hub.Subscribe(1, 2, "s-boss")
+	other := hub.Subscribe(2, 1, "s-mind") // another club
 
 	hub.Publish(events.ClubEvent{ClubID: 1, Seq: 7, Type: "checkin.created"})
 	for _, s := range []*events.ClubSubscription{tab1, tab2, friend} {
@@ -48,8 +48,8 @@ func TestEveryStreamOfTheClubGetsTheEventE17(t *testing.T) {
 }
 
 func TestClosedSubscriptionGetsNothingMore(t *testing.T) {
-	hub := events.NewClubStreamHub(events.NewSessionRevocations())
-	s := hub.Subscribe(1, "s")
+	hub := events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess())
+	s := hub.Subscribe(1, 1, "s")
 	s.Close()
 	s.Close() // twice is fine
 	hub.Publish(events.ClubEvent{ClubID: 1, Seq: 1})
@@ -65,10 +65,10 @@ func TestClosedSubscriptionGetsNothingMore(t *testing.T) {
 
 func TestRevokedSessionsStreamsCloseAtOnceUS12AC4(t *testing.T) {
 	rev := events.NewSessionRevocations()
-	hub := events.NewClubStreamHub(rev)
-	logout := hub.Subscribe(1, "s-old")
-	otherClub := hub.Subscribe(2, "s-old")
-	kept := hub.Subscribe(1, "s-current")
+	hub := events.NewClubStreamHub(rev, events.NewClubAccess())
+	logout := hub.Subscribe(1, 1, "s-old")
+	otherClub := hub.Subscribe(2, 1, "s-old")
+	kept := hub.Subscribe(1, 1, "s-current")
 
 	rev.Publish(events.SessionsRevoked{UserPublicID: "u", SessionPublicIDs: []string{"s-old"}})
 	if !isClosed(logout) || !isClosed(otherClub) {
@@ -80,8 +80,8 @@ func TestRevokedSessionsStreamsCloseAtOnceUS12AC4(t *testing.T) {
 }
 
 func TestSlowStreamIsToldItLaggedInsteadOfBlockingThePublisher(t *testing.T) {
-	hub := events.NewClubStreamHub(events.NewSessionRevocations())
-	slow := hub.Subscribe(1, "s")
+	hub := events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess())
+	slow := hub.Subscribe(1, 1, "s")
 	done := make(chan struct{})
 	go func() {
 		for i := range int64(500) {
@@ -102,8 +102,8 @@ func TestSlowStreamIsToldItLaggedInsteadOfBlockingThePublisher(t *testing.T) {
 }
 
 func TestCloseAllEndsEveryStream(t *testing.T) {
-	hub := events.NewClubStreamHub(events.NewSessionRevocations())
-	a, b := hub.Subscribe(1, "a"), hub.Subscribe(2, "b")
+	hub := events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess())
+	a, b := hub.Subscribe(1, 1, "a"), hub.Subscribe(2, 1, "b")
 	hub.CloseAll()
 	if !isClosed(a) || !isClosed(b) {
 		t.Fatal("streams still open after CloseAll")
@@ -111,9 +111,9 @@ func TestCloseAllEndsEveryStream(t *testing.T) {
 }
 
 func TestStreamsOpenedAfterCloseAllAreClosedAtOnce(t *testing.T) {
-	hub := events.NewClubStreamHub(events.NewSessionRevocations())
+	hub := events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess())
 	hub.CloseAll()
-	late := hub.Subscribe(1, "s") // a quick reconnect while the server stops
+	late := hub.Subscribe(1, 1, "s") // a quick reconnect while the server stops
 	if !isClosed(late) {
 		t.Fatal("a stream opened during shutdown stays open")
 	}

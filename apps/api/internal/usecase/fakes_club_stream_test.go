@@ -102,13 +102,14 @@ func (anyUsers) FindByID(_ context.Context, id uint) (*models.User, error) {
 type streamParts struct {
 	log         *fakeStreamLog
 	revocations *events.SessionRevocations
+	access      *events.ClubAccess
 	hub         *events.ClubStreamHub
 	events      *usecase.ClubEventLog
 }
 
 func newStreamParts(clock utils.Clock) *streamParts {
-	p := &streamParts{log: newFakeStreamLog(), revocations: events.NewSessionRevocations()}
-	p.hub = events.NewClubStreamHub(p.revocations)
+	p := &streamParts{log: newFakeStreamLog(), revocations: events.NewSessionRevocations(), access: events.NewClubAccess()}
+	p.hub = events.NewClubStreamHub(p.revocations, p.access)
 	p.events = usecase.NewClubEventLog(fakeTx{}, p.log, anyUsers{}, p.hub, clock)
 	return p
 }

@@ -8,6 +8,19 @@ const (
 	StreamCheckInCreated = "checkin.created"
 	StreamCheckInUpdated = "checkin.updated"
 	StreamCheckInDeleted = "checkin.deleted"
+	// A member left or was removed: the rest refetch the today card and the
+	// goal box (US-5.1 AC5). data {memberId}. Logged like the check-ins.
+	StreamMemberLeft    = "member.left"
+	StreamMemberRemoved = "member.removed"
+)
+
+// Events that end a stream (task 049). They are not logged: they go only to
+// the streams that lose access, through the hub, and the stream ends after.
+const (
+	// StreamAccessRevoked: you left or were removed. data {reason: left|removed}.
+	StreamAccessRevoked = "access.revoked"
+	// StreamClubDeleted: the club was deleted. data {}.
+	StreamClubDeleted = "club.deleted"
 )
 
 // ClubStreamEvent mirrors table club_stream_events: one event of a club's

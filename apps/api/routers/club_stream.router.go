@@ -22,7 +22,10 @@ func RegisterClubStreamRoutes(r *engine.Engine, h *handler.ClubStreamHandler, re
 			"A heartbeat comment comes every 25 seconds (RT-S6), and the session is checked again each time: "+
 			"logout, password change or an admin reset end the stream (US-1.2 AC4); so does an expired access "+
 			"token: refresh it and reconnect with Last-Event-ID (RT-S7). Events only say what changed: "+
-			"refetch the data from the API."),
+			"refetch the data from the API. member.left / member.removed tell the others someone is gone. "+
+			"Losing access ends the stream at once with a last event, not logged: access.revoked "+
+			"(reason left|removed) to every stream of a member who leaves or is removed, club.deleted to "+
+			"every stream of a deleted club; reconnecting then gets 404 (US-5.1 AC3, US-5.2 AC2, US-5.3 AC3, RT-S5)."),
 		body[requestForm.ClubStreamRequest](), engine.Out[responseForm.ClubStreamEventData](http.StatusOK),
 		errOf(http.StatusUnauthorized), errOf(http.StatusForbidden), errOf(http.StatusNotFound))
 }

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"time"
@@ -67,8 +68,18 @@ func (u *clubStreamUsecase) Open(ctx context.Context, p utils.Principal, accessT
 	}
 	// Subscribe before reading the log: an event committed meanwhile comes
 	// from both, and the stream drops the copy by its seq.
-	s := &clubStream{u: u, sub: u.hub.Subscribe(club.Club.ID, p.SessionPublicID),
+	s := &clubStream{u: u, sub: u.hub.Subscribe(club.Club.ID, p.UserID, p.SessionPublicID),
 		clubID: club.Club.ID, userID: p.UserID, token: accessToken}
+	// Check again now that the stream is subscribed: access that ended after
+	// the check above was published before the subscription and would only
+	// be noticed at the next heartbeat (RT-S5, task 049).
+	if ok, err := u.clubs.IsActiveMember(ctx, club.Club.ID, p.UserID); err != nil || !ok {
+		s.Close()
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		return nil, ErrClubNotFound
+	}
 	if err := s.start(ctx, lastEventID); err != nil {
 		s.Close()
 		if errors.Is(err, repository.ErrClubGone) {
@@ -170,11 +181,17 @@ func (s *clubStream) Run(ctx context.Context, w StreamWriter) error {
 	tick, stop := s.u.newTicker(s.u.heartbeat)
 	defer stop()
 	for {
+		// Lost access goes first: events still buffered are not sent after it.
+		select {
+		case <-s.sub.Closed():
+			return s.ended(w)
+		default:
+		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-s.sub.Closed(): // session revoked, or server stopping
-			return nil
+		case <-s.sub.Closed():
+			return s.ended(w)
 		case ev := <-s.sub.Events():
 			if err := s.deliver(ctx, w, ev); err != nil {
 				return err
@@ -196,6 +213,23 @@ func (s *clubStream) Run(ctx context.Context, w StreamWriter) error {
 			}
 		}
 	}
+}
+
+// ended tells the client why the stream ends, if it lost access: it left or
+// was removed (access.revoked), or the club was deleted (club.deleted). A
+// session revoked or the server stopping ends the stream without a word.
+func (s *clubStream) ended(w StreamWriter) error {
+	switch c := s.sub.Cause().(type) {
+	case events.MembershipRevoked:
+		data, err := json.Marshal(map[string]string{"reason": string(c.Reason)})
+		if err != nil {
+			return err
+		}
+		return w.Event(s.last, models.StreamAccessRevoked, data)
+	case events.ClubDeleted:
+		return w.Event(s.last, models.StreamClubDeleted, emptyJSON)
+	}
+	return nil
 }
 
 // deliver sends ev if it is the next one, catches up from the log if events
