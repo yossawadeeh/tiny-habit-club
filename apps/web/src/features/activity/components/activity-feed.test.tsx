@@ -184,7 +184,7 @@ describe("ActivityFeed items (US-9.1, US-6.1, US-6.2, US-5.1)", () => {
     await screen.findByText("คน6");
     await userEvent.setup().click(screen.getByRole("button", { name: "ดูรายการเก่ากว่า" }));
     await screen.findByText("คน4");
-    expect(activityApi.getActivities).toHaveBeenLastCalledWith("c1", "5");
+    expect(vi.mocked(activityApi.getActivities).mock.lastCall?.slice(0, 2)).toEqual(["c1", "5"]);
     expect(names()).toEqual(["6", "5", "4"]);
     expect(screen.queryByRole("button", { name: "ดูรายการเก่ากว่า" })).toBeNull();
   });
@@ -260,6 +260,27 @@ describe("ActivityFeed live updates from the club stream (US-9.1 AC3, US-6.1 AC4
       expect(activityApi.getActivity).toHaveBeenCalledTimes(1);
     });
     expect(names()).toEqual(["1"]);
+  });
+
+  it("loads again when the stream opens during the first load, which may have missed a change", async () => {
+    let finishFirst: (p: ActivityPage) => void = () => undefined;
+    vi.mocked(activityApi.getActivities)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(page([activity(1)]));
+    renderFeed();
+    act(() => {
+      streamListener?.({ kind: "resync" });
+    });
+    await waitFor(() => {
+      expect(activityApi.getActivities).toHaveBeenCalledTimes(2);
+    });
+    finishFirst(page([]));
+    expect(await screen.findByText("คน1")).toBeTruthy();
+    expect(screen.queryByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!")).toBeNull();
   });
 
   it("reloads the feed on resync, and when a member leaves (their ออกจาก Club แล้ว label)", async () => {

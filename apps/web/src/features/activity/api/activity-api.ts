@@ -31,10 +31,14 @@ export interface ActivityPage {
   nextBefore: string | null;
 }
 
-export async function getActivities(clubId: string, before?: string): Promise<ActivityPage> {
+export async function getActivities(
+  clubId: string,
+  before?: string,
+  signal?: AbortSignal,
+): Promise<ActivityPage> {
   const res = await api.get<ItemEnvelope<ActivityPage>>(
     `/clubs/${encodeURIComponent(clubId)}/activities`,
-    { params: before ? { before } : undefined },
+    { params: before ? { before } : undefined, signal },
   );
   return res.data.data.item;
 }

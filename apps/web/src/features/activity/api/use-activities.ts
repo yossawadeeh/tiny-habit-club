@@ -14,7 +14,7 @@ export const activityKeys = {
 export function useActivityFeed(clubId: string) {
   return useInfiniteQuery({
     queryKey: activityKeys.feed(clubId),
-    queryFn: ({ pageParam }) => getActivities(clubId, pageParam),
+    queryFn: ({ pageParam, signal }) => getActivities(clubId, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   });
@@ -40,7 +40,13 @@ export function useActivityLiveUpdates(clubId: string): void {
   const listener = useCallback(
     (signal: ClubStreamSignal) => {
       const key = activityKeys.feed(clubId);
-      const reload = () => qc.invalidateQueries({ queryKey: key });
+      // A load already in flight may have read the database before this
+      // change: cancel it and load again (invalidating alone would join it
+      // while the feed has no data yet).
+      const reload = async () => {
+        await qc.cancelQueries({ queryKey: key });
+        await qc.invalidateQueries({ queryKey: key });
+      };
       const set = (change: (d: Feed | undefined) => Feed | undefined) => {
         qc.setQueryData<Feed>(key, change);
       };
