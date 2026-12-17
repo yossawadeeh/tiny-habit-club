@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -28,6 +29,7 @@ var (
 type membershipUsecase struct {
 	clubs   repository.ClubRepository
 	members repository.MembershipRepository
+	acts    repository.ActivityRepository
 	storage storage.Storage
 	clock   utils.Clock
 	cfg     *config.Config
@@ -37,26 +39,36 @@ type membershipUsecase struct {
 }
 
 // NewMembershipUsecase returns the MembershipUsecase. Leaving and removing
-// log member.left / member.removed for the club's streams (task 049); every
-// change that ends access publishes on access after the commit, so open
-// real-time connections close at once (RT-S5).
+// log member.left / member.removed for the club's streams (task 049) and add
+// their feed item in the same transaction (task 022); every change that ends
+// access publishes on access after the commit, so open real-time connections
+// close at once (RT-S5).
 func NewMembershipUsecase(cfg *config.Config, clubs repository.ClubRepository, members repository.MembershipRepository,
-	st storage.Storage, clock utils.Clock, log *zap.Logger, stream *ClubEventLog, access *events.ClubAccess) MembershipUsecase {
-	return &membershipUsecase{clubs: clubs, members: members, storage: st, clock: clock, cfg: cfg, log: log,
+	acts repository.ActivityRepository, st storage.Storage, clock utils.Clock, log *zap.Logger, stream *ClubEventLog,
+	access *events.ClubAccess) MembershipUsecase {
+	return &membershipUsecase{clubs: clubs, members: members, acts: acts, storage: st, clock: clock, cfg: cfg, log: log,
 		stream: stream, access: access}
 }
 
-// endMembership ends userID's membership through change, logging typ for
-// the club's other streams, and cuts userID's own connections off first.
-func (u *membershipUsecase) endMembership(ctx context.Context, clubID, userID uint, typ string, reason events.RevokeReason,
-	change func(ctx context.Context) error) error {
+// endMembership ends userID's membership through change, adds the feed item
+// of activityType (about userID) and logs streamType for the club's other
+// streams, and cuts userID's own connections off first.
+func (u *membershipUsecase) endMembership(ctx context.Context, clubID, userID uint, activityType, streamType string,
+	reason events.RevokeReason, change func(ctx context.Context, at time.Time) error) error {
+	// One instant for left_at and the feed item.
+	now := u.clock.Now()
 	return u.stream.Record(ctx, clubID, func(ctx context.Context) (*StreamChange, error) {
-		if err := change(ctx); err != nil {
+		if err := change(ctx, now); err != nil {
 			return nil, err
 		}
-		return &StreamChange{Type: typ, ActorID: userID, AfterCommit: func() {
+		c, err := addActivity(ctx, u.acts, clubID, userID, activityType, streamType, nil, now)
+		if err != nil {
+			return nil, err
+		}
+		c.AfterCommit = func() {
 			u.access.PublishMembershipRevoked(events.MembershipRevoked{ClubID: clubID, UserID: userID, Reason: reason})
-		}}, nil
+		}
+		return c, nil
 	})
 }
 
@@ -68,8 +80,8 @@ func (u *membershipUsecase) Leave(ctx context.Context, userID uint, clubPublicID
 	if club.Role == models.RoleOwner {
 		return ErrClubOwnerCannotLeave
 	}
-	err = u.endMembership(ctx, club.Club.ID, userID, models.StreamMemberLeft, events.RevokeLeft, func(ctx context.Context) error {
-		return u.members.Leave(ctx, club.Club.ID, userID, u.clock.Now())
+	err = u.endMembership(ctx, club.Club.ID, userID, models.ActivityMemberLeft, models.StreamMemberLeft, events.RevokeLeft, func(ctx context.Context, at time.Time) error {
+		return u.members.Leave(ctx, club.Club.ID, userID, at)
 	})
 	if errors.Is(err, repository.ErrNotFound) || // left in another tab a moment ago
 		errors.Is(err, repository.ErrClubGone) { // or the club was deleted
@@ -129,8 +141,8 @@ func (u *membershipUsecase) Remove(ctx context.Context, userID uint, clubPublicI
 			return nil, apperror.Internal(err)
 		}
 	}
-	err = u.endMembership(ctx, club.Club.ID, target.UserID, models.StreamMemberRemoved, events.RevokeRemoved, func(ctx context.Context) error {
-		return u.members.Remove(ctx, club.Club.ID, target.UserID, u.clock.Now(), token)
+	err = u.endMembership(ctx, club.Club.ID, target.UserID, models.ActivityMemberRemoved, models.StreamMemberRemoved, events.RevokeRemoved, func(ctx context.Context, at time.Time) error {
+		return u.members.Remove(ctx, club.Club.ID, target.UserID, at, token)
 	})
 	if errors.Is(err, repository.ErrNotFound) { // left a moment ago
 		return nil, ErrMemberNotFound

@@ -66,7 +66,7 @@ func newCheckInPhotoServer(t *testing.T) (*httptest.Server, *gorm.DB) {
 	r := engine.New()
 	routers.RegisterAuthRoutes(r, handler.NewAuthHandler(auth, profile, cfg), requireAuth)
 	progress := usecase.NewProgressUsecase(cfg, clubs, repository.NewProgressRepository(db), st, clock)
-	routers.RegisterClubRoutes(r, handler.NewClubHandler(usecase.NewClubUsecase(cfg, clubs, limits, clock), progress), requireAuth, middlewares.NewOptionalAuth(auth))
+	routers.RegisterClubRoutes(r, handler.NewClubHandler(usecase.NewClubUsecase(cfg, clubs, limits, clock, testEventLog(db, users, clock), repository.NewActivityRepository(db)), progress), requireAuth, middlewares.NewOptionalAuth(auth))
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
 	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), repository.NewActivityRepository(db), files, st, clock, zap.NewNop(), testEventLog(db, users, clock))), requireAuth)
 	routers.RegisterFileRoutes(r, handler.NewFileHandler(usecase.NewFileUsecase(cfg, files, limits, st, clock, zap.NewNop())), requireAuth)

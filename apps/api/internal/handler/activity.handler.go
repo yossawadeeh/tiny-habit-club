@@ -1,12 +1,14 @@
 package handler
 
 import (
+	"encoding/json"
 	"strconv"
 	"time"
 
 	"tiny-habit-club/api/internal/domain/responseForm"
 	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/internal/usecase"
+	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/middlewares"
 	"tiny-habit-club/api/shared/response"
 )
@@ -58,6 +60,20 @@ func toActivityResponse(v *usecase.ActivityView) responseForm.ActivityResponse {
 	if v.Item.CheckIn != nil {
 		ci := ToCheckInResponse(v.Item.CheckIn)
 		out.CheckIn = &ci
+	}
+	out.ChangedFields = []string{}
+	var d models.ActivityData
+	if len(a.Data) > 0 && json.Unmarshal(a.Data, &d) == nil {
+		if d.Fields != nil {
+			out.ChangedFields = d.Fields
+		}
+		if d.GoalType != "" {
+			g := responseForm.ActivityGoalResponse{Type: d.GoalType, Target: d.Target}
+			if d.EffectiveFrom != "" {
+				g.EffectiveFrom = &d.EffectiveFrom
+			}
+			out.Goal = &g
+		}
 	}
 	return out
 }

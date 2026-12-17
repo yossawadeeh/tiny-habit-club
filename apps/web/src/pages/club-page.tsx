@@ -29,7 +29,7 @@ import type { StreamEndReason } from "@/service/club-stream";
 import { formatThaiDate, parseAppDate, thaiWeekdayName } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 
-/** Stream events about members: the today card, goal box and member count change (US-5.1 AC5). */
+/** Stream events about members leaving: the today card, goal box and member count change (US-5.1 AC5). */
 const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
 
 type ClubTab = "today" | "activity";
@@ -80,6 +80,19 @@ export function ClubPage() {
     (signal: ClubStreamSignal) => {
       if (signal.kind === "resync") {
         refresh();
+        return;
+      }
+      if (signal.message.type === "member.joined") {
+        // A member joined (task 022): one more in the today card, the goal box and the count.
+        void qc.invalidateQueries({ queryKey: progressKeys.all });
+        void qc.invalidateQueries({ queryKey: clubKeys.all });
+        return;
+      }
+      if (signal.message.type === "club.updated") {
+        // The name, description or emoji changed, or a goal was set or cancelled
+        // (task 022): the header and the pending-goal bar (PRD 6.2), and the goal box.
+        void qc.invalidateQueries({ queryKey: clubKeys.all });
+        void qc.invalidateQueries({ queryKey: progressKeys.all });
         return;
       }
       if (MEMBER_EVENTS.has(signal.message.type)) {

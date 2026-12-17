@@ -1,8 +1,9 @@
 import { Avatar } from "@/components/avatar";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
-import { formatRelativeThai, formatThaiDate, formatThaiTime, parseAppDate } from "@/lib/thai-date";
+import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 import type { Activity } from "../api/activity-api";
+import { ActivityTime } from "./activity-time";
 
 export interface ActivityItemProps {
   clubId: string;
@@ -22,7 +23,6 @@ const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
  */
 export function ActivityItem({ clubId, activity, now, onOpenPhoto }: ActivityItemProps) {
   const { actor, checkIn } = activity;
-  const at = new Date(activity.createdAt);
   const name = actor.isMe ? `${actor.displayName} (คุณ)` : actor.displayName;
   return (
     <li data-activity-id={activity.id} className="flex gap-3">
@@ -39,13 +39,7 @@ export function ActivityItem({ clubId, activity, now, onOpenPhoto }: ActivityIte
               ↩️ ย้อนหลัง {formatThaiDate(parseAppDate(checkIn.date))}
             </span>
           ) : null}
-          <time
-            dateTime={activity.createdAt}
-            title={`${formatThaiDate(at)} ${formatThaiTime(at)}`}
-            className="text-xs text-muted"
-          >
-            · {formatRelativeThai(at, now)}
-          </time>
+          <ActivityTime createdAt={activity.createdAt} now={now} />
         </p>
         {checkIn.message ? (
           <p className="m-0 text-sm break-words">

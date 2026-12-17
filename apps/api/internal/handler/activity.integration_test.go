@@ -30,6 +30,12 @@ type activityBody struct {
 		IsBackdated bool    `json:"isBackdated"`
 		EditedAt    *string `json:"editedAt"`
 	} `json:"checkIn"`
+	ChangedFields []string `json:"changedFields"`
+	Goal          *struct {
+		Type          string  `json:"type"`
+		Target        int     `json:"target"`
+		EffectiveFrom *string `json:"effectiveFrom"`
+	} `json:"goal"`
 }
 
 type activityPageBody struct {
@@ -90,8 +96,9 @@ func TestActivityFeedPagesWithoutRepeatsOrGapsUS91AC2(t *testing.T) {
 	}
 	newCI := checkIn(t, friend, base, "มาแล้ว") // arrives while the owner is scrolling
 	second := mustActivities(t, owner, base+"/activities?before="+*first.NextBefore)
-	if len(second.Items) != 5 || second.NextBefore != nil {
-		t.Fatalf("second page: %d items, nextBefore %v; want the last 5 and no cursor", len(second.Items), second.NextBefore)
+	// The last 5 seeded check-ins and, oldest of all, the friend's join item.
+	if len(second.Items) != 6 || second.NextBefore != nil || second.Items[5].Type != "member_joined" {
+		t.Fatalf("second page: %d items, nextBefore %v; want the last 5 and the join, no cursor", len(second.Items), second.NextBefore)
 	}
 	seen := map[string]bool{}
 	var prev int64 = 1 << 62
@@ -101,6 +108,9 @@ func TestActivityFeedPagesWithoutRepeatsOrGapsUS91AC2(t *testing.T) {
 			t.Fatalf("item %s repeated or out of order (previous %d)", it.ID, prev)
 		}
 		seen[it.ID], prev = true, id
+		if it.Type == "member_joined" {
+			continue
+		}
 		if it.CheckIn == nil || it.CheckIn.ID == newCI || !it.Actor.IsMe || it.Type != "checkin" {
 			t.Fatalf("item %+v, want only the owner's 35 seeded check-ins", it)
 		}
@@ -185,15 +195,16 @@ func TestActivityFeedForLeftNewAndReturningMembersUS51AC4E13(t *testing.T) {
 		t.Fatalf("leave: %d %s", st, code)
 	}
 
+	// Newest first: their leave, my check-in, their check-in, their join.
 	feed := mustActivities(t, owner, base+"/activities")
-	if len(feed.Items) != 2 {
-		t.Fatalf("items = %d, want 2", len(feed.Items))
+	if len(feed.Items) != 4 || feed.Items[0].Type != "member_left" || feed.Items[3].Type != "member_joined" {
+		t.Fatalf("items = %+v, want left, check-in, check-in, joined", feed.Items)
 	}
-	theirs := feed.Items[1]
+	theirs := feed.Items[2]
 	if theirs.CheckIn == nil || theirs.CheckIn.ID != friendCI || !theirs.Actor.HasLeft || theirs.Actor.DisplayName != "บอส" {
 		t.Fatalf("their item = %+v, want hasLeft with their name", theirs)
 	}
-	if feed.Items[0].Actor.HasLeft {
+	if feed.Items[1].Actor.HasLeft {
 		t.Fatal("my item is marked hasLeft")
 	}
 	if _, st, code := activities(t, friend, base+"/activities"); st != 404 || code != "CLUB_NOT_FOUND" {
@@ -206,10 +217,17 @@ func TestActivityFeedForLeftNewAndReturningMembersUS51AC4E13(t *testing.T) {
 			t.Fatalf("join: %d %s", st, code)
 		}
 	}
+	// Both see every item from before they joined, plus the two new joins;
+	// the returning friend's items no longer say they left.
 	for name, c := range map[string]*http.Client{"newcomer": newcomer, "returning": friend} {
 		feed := mustActivities(t, c, base+"/activities")
-		if len(feed.Items) != 2 || feed.Items[1].Actor.HasLeft {
-			t.Fatalf("%s sees %+v, want both earlier items and the friend back", name, feed.Items)
+		if len(feed.Items) != 6 {
+			t.Fatalf("%s sees %d items, want 6", name, len(feed.Items))
+		}
+		for _, it := range feed.Items {
+			if it.Actor.HasLeft {
+				t.Fatalf("%s sees %+v, want the friend back", name, it)
+			}
 		}
 	}
 }
@@ -247,17 +265,17 @@ func TestCheckInChangesReachTheFeedByActivityIDUS61AC14US63AC2(t *testing.T) {
 		t.Fatalf("updated activityId = %s, want %s", got, id)
 	}
 	feed := mustActivities(t, owner, base+"/activities")
-	if len(feed.Items) != 1 || feed.Items[0].ID != id || *feed.Items[0].CheckIn.Message != "วิ่ง 5 กม." ||
+	if len(feed.Items) != 2 || feed.Items[0].ID != id || *feed.Items[0].CheckIn.Message != "วิ่ง 5 กม." ||
 		feed.Items[0].CheckIn.EditedAt == nil {
-		t.Fatalf("feed after edit = %+v, want the same one item, edited", feed.Items)
+		t.Fatalf("feed after edit = %+v, want the same check-in item (and the join), edited", feed.Items)
 	}
 
 	cancelCheckIn(t, friend, base, ci)
 	if got := activityIDOf(stream.want(t, "3", "checkin.deleted")); got != id {
 		t.Fatalf("deleted activityId = %s, want %s", got, id)
 	}
-	if feed := mustActivities(t, owner, base+"/activities"); len(feed.Items) != 0 {
-		t.Fatalf("feed after cancel = %+v, want empty", feed.Items)
+	if feed := mustActivities(t, owner, base+"/activities"); len(feed.Items) != 1 || feed.Items[0].Type != "member_joined" {
+		t.Fatalf("feed after cancel = %+v, want only the join", feed.Items)
 	}
 	if st, code := send(t, owner, http.MethodGet, base+"/activities/"+id, "", nil, nil); st != 404 || code != "ACTIVITY_NOT_FOUND" {
 		t.Fatalf("cancelled item: %d %s, want 404 ACTIVITY_NOT_FOUND", st, code)

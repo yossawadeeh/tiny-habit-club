@@ -199,7 +199,7 @@ func TestWritesThatLoseTheRaceWithDeleteAreClubNotFound(t *testing.T) {
 	_, _, err := checkIns.Create(ctx, e.ownerID, e.clubID, usecase.CreateCheckInInput{})
 	wantAppError(t, err, usecase.ErrClubNotFound)
 
-	clubs := usecase.NewClubUsecase(testConfig(t), goneGoals{e.clubs}, newFakeRateLimits(), e.clock)
+	clubs := usecase.NewClubUsecase(testConfig(t), goneGoals{e.clubs}, newFakeRateLimits(), e.clock, e.parts.events, e.acts)
 	_, err = clubs.ChangeGoal(ctx, e.ownerID, e.clubID, "daily", 1)
 	wantAppError(t, err, usecase.ErrClubNotFound)
 }
