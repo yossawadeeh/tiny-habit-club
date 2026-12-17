@@ -5,7 +5,7 @@ feature: check-in
 kind: fix
 covers: []
 touches: ["US-6.1", "US-6.2", "US-6.3"]
-status: review
+status: done
 week: 5
 estimate: 0.25d
 risk: low

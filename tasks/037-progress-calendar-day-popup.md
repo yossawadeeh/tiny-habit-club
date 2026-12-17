@@ -5,7 +5,7 @@ feature: progress
 kind: fix
 covers: []
 touches: ["US-7.2 AC3–AC4"]
-status: review
+status: done
 week: 5
 estimate: 0.25d
 risk: low
