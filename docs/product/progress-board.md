@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 29 | 0 | 20 |
+| Task | 29 | 1 | 20 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -73,11 +73,12 @@
 ## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
-- ⬜ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — todo
+- 🟡 [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — review
 - ⬜ [044](../../tasks/044-ui-polish-ui-states.md) UI States ครบทุกหน้า (Skeleton, Empty, Toast, Error) ตาม PRD 6.2 — todo
 - ⬜ [045](../../tasks/045-ui-polish-responsive.md) Responsive ที่ 360 / 390 / 768 / 1280 px ทุกหน้า ตาม PRD 7.2 — todo
 - ⬜ [046](../../tasks/046-ui-polish-motion-must.md) Animation M1–M3 (Check-in สำเร็จ, Activity ใหม่, สถานะวันนี้) และโหมดลดการเคลื่อนไหว — todo
 - ⬜ [047](../../tasks/047-ui-polish-motion-should.md) Animation M4–M7 (ถึงเป้า, Reaction, Chat/Presence, เมนู/Dialog/Toast) — todo
+- ⬜ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — todo
 
 ## Infrastructure — 🟡 in progress
 
