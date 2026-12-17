@@ -4,7 +4,7 @@ title: ป้าย "เกินเป้า ✨" บนการ์ด Check-i
 feature: check-in
 kind: story
 covers: [US-6.1]
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low # low | medium | high (high = รอผู้ใช้โอเคแผนก่อนลงมือ)
