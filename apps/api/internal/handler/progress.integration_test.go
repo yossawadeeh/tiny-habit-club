@@ -166,10 +166,9 @@ func TestHomeProgressQueriesDoNotGrowWithClubs(t *testing.T) {
 	}
 	oneN, oneClubs := home(one)
 	threeN, threeClubs := home(three)
-	// ListForUser still summarizes each club with its own queries (task 008's
-	// choice, batching tracked in task 029); the progress part adds none.
-	const summaryQueriesPerClub = 4
-	if threeN-oneN != 2*summaryQueriesPerClub {
+	// ListForUser summarizes every club in one batch (task 029) and the
+	// progress part adds none: the count does not grow with clubs.
+	if threeN != oneN {
 		t.Fatalf("queries per extra club: 1 club = %d, 3 clubs = %d", oneN, threeN)
 	}
 	if len(oneClubs) != 1 || len(threeClubs) != 3 {
