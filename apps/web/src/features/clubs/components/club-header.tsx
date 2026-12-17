@@ -34,6 +34,9 @@ export function ClubHeader({ club, greeting, checkIn }: ClubHeaderProps) {
           <h1 className="m-0 text-[28px] font-extrabold tracking-tight md:text-[38px]">
             {club.emoji} {club.name}
           </h1>
+          {club.description ? (
+            <p className="m-0 font-bold break-words text-ink-strong italic">“{club.description}”</p>
+          ) : null}
           <div className="flex flex-wrap gap-1.5 text-[13px]">
             <span className={chip}>🎯 {goalLabel(club.goal)}</span>
             <span className={chip}>
@@ -69,9 +72,6 @@ export function ClubHeader({ club, greeting, checkIn }: ClubHeaderProps) {
           )}
         </div>
       </div>
-      {club.description ? (
-        <p className="m-0 leading-relaxed text-ink-strong">{club.description}</p>
-      ) : null}
       {club.pendingGoal ? <PendingGoalBanner pending={club.pendingGoal} /> : null}
     </div>
   );
