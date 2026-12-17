@@ -195,7 +195,7 @@ func (goneGoals) ReplacePendingGoal(context.Context, uint, time.Time, *models.Cl
 func TestWritesThatLoseTheRaceWithDeleteAreClubNotFound(t *testing.T) {
 	e := newMembershipEnv(t)
 	ctx := context.Background()
-	checkIns := usecase.NewCheckInUsecase(testConfig(t), e.clubs, goneCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
+	checkIns := usecase.NewCheckInUsecase(testConfig(t), e.clubs, goneCheckIns{e.checkIns}, newFakeActivities(e.checkIns, e.clubs), e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
 	_, _, err := checkIns.Create(ctx, e.ownerID, e.clubID, usecase.CreateCheckInInput{})
 	wantAppError(t, err, usecase.ErrClubNotFound)
 

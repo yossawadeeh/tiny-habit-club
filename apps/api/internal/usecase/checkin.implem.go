@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,28 +36,45 @@ var (
 const CheckInPhotoURLTTL = 60 * time.Second
 
 type checkInUsecase struct {
-	clubs    repository.ClubRepository
-	checkIns repository.CheckInRepository
-	files    repository.FileRepository
-	storage  storage.Storage
-	clock    utils.Clock
-	cfg      *config.Config
-	log      *zap.Logger
-	stream   *ClubEventLog
+	clubs      repository.ClubRepository
+	checkIns   repository.CheckInRepository
+	activities repository.ActivityRepository
+	files      repository.FileRepository
+	storage    storage.Storage
+	clock      utils.Clock
+	cfg        *config.Config
+	log        *zap.Logger
+	stream     *ClubEventLog
 }
 
 // NewCheckInUsecase returns the CheckInUsecase. Every change is logged to the
-// club's stream in its own transaction (task 020).
+// club's stream (task 020) and its activity feed (task 021) in its own
+// transaction.
 func NewCheckInUsecase(cfg *config.Config, clubs repository.ClubRepository, checkIns repository.CheckInRepository,
-	files repository.FileRepository, st storage.Storage, clock utils.Clock, log *zap.Logger, stream *ClubEventLog) CheckInUsecase {
-	return &checkInUsecase{clubs: clubs, checkIns: checkIns, files: files, storage: st, clock: clock, cfg: cfg, log: log, stream: stream}
+	activities repository.ActivityRepository, files repository.FileRepository, st storage.Storage, clock utils.Clock,
+	log *zap.Logger, stream *ClubEventLog) CheckInUsecase {
+	return &checkInUsecase{clubs: clubs, checkIns: checkIns, activities: activities, files: files, storage: st,
+		clock: clock, cfg: cfg, log: log, stream: stream}
 }
 
 // checkInChange is the stream event of a change to c by its member.
-func checkInChange(typ string, c *models.CheckIn) *StreamChange {
-	return &StreamChange{Type: typ, ActorID: c.UserID, Fields: map[string]string{
-		"checkInId": c.PublicID, "date": c.CheckDate.Format(dateLayout),
-	}}
+// activityID is the check-in's feed item (0 = none), so the feed can add,
+// update or remove it in place without a duplicate (task 021).
+func checkInChange(typ string, c *models.CheckIn, activityID uint) *StreamChange {
+	fields := map[string]string{"checkInId": c.PublicID, "date": c.CheckDate.Format(dateLayout)}
+	if activityID != 0 {
+		fields["activityId"] = strconv.FormatUint(uint64(activityID), 10)
+	}
+	return &StreamChange{Type: typ, ActorID: c.UserID, Fields: fields}
+}
+
+// checkInActivityID is the check-in's feed item, 0 if it has none.
+func (u *checkInUsecase) checkInActivityID(ctx context.Context, checkInID uint) (uint, error) {
+	id, err := u.activities.CheckInActivityID(ctx, checkInID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // mapStreamErr: CLUB_NOT_FOUND if the club was deleted while the change
@@ -145,7 +163,12 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 		if c, created, err = u.checkIns.CreateOnce(ctx, row); err != nil || !created {
 			return nil, err
 		}
-		return checkInChange(models.StreamCheckInCreated, c), nil
+		// The feed item, backdated or not (US-9.1 AC1, US-6.2 AC3).
+		a := &models.Activity{ClubID: c.ClubID, ActorID: c.UserID, Type: models.ActivityCheckIn, CheckInID: &c.ID, CreatedAt: c.CreatedAt}
+		if err := u.activities.Create(ctx, a); err != nil {
+			return nil, err
+		}
+		return checkInChange(models.StreamCheckInCreated, c, a.ID), nil
 	})
 	if errors.Is(err, repository.ErrDuplicate) || // the file was attached elsewhere meanwhile
 		errors.Is(err, repository.ErrFileGone) { // or swept as an unused upload (task 032)
@@ -202,7 +225,12 @@ func (u *checkInUsecase) EditMessage(ctx context.Context, userID uint, clubPubli
 		if err := u.checkIns.UpdateMessage(ctx, c.ID, msg, now); err != nil {
 			return nil, err
 		}
-		return checkInChange(models.StreamCheckInUpdated, c), nil
+		// Same feed item, no new one (US-6.1 AC1.4).
+		activityID, err := u.checkInActivityID(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		return checkInChange(models.StreamCheckInUpdated, c, activityID), nil
 	})
 	if err != nil {
 		return nil, mapStreamErr(err)
@@ -223,12 +251,20 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 		return ErrCheckInCancelClosed
 	}
 	// The photo object is queued in the same transaction (task 032), and so
-	// is the stream event (task 020).
+	// are the stream event (task 020) and removing the feed item, which leaves
+	// no trace of the cancel (task 021, US-6.3 AC2).
 	err = u.stream.Record(ctx, c.ClubID, func(ctx context.Context) (*StreamChange, error) {
+		activityID, err := u.activities.DeleteForCheckIn(ctx, c.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			activityID, err = 0, nil
+		}
+		if err != nil {
+			return nil, err
+		}
 		if err := u.checkIns.Delete(ctx, c, u.clock.Now()); err != nil {
 			return nil, err
 		}
-		return checkInChange(models.StreamCheckInDeleted, c), nil
+		return checkInChange(models.StreamCheckInDeleted, c, activityID), nil
 	})
 	if err != nil {
 		return mapStreamErr(err)

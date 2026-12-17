@@ -87,7 +87,9 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	progress := usecase.NewProgressUsecase(cfg, clubs, repository.NewProgressRepository(db), st, clock)
 	routers.RegisterClubRoutes(r, handler.NewClubHandler(usecase.NewClubUsecase(cfg, clubs, limits, clock), progress), requireAuth, middlewares.NewOptionalAuth(auth))
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
-	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), files, st, clock, zap.NewNop(), eventLog)), requireAuth)
+	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), repository.NewActivityRepository(db), files, st, clock, zap.NewNop(), eventLog)), requireAuth)
+	routers.RegisterActivityRoutes(r, handler.NewActivityHandler(usecase.NewActivityUsecase(cfg, clubs,
+		repository.NewActivityRepository(db), st, clock)), requireAuth)
 	routers.RegisterClubStreamRoutes(r, handler.NewClubStreamHandler(usecase.NewClubStreamUsecase(cfg, clubs, streamLog, hub, auth, clock, zap.NewNop()), clock), requireAuth)
 	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
 		repository.NewMembershipRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)

@@ -38,7 +38,7 @@ func newCheckInEnv(t *testing.T) *checkInEnv {
 	cfg := testConfig(t)
 	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
 	e.files = newFakeFiles(e.checkIns)
-	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
+	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, newFakeActivities(e.checkIns, e.clubs), e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
 	e.fileUC = usecase.NewFileUsecase(cfg, e.files, newFakeRateLimits(), e.storage, e.clock, zap.NewNop())
 	return e
 }

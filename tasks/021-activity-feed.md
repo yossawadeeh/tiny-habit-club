@@ -5,7 +5,7 @@ feature: live-activity
 kind: story
 covers: []
 touches: ["US-9.1 AC1 ส่วน Check-in, AC2, AC3 (เหตุการณ์อื่นอยู่ 022)"]
-status: todo
+status: in-progress
 week: 5
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
