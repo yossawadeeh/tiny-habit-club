@@ -20,6 +20,13 @@ describe("buttonVariants", () => {
     expect(heights(cn(buttonVariants({ size })))).toEqual([height]);
   });
 
+  it.each(["sm", "md", "lg"] as const)(
+    "size %s has one height class without wrapping in cn (Link className={buttonVariants(...)})",
+    (size) => {
+      expect(heights(buttonVariants({ size }))).toHaveLength(1);
+    },
+  );
+
   it("lets a caller's height win without !", () => {
     expect(heights(cn(buttonVariants({ size: "lg" }), "min-h-[58px]"))).toEqual(["min-h-[58px]"]);
   });

@@ -3,7 +3,7 @@ id: 030
 title: ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch`
 feature: ui-polish
 kind: fix
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low
@@ -52,3 +52,5 @@ prd: ["7.2 Responsive"]
 **รอคุณยืนยัน**
 
 - ปุ่ม `size="md"` (ค่าเริ่มต้น เกือบทุกปุ่มในแอป) สูงขึ้นจาก 44px เป็น 48px และ `lg` เป็น 56px ตามที่ `button.tsx` ตั้งไว้ตั้งแต่แรก ยังไม่ได้ดูในเบราว์เซอร์ · **ลองเอง:** `pnpm dev:web` แล้วดูหน้า Login/Signup, Home, หน้า Club (ปุ่ม Check-in) และ Landing (ปุ่ม CTA 58px) ว่ายังตาม Look D · ปุ่ม `sm` ใน Dialog และ Landing header ยัง 44px
+
+- **ตรวจแบบอิสระ (Sonnet medium, ศ. 18 ธ.ค. 2569):** SHOULD-FIX แก้แล้ว: `buttonVariants` ผ่าน `cn` ในตัวเอง ที่ใช้ `className={buttonVariants(...)}` ตรง ๆ (join-club, club-card, app-layout ฯลฯ) จึงได้ขนาด md/lg ถูกต้องด้วย พร้อม Test ที่ไม่ห่อ `cn` · NIT ไม่ต้องแก้ (ทุกขนาด ≥ 44px, การ merge spacing อื่นถูกต้อง)
