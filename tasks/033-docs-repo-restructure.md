@@ -23,7 +23,7 @@ prd: []
 - [x] ตารางการตัดสินใจหลัง v1.0 ย้ายจากหัว PRD ไป `product/decision-history.md` ครบทุกแถว
 - [x] เนื้อหาของ Handoff ที่ยังใช้ (จุดตรวจรายสัปดาห์, จุดเสี่ยง, DoD) อยู่ที่ `how-we-work/definition-of-done.md` ตัว Handoff และ p-review ย้ายไป `archive/`
 - [x] เปลี่ยน `issues/` เป็น `tasks/` และคำว่า Issue เป็น Task ทั้งระบบ (CLAUDE.md, docs, PRD, Task ทุกไฟล์, comment ในโค้ด และ memory)
-- [x] ทุก Task มี `feature:` กับ `kind:` และมีบอร์ดภาพรวม Feature → Story ที่ `tasks/board.md` (ทำใน Task 034) (ทีมใช้คำว่า Feature ไม่ใช้ Epic ไม่มีไฟล์แยกต่อ Feature)
+- [x] ทุก Task มี `feature:` กับ `kind:` และมีบอร์ดภาพรวม Feature → Story ที่ `tasks/board.md` (ทำใน Task 036) (ทีมใช้คำว่า Feature ไม่ใช้ Epic ไม่มีไฟล์แยกต่อ Feature)
 - [x] ลิงก์และ path เดิมทุกที่ (CLAUDE.md, Task, ADR, โค้ด Web, Mockup ที่ลิงก์หากัน) ชี้ไปที่ใหม่ ไม่มีลิงก์ Markdown เสีย
 - [x] โน้ตส่วนตัวอยู่ที่ `notes/` และอยู่ใน `.gitignore`
 

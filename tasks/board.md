@@ -84,4 +84,4 @@
 - ✅ [018](018-client-web-env-base-url.md) VITE_API_BASE_URL ค่าว่างต้องใช้ /api (env และโค้ด) — done
 - ⬜ [032](032-storage-orphan-cleanup.md) ลบรูปใน Storage ให้ไม่ตกค้าง (Outbox ของการลบ + Job เก็บกวาด Object ที่ไม่มีแถว files) — todo
 - 🟡 [033](033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — review
-- 🟡 [034](034-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — review
+- 🟡 [036](036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — review

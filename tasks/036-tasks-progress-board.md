@@ -1,5 +1,5 @@
 ---
-id: 034
+id: 036
 title: บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ
 feature: infrastructure
 kind: chore

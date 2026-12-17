@@ -41,7 +41,7 @@ pnpm tasks:board:check    # ตรวจว่าไฟล์ตรงกับ�
 
 - `NNN` เป็นเลขเรียงต่อกันไปเรื่อย ๆ ห้ามใช้ซ้ำ แม้ Task เดิมจะถูกยกเลิกไปแล้ว
 - `<module>` ใช้ชื่อเดียวกับที่ใช้ใน Branch และ Commit
-- Task ใหม่ให้ใช้ชื่อ Feature เป็น `<module>` (เช่น `034-live-activity-sse-stream.md`) ส่วน Task เก่าที่ใช้ `infra` / `client` / `checkin` ไม่เปลี่ยนชื่อ เพราะผูกกับ Branch และ Commit ที่ Merge ไปแล้ว
+- Task ใหม่ให้ใช้ชื่อ Feature เป็น `<module>` (เช่น `037-live-activity-sse-stream.md`) ส่วน Task เก่าที่ใช้ `infra` / `client` / `checkin` ไม่เปลี่ยนชื่อ เพราะผูกกับ Branch และ Commit ที่ Merge ไปแล้ว
 - เลข 020–023 ไม่มีไฟล์ แต่ PRD อ้างถึงใน [C #36], [C #37], [C #40] (งาน F5 ส่วน Real-time, F8 และ F9) ตอนแตก Task ของ F8/F9 ให้ใช้เลขใหม่ และแก้ที่อ้างใน PRD ให้ตรง
 
 ## สถานะ
