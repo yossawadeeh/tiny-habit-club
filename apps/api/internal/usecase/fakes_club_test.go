@@ -18,6 +18,9 @@ type fakeClubs struct {
 	clubs   map[uint]*models.Club
 	members []*models.ClubMember
 	goals   []*models.ClubGoal
+	// afterInviteLookup, when set, runs once FindByInviteToken has returned a
+	// club, to let a test change the club before the usecase calls Join.
+	afterInviteLookup func()
 }
 
 func newFakeClubs() *fakeClubs { return &fakeClubs{clubs: map[uint]*models.Club{}} }
@@ -140,6 +143,14 @@ func (f *fakeClubs) addMemberAt(clubID, userID uint, at time.Time) {
 }
 
 func (f *fakeClubs) FindByInviteToken(_ context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {
+	s, err := f.findByInviteToken(token, today)
+	if err == nil && f.afterInviteLookup != nil {
+		f.afterInviteLookup()
+	}
+	return s, err
+}
+
+func (f *fakeClubs) findByInviteToken(token string, today time.Time) (*composeModel.ClubSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, c := range f.clubs {
@@ -162,10 +173,10 @@ func (f *fakeClubs) IsActiveMember(_ context.Context, clubID, userID uint) (bool
 	return false, nil
 }
 
-func (f *fakeClubs) Join(_ context.Context, clubID, userID uint, at time.Time, maxMembers, maxClubs int) error {
+func (f *fakeClubs) Join(_ context.Context, clubID, userID uint, inviteToken string, at time.Time, maxMembers, maxClubs int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, ok := f.clubs[clubID]; !ok {
+	if c, ok := f.clubs[clubID]; !ok || c.InviteToken != inviteToken {
 		return repository.ErrNotFound
 	}
 	count := 0

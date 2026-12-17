@@ -231,7 +231,7 @@ func (u *clubUsecase) Join(ctx context.Context, userID uint, token string) (*com
 	if err != nil {
 		return nil, err
 	}
-	err = u.clubs.Join(ctx, club.Club.ID, userID, u.clock.Now(), constants.MaxMembersPerClub, constants.MaxClubsPerUser)
+	err = u.clubs.Join(ctx, club.Club.ID, userID, token, u.clock.Now(), constants.MaxMembersPerClub, constants.MaxClubsPerUser)
 	switch {
 	case err == nil, errors.Is(err, repository.ErrAlreadyMember):
 		return u.Get(ctx, userID, club.Club.PublicID)
