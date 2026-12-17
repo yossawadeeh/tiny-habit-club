@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 29 | 0 | 9 |
+| Task | 29 | 0 | 19 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -60,20 +60,24 @@
 
 ## F10 · Group Chat (WebSocket) — ⬜ todo
 
-- ⬜ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — todo · ยังไม่มี Task
+- ⬜ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — todo · [039](../../tasks/039-group-chat-ws-connection.md) todo, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
 
 ## F11 · Online Presence (WebSocket) — ⬜ todo
 
-- ⬜ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — todo · ยังไม่มี Task
+- ⬜ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — todo · [042](../../tasks/042-online-presence.md) todo
 
 ## F12 · Admin Password Reset — ⬜ todo
 
-- ⬜ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — todo · ยังไม่มี Task
+- ⬜ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — todo · [043](../../tasks/043-admin-password-reset.md) todo
 
 ## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
 - ⬜ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — todo
+- ⬜ [044](../../tasks/044-ui-polish-ui-states.md) UI States ครบทุกหน้า (Skeleton, Empty, Toast, Error) ตาม PRD 6.2 — todo
+- ⬜ [045](../../tasks/045-ui-polish-responsive.md) Responsive ที่ 360 / 390 / 768 / 1280 px ทุกหน้า ตาม PRD 7.2 — todo
+- ⬜ [046](../../tasks/046-ui-polish-motion-must.md) Animation M1–M3 (Check-in สำเร็จ, Activity ใหม่, สถานะวันนี้) และโหมดลดการเคลื่อนไหว — todo
+- ⬜ [047](../../tasks/047-ui-polish-motion-should.md) Animation M4–M7 (ถึงเป้า, Reaction, Chat/Presence, เมนู/Dialog/Toast) — todo
 
 ## Infrastructure — 🟡 in progress
 
@@ -85,3 +89,4 @@
 - ⬜ [032](../../tasks/032-storage-orphan-cleanup.md) ลบรูปใน Storage ให้ไม่ตกค้าง (Outbox ของการลบ + Job เก็บกวาด Object ที่ไม่มีแถว files) — todo
 - ✅ [033](../../tasks/033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — done
 - ✅ [036](../../tasks/036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — done
+- ⬜ [048](../../tasks/048-infra-deploy.md) Deploy Production (Domain, HTTPS, Proxy รองรับ SSE และ WebSocket) — todo

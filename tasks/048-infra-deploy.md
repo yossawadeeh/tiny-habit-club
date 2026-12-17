@@ -1,0 +1,31 @@
+---
+id: 048
+title: Deploy Production (Domain, HTTPS, Proxy รองรับ SSE และ WebSocket)
+feature: infrastructure
+kind: chore
+status: todo
+week: 6
+estimate: 1d
+risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
+depends_on: [020, 039]
+branch: chore/infra-deploy
+prd: [Q4, PRD-7, PRD-12]
+---
+
+## เป้าหมาย
+
+แอปเปิดใช้จริงผ่าน HTTPS บน Domain โดย Real-time ทำงานผ่าน Proxy ได้
+
+## Scope
+
+- [ ] **ถามผู้ใช้ก่อน (PRD Q4):** Deploy ที่ไหน มี Domain หรือไม่ แล้วเขียน ADR ใหม่ และปิด Q4 ใน PRD
+- [ ] Build: Web (static) + API (Go binary / image) + Postgres + S3 (AWS S3 ตาม ADR 0002)
+- [ ] Proxy: HTTPS, ไม่ buffer SSE, timeout ยาวกว่า Heartbeat, ผ่าน `Upgrade` ของ WebSocket
+- [ ] Migration ตอน Deploy, ตัวแปร env ของ prod, cookie `Secure`
+- [ ] Smoke test บน prod: สมัคร → สร้าง Club → เพื่อนเข้า → Check-in พร้อมรูป → อีกฝั่งเห็นสด → Chat
+
+## Acceptance Criteria
+
+- [ ] Smoke test ผ่านบน prod · SSE และ WebSocket ไม่หลุดเองเมื่อเปิดค้าง 5 นาที
+
+## Notes
