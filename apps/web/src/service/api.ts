@@ -10,7 +10,9 @@ export function resolveBaseURL(value: string | undefined): string {
   return trimmed === "" ? "/api" : trimmed;
 }
 
-const baseURL = resolveBaseURL(import.meta.env.VITE_API_BASE_URL);
+/** Base URL of the API ("/api" unless VITE_API_BASE_URL says otherwise). */
+export const apiBaseURL = resolveBaseURL(import.meta.env.VITE_API_BASE_URL);
+const baseURL = apiBaseURL;
 
 /**
  * Shared singleton axios instance — the only place the app touches the
@@ -39,7 +41,8 @@ declare module "axios" {
 // through this same interceptor.
 let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshSession(): Promise<boolean> {
+/** Renews the access token with the refresh cookie; false when the session is dead. */
+export async function refreshSession(): Promise<boolean> {
   refreshPromise ??= axios
     // Backend refresh endpoint: POST /api/auth/refresh (task 005).
     .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
@@ -55,7 +58,7 @@ const PUBLIC_PATHS = ["/", "/login", "/register"];
 // A 401 from these means "wrong credentials" or "no session", not "access token expired".
 const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 
-function onSessionExpired(): void {
+export function onSessionExpired(): void {
   // Session is dead (refresh failed): go to login and come back afterwards (US-1.2 AC5).
   const { pathname, search } = window.location;
   if (PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/join/")) return;

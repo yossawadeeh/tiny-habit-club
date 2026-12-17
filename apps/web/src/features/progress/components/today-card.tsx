@@ -36,7 +36,10 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
       </h2>
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-[60px] leading-none font-extrabold tracking-tight">
+          <span
+            data-testid="today-checked-in-count"
+            className="text-[60px] leading-none font-extrabold tracking-tight"
+          >
             {done}/{total} <span className="text-[22px] font-bold">คน</span>
           </span>
           <span className="text-sm text-warn-ink">ทำแล้ววันนี้</span>
