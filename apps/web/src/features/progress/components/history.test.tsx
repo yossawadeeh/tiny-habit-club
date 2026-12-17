@@ -501,7 +501,7 @@ describe("a friend's calendar ([C #34])", () => {
   });
 });
 
-describe("what a check-in said on a tapped day ([C #50])", () => {
+describe("what a check-in said on a tapped day ([C #50], [C #51])", () => {
   function withCheckIns(who: MemberSummary): MemberHistory {
     const base = november(who);
     return {
@@ -540,42 +540,69 @@ describe("what a check-in said on a tapped day ([C #50])", () => {
     return { dialog, user };
   }
 
-  it("shows a friend's message and photo for the day", async () => {
+  it("opens a friend's day with a message and photo as a popup over their calendar", async () => {
     const { dialog, user } = await openFriend();
-    await user.click(within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
-    const detail = within(dialog).getByRole("group", { name: "รายละเอียด อ. 24 พ.ย. 2569" });
-    expect(within(detail).getByRole("status").textContent).not.toContain("วิ่ง");
-    expect(detail.textContent).toContain("“วิ่ง 5 กม. 🏃”");
-    expect(detail.textContent).toContain("แก้ไขแล้ว");
-    const photo = within(detail).getByRole("img", { name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569" });
+    const day = within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" });
+    await user.click(day);
+    const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
+    expect(popup.textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
+    expect(popup.textContent).toContain("“วิ่ง 5 กม. 🏃”");
+    expect(popup.textContent).toContain("แก้ไขแล้ว");
+    const photo = within(popup).getByRole("img", { name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569" });
     expect(photo.getAttribute("src")).toContain("ci-2026-11-24");
+    // The box under the calendar doesn't grow with it.
+    expect(within(dialog).queryByRole("group", { name: /รายละเอียด/u })).toBeNull();
 
     fireEvent.error(photo);
     expect(
-      within(detail).getByRole("img", {
+      within(popup).getByRole("img", {
         name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569 (โหลดรูปไม่ได้)",
       }),
     ).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "อ. 24 พ.ย. 2569" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "📅 ปฏิทินของต้น" })).toBeTruthy();
+    expect(document.activeElement).toBe(day);
   });
 
-  it("shows the message of a backdated day", async () => {
+  it("opens a backdated day with a message as a popup too", async () => {
     const { dialog, user } = await openFriend();
     await user.click(
       within(dialog).getByRole("button", { name: "จ. 23 พ.ย. 2569 Check-in ย้อนหลัง" }),
     );
-    const detail = within(dialog).getByRole("group", { name: "รายละเอียด จ. 23 พ.ย. 2569" });
-    expect(detail.textContent).toContain("“ลืมกดเมื่อวาน”");
-    expect(detail.textContent).not.toContain("แก้ไขแล้ว");
-    expect(within(detail).queryByRole("img")).toBeNull();
+    const popup = await screen.findByRole("dialog", { name: "จ. 23 พ.ย. 2569" });
+    expect(popup.textContent).toContain("“ลืมกดเมื่อวาน”");
+    expect(popup.textContent).not.toContain("แก้ไขแล้ว");
+    expect(within(popup).queryByRole("img")).toBeNull();
+
+    await user.click(within(popup).getByRole("button", { name: "ปิด" }));
+    expect(screen.queryByRole("dialog", { name: "จ. 23 พ.ย. 2569" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "📅 ปฏิทินของต้น" })).toBeTruthy();
   });
 
-  it("shows neither when the check-in has no message or photo", async () => {
+  it("keeps the small box for a check-in with no message or photo", async () => {
     const { calendar } = await renderMyCalendar();
     const user = userEvent.setup();
     await user.click(within(calendar).getByRole("button", { name: "จ. 2 พ.ย. 2569 Check-in แล้ว" }));
     const detail = within(calendar).getByRole("group", { name: "รายละเอียด จ. 2 พ.ย. 2569" });
-    expect(detail.textContent).not.toContain("“");
-    expect(within(detail).queryByRole("img")).toBeNull();
+    expect(detail.textContent).toContain("✅ Check-in เมื่อ");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers ยกเลิก in the popup for my yesterday with a photo", async () => {
+    const { calendar, onCancelCheckIn } = await renderMyCalendar(withCheckIns(mind));
+    const user = userEvent.setup();
+    await user.click(
+      within(calendar).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }),
+    );
+    const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
+    expect(
+      within(popup).getByRole("img", { name: "รูป Check-in ของฉัน อ. 24 พ.ย. 2569" }),
+    ).toBeTruthy();
+    await user.click(within(popup).getByRole("button", { name: "ยกเลิก" }));
+    expect(onCancelCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "ci-2026-11-24" }));
+    expect(screen.queryByRole("dialog", { name: "อ. 24 พ.ย. 2569" })).toBeNull();
   });
 });
 
