@@ -52,7 +52,7 @@ describe("ClubHeader", () => {
       pendingGoal: { type: "daily" as const, target: 1, effectiveFrom: "2026-11-29" },
     };
     renderWithProviders(<ClubHeader club={pending} />);
-    expect(screen.queryByRole("link", { name: "⚙️ ตั้งค่า Club" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "ตั้งค่า Club" })).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("☀️ ทุกวัน");
   });
 });

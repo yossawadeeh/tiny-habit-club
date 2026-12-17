@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { Dialog } from "@/components/dialog";
 import { cn } from "@/lib/utils";
@@ -94,8 +94,11 @@ export function HistoryCalendar({
 
   // The "✅ ทำแล้ว" chip asks for today's popup: go to this month, pick today.
   const { today } = history;
+  // A remount (reload after an error) must not reopen an old request.
+  const handled = useRef(openToday);
   useEffect(() => {
-    if (openToday === 0) return;
+    if (openToday === handled.current) return;
+    handled.current = openToday;
     setSelected(today);
     if (month !== lastMonth) onMonthChange(lastMonth);
     // Only a new request opens it, not a refetch: deps are just the request.

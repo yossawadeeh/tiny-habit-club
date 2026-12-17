@@ -5,6 +5,7 @@ import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
 import { makeApiError } from "@/service/api-error";
+import { ClubHeader } from "./club-header";
 import { InviteLinkCard } from "./invite-link-card";
 import { JoinClub } from "./join-club";
 import * as clubsApi from "../api/clubs-api";
@@ -162,5 +163,24 @@ describe("invite link card", () => {
     await user.click(screen.getByRole("button", { name: "ยืนยันรีเซ็ต" }));
     expect(await screen.findByText("รีเซ็ตลิงก์แล้ว ลิงก์เดิมใช้ไม่ได้แล้ว")).toBeTruthy();
     expect(vi.mocked(clubsApi.resetInvite).mock.calls[0]?.[0]).toBe("c1");
+  });
+});
+
+describe("club header (Look D club.dc.html)", () => {
+  it("shows the greeting, goal and member chips, and copies the invite link from 🔗", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ClubHeader
+        club={{ ...club, role: "owner" }}
+        greeting="สวัสดีวันพุธ มายด์ 👋 · พ. 25 พ.ย. 2569"
+        checkIn={<button type="button">✓ Check-in วันนี้</button>}
+      />,
+    );
+    expect(screen.getByText("สวัสดีวันพุธ มายด์ 👋 · พ. 25 พ.ย. 2569")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "✓ Check-in วันนี้" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ตั้งค่า Club" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "คัดลอก Invite Link" }));
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/join/tok123`);
+    expect(await screen.findByText("คัดลอกลิงก์แล้ว")).toBeTruthy();
   });
 });

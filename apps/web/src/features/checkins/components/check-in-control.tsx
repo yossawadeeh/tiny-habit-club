@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { formatThaiTime } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
@@ -35,14 +35,26 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
   const close = useCallback(() => {
     setOpen(null);
   }, []);
+  // Cancelling today (from the calendar popup) removes the chip that had
+  // focus: hand it to the new "✓ Check-in วันนี้" button instead of the page.
+  const checkInButton = useRef<HTMLButtonElement>(null);
+  const had = useRef(checkIn !== null);
+  useEffect(() => {
+    if (had.current && checkIn === null) {
+      const active = document.activeElement;
+      if (!active || active === document.body) checkInButton.current?.focus();
+    }
+    had.current = checkIn !== null;
+  }, [checkIn]);
 
   return (
     <>
       {checkIn && onOpen ? (
         <button
           type="button"
+          aria-haspopup="dialog"
           onClick={onOpen}
-          className="inline-flex min-h-touch items-center gap-1.5 self-start rounded-full bg-success-soft px-4 text-sm font-bold text-success-ink hover:bg-success-soft/70"
+          className="inline-flex min-h-12 items-center gap-1.5 self-start rounded-full bg-success-soft px-4 text-sm font-bold text-success-ink hover:bg-success-soft/70"
         >
           ✅ ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
           <span aria-hidden="true" className="text-base">
@@ -104,6 +116,7 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
         </div>
       ) : (
         <Button
+          ref={checkInButton}
           size="lg"
           block={block}
           onClick={() => {
