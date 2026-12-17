@@ -1,5 +1,6 @@
 import type { InfiniteData } from "@tanstack/react-query";
-import type { Activity, ActivityPage } from "../api/activity-api";
+import type { Activity, ActivityPage, ReactionGroup, ReactionMember } from "../api/activity-api";
+import { REACTION_EMOJIS } from "./reactions";
 
 /** The feed's cached pages (useActivityFeed). */
 export type Feed = InfiniteData<ActivityPage>;
@@ -57,6 +58,66 @@ export function removeActivity(data: Feed | undefined, id: string): Feed | undef
   return withPage(data, where.page, (items) => items.filter((a) => a.id !== id));
 }
 
+/**
+ * Takes a check-in's item and the reaction items about the check-in out of
+ * the feed: cancelling it takes its reactions with it (E10, US-6.3 AC2).
+ * itemId is the check-in's item (the stream event's activityId), if known.
+ */
+export function removeCheckInActivities(
+  data: Feed | undefined,
+  itemId: string | undefined,
+  checkInId: string,
+): Feed | undefined {
+  if (!data) return data;
+  const gone = (a: Activity) =>
+    a.id === itemId ||
+    a.checkIn?.id === checkInId ||
+    (a.type === "reaction" && a.reaction?.checkInId === checkInId);
+  if (!data.pages.some((p) => p.items.some(gone))) return data;
+  return {
+    ...data,
+    pages: data.pages.map((p) => ({ ...p, items: p.items.filter((a) => !gone(a)) })),
+  };
+}
+
+/**
+ * My reaction to a check-in as the screen shows it before the server answers:
+ * mine leaves the group of my old emoji (a group that empties goes) and joins
+ * the new one (null = taken back). Groups stay in the order 🔥 👏 💪 ❤️ 🎉.
+ * The server's answer replaces this when it arrives.
+ */
+export function applyMyReaction(
+  data: Feed | undefined,
+  checkInId: string,
+  emoji: string | null,
+  me: ReactionMember,
+): Feed | undefined {
+  if (!data) return data;
+  const change = (a: Activity): Activity => {
+    if (a.checkIn?.id !== checkInId) return a;
+    const groups: ReactionGroup[] = a.reactions
+      .map((g) => ({ ...g, members: g.members.filter((m) => !m.isMe && m.id !== me.id) }))
+      .filter((g) => g.members.length > 0);
+    if (emoji !== null) {
+      const at = groups.findIndex((g) => g.emoji === emoji);
+      const mine = { ...me, isMe: true };
+      if (at >= 0) {
+        groups[at] = { ...groups[at], members: [...groups[at].members, mine] };
+      } else {
+        groups.push({ emoji, count: 1, members: [mine] });
+      }
+    }
+    const order = (e: string) => REACTION_EMOJIS.indexOf(e as (typeof REACTION_EMOJIS)[number]);
+    groups.sort((x, y) => order(x.emoji) - order(y.emoji));
+    return {
+      ...a,
+      reactions: groups.map((g) => ({ ...g, count: g.members.length })),
+      myReaction: emoji,
+    };
+  };
+  return { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map(change) })) };
+}
+
 function locate(data: Feed, id: string): { page: number } | undefined {
   const page = data.pages.findIndex((p) => p.items.some((a) => a.id === id));
   return page >= 0 ? { page } : undefined;
@@ -69,8 +130,17 @@ function withPage(data: Feed, index: number, change: (items: Activity[]) => Acti
   };
 }
 
-/** The activityId of a checkin.* or club.updated stream event (tasks 021, 022), if it has one. */
+/** A string field of a stream event's data (an id), if it has one. */
+export function streamIdOf(data: unknown, field: string): string | undefined {
+  if (typeof data !== "object" || data === null || !(field in data)) return undefined;
+  const value = (data as Record<string, unknown>)[field];
+  return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * The activityId of a stream event (tasks 021, 022, 023), if it has one: the
+ * item of a checkin.*, club.updated or reaction.* event.
+ */
 export function activityIdOf(data: unknown): string | undefined {
-  if (typeof data !== "object" || data === null || !("activityId" in data)) return undefined;
-  return typeof data.activityId === "string" ? data.activityId : undefined;
+  return streamIdOf(data, "activityId");
 }

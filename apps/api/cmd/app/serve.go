@@ -51,6 +51,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewStorageDeletionRepository,
 					repository.NewClubStreamEventRepository,
 					repository.NewActivityRepository,
+					repository.NewReactionRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
@@ -67,6 +68,7 @@ func newServeCmd() *cobra.Command {
 					usecase.NewClubEventLog,
 					usecase.NewClubStreamUsecase,
 					usecase.NewActivityUsecase,
+					usecase.NewReactionUsecase,
 					func(u usecase.AuthUsecase) usecase.SessionChecker { return u },
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
@@ -84,6 +86,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewMembershipHandler,
 					handler.NewClubStreamHandler,
 					handler.NewActivityHandler,
+					handler.NewReactionHandler,
 				),
 				fx.Invoke(
 
@@ -98,6 +101,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterMembershipRoutes,
 					routers.RegisterClubStreamRoutes,
 					routers.RegisterActivityRoutes,
+					routers.RegisterReactionRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
 					worker.StartStorageCleanup,

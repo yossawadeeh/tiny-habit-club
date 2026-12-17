@@ -61,6 +61,15 @@ func toActivityResponse(v *usecase.ActivityView) responseForm.ActivityResponse {
 		ci := ToCheckInResponse(v.Item.CheckIn)
 		out.CheckIn = &ci
 	}
+	out.Reactions = []responseForm.ReactionGroupResponse{}
+	if v.Item.CheckIn != nil {
+		sum := toReactionSummaryResponse(&v.Reactions)
+		out.Reactions, out.MyReaction = sum.Reactions, sum.MyReaction
+	}
+	if r := v.Item.Reaction; r != nil {
+		out.Reaction = &responseForm.ActivityReactionResponse{Emoji: r.Emoji, CheckInID: r.CheckInPublicID,
+			Owner: responseForm.ReactionMemberResponse{ID: r.OwnerPublicID, DisplayName: r.OwnerName, IsMe: v.OwnerIsMe}}
+	}
 	out.ChangedFields = []string{}
 	var d models.ActivityData
 	if len(a.Data) > 0 && json.Unmarshal(a.Data, &d) == nil {

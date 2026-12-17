@@ -45,6 +45,28 @@ func (r *activityRepository) DeleteForCheckIn(ctx context.Context, checkInID uin
 	return ids[0], nil
 }
 
+func (r *activityRepository) ReactionActivityID(ctx context.Context, reactionID uint) (uint, error) {
+	a, err := r.activities.First(ctx, where("type = ? AND reaction_id = ?", models.ActivityReaction, reactionID))
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	return a.ID, nil
+}
+
+func (r *activityRepository) DeleteForReaction(ctx context.Context, reactionID uint) (uint, error) {
+	var ids []uint
+	err := r.db.Conn(ctx).
+		Raw("DELETE FROM activities WHERE type = ? AND reaction_id = ? RETURNING id", models.ActivityReaction, reactionID).
+		Scan(&ids).Error
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, ErrNotFound
+	}
+	return ids[0], nil
+}
+
 // activityRow is one row of the feed query: the item, its actor now and its
 // check-in now.
 type activityRow struct {
@@ -66,6 +88,12 @@ type activityRow struct {
 	CiFileID         *uint
 	CiEditedAt       *time.Time
 	CiCreatedAt      *time.Time
+	// A reaction item: its emoji now and the check-in reacted to, with its owner.
+	ReactionEmoji       *string
+	TargetPublicID      *string
+	TargetUserID        *uint
+	TargetOwnerPublicID *string
+	TargetOwnerName     *string
 }
 
 const activitySelect = "a.id, a.club_id, a.actor_id, a.type, a.check_in_id, a.data, a.created_at, " +
@@ -74,12 +102,19 @@ const activitySelect = "a.id, a.club_id, a.actor_id, a.type, a.check_in_id, a.da
 	"AND m.left_at IS NULL) AS actor_active, " +
 	"c.public_id AS ci_public_id, c.check_date AS ci_check_date, c.message AS ci_message, " +
 	"c.is_backdated AS ci_is_backdated, c.file_id AS ci_file_id, c.edited_at AS ci_edited_at, " +
-	"c.created_at AS ci_created_at"
+	"c.created_at AS ci_created_at, " +
+	"r.emoji AS reaction_emoji, t.public_id AS target_public_id, t.user_id AS target_user_id, " +
+	"tu.public_id AS target_owner_public_id, tu.display_name AS target_owner_name"
 
 func (r *activityRepository) query(ctx context.Context) *gormDB {
 	return r.db.Conn(ctx).Table("activities a").Select(activitySelect).
 		Joins("JOIN users u ON u.id = a.actor_id").
-		Joins("LEFT JOIN check_ins c ON c.id = a.check_in_id")
+		// A check-in item shows its check-in; a reaction item the check-in it was
+		// given to (t), the owner of that (tu) and the reaction's emoji (r).
+		Joins("LEFT JOIN check_ins c ON c.id = a.check_in_id AND a.type = ?", models.ActivityCheckIn).
+		Joins("LEFT JOIN reactions r ON r.id = a.reaction_id").
+		Joins("LEFT JOIN check_ins t ON t.id = a.check_in_id AND a.type = ?", models.ActivityReaction).
+		Joins("LEFT JOIN users tu ON tu.id = t.user_id")
 }
 
 func (r *activityRepository) List(ctx context.Context, clubID, before uint, limit int) ([]composeModel.ActivityItem, error) {
@@ -129,6 +164,11 @@ func (row *activityRow) item() composeModel.ActivityItem {
 		if row.CiCreatedAt != nil {
 			it.CheckIn.CreatedAt = *row.CiCreatedAt
 		}
+	}
+	if row.ReactionEmoji != nil && row.TargetPublicID != nil && row.TargetUserID != nil &&
+		row.TargetOwnerPublicID != nil && row.TargetOwnerName != nil {
+		it.Reaction = &composeModel.ActivityReaction{Emoji: *row.ReactionEmoji, CheckInPublicID: *row.TargetPublicID,
+			OwnerUserID: *row.TargetUserID, OwnerPublicID: *row.TargetOwnerPublicID, OwnerName: *row.TargetOwnerName}
 	}
 	return it
 }

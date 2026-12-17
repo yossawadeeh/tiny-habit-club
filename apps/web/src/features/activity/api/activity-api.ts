@@ -13,14 +13,42 @@ export interface ActivityActor {
   hasLeft: boolean;
 }
 
-/** Item types of the club's own events (task 022); "checkin" is the other kind. */
+/** A member who gave a reaction, with their current name (US-8.1 AC6). */
+export interface ReactionMember {
+  id: string;
+  displayName: string;
+  isMe: boolean;
+}
+
+/** One emoji of a check-in: how many gave it and who, in the order they reacted. */
+export interface ReactionGroup {
+  emoji: string;
+  count: number;
+  members: ReactionMember[];
+}
+
+/** The reactions of a check-in as the caller sees them; myReaction is null without one. */
+export interface ReactionSummary {
+  reactions: ReactionGroup[];
+  myReaction: string | null;
+}
+
+/** What a "reaction" item says: the actor gave `emoji` to the check-in of `owner` ("X กด 🔥 ให้ Check-in ของ Y"). */
+export interface ActivityReaction {
+  emoji: string;
+  checkInId: string;
+  owner: ReactionMember;
+}
+
+/** Item types of the club's own events (task 022); "checkin" and "reaction" are the others. */
 export type ActivityEventType =
   | "member_joined"
   | "member_left"
   | "member_removed"
   | "club_updated"
   | "goal_pending"
-  | "goal_canceled";
+  | "goal_canceled"
+  | "reaction";
 
 /** The goal a goal item is about as it was set. effectiveFrom (YYYY-MM-DD, goal_pending only) is when it starts. */
 export interface ActivityGoal {
@@ -35,8 +63,10 @@ export interface ActivityGoal {
  * editedAt, isBackdated, hasPhoto). Member items (member_joined, member_left,
  * member_removed) are about `actor`, the member who joined, left or was
  * removed. club_updated: the owner (`actor`) changed `changedFields` (name,
- * description, emoji). goal_pending / goal_canceled carry `goal`. Other types
- * (reactions, task 023) may arrive: unknown ones are not shown.
+ * description, emoji). goal_pending / goal_canceled carry `goal`. A "checkin"
+ * item has `reactions` (per emoji, with who) and `myReaction` (task 023); a
+ * "reaction" item (someone else's check-in only) has `reaction`. Other types
+ * may arrive: unknown ones are not shown.
  */
 export interface Activity {
   id: string;
@@ -46,6 +76,9 @@ export interface Activity {
   checkIn: CheckIn | null;
   changedFields: string[];
   goal: ActivityGoal | null;
+  reactions: ReactionGroup[];
+  myReaction: string | null;
+  reaction: ActivityReaction | null;
 }
 
 /** A page of 30, newest first; nextBefore is the cursor of the older page (null = none). */

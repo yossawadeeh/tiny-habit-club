@@ -7,6 +7,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<ActivityEventType>([
   "club_updated",
   "goal_pending",
   "goal_canceled",
+  "reaction",
 ]);
 
 /** An item of the club's own events (member or club change), not a check-in. */

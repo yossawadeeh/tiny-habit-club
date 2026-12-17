@@ -21,6 +21,8 @@ type fakeActivities struct {
 	checkIns *fakeCheckIns
 	clubs    *fakeClubs
 	avatars  map[uint]*string
+	// reactions, when set, gives reaction items their emoji.
+	reactions *fakeReactions
 }
 
 func newFakeActivities(checkIns *fakeCheckIns, clubs *fakeClubs) *fakeActivities {
@@ -52,6 +54,29 @@ func (f *fakeActivities) DeleteForCheckIn(_ context.Context, checkInID uint) (ui
 	defer f.mu.Unlock()
 	for i, a := range f.rows {
 		if a.Type == models.ActivityCheckIn && a.CheckInID != nil && *a.CheckInID == checkInID {
+			f.rows = append(f.rows[:i], f.rows[i+1:]...)
+			return a.ID, nil
+		}
+	}
+	return 0, repository.ErrNotFound
+}
+
+func (f *fakeActivities) ReactionActivityID(_ context.Context, reactionID uint) (uint, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, a := range f.rows {
+		if a.Type == models.ActivityReaction && a.ReactionID != nil && *a.ReactionID == reactionID {
+			return a.ID, nil
+		}
+	}
+	return 0, repository.ErrNotFound
+}
+
+func (f *fakeActivities) DeleteForReaction(_ context.Context, reactionID uint) (uint, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, a := range f.rows {
+		if a.Type == models.ActivityReaction && a.ReactionID != nil && *a.ReactionID == reactionID {
 			f.rows = append(f.rows[:i], f.rows[i+1:]...)
 			return a.ID, nil
 		}
@@ -96,12 +121,23 @@ func (f *fakeActivities) item(ctx context.Context, a models.Activity) composeMod
 	if a.CheckInID != nil {
 		f.checkIns.mu.Lock()
 		for _, c := range f.checkIns.rows {
-			if c.ID == *a.CheckInID {
-				cp := *c
+			if c.ID != *a.CheckInID {
+				continue
+			}
+			cp := *c
+			if a.Type == models.ActivityReaction {
+				it.Reaction = &composeModel.ActivityReaction{CheckInPublicID: c.PublicID, OwnerUserID: c.UserID,
+					OwnerPublicID: fmt.Sprintf("u%d", c.UserID), OwnerName: fmt.Sprintf("name%d", c.UserID)}
+			} else {
 				it.CheckIn = &cp
 			}
 		}
 		f.checkIns.mu.Unlock()
+	}
+	if it.Reaction != nil && f.reactions != nil && a.ReactionID != nil {
+		if r := f.reactions.byID(*a.ReactionID); r != nil {
+			it.Reaction.Emoji = r.Emoji
+		}
 	}
 	return it
 }

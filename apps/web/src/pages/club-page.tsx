@@ -181,7 +181,11 @@ export function ClubPage() {
             {...panelRole("club-panel-activity")}
             className={tab === "activity" ? undefined : "hidden md:block"}
           >
-            <ActivityFeed clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} />
+            <ActivityFeed
+              clubId={club.id}
+              inviteLink={inviteUrl(club.inviteToken)}
+              me={user ? { id: user.id, displayName: user.displayName } : undefined}
+            />
           </div>
           {cancelling ? (
             <CancelCheckInDialog

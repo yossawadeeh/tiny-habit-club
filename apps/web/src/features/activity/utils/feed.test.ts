@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "../api/activity-api";
-import { activityIdOf, feedItems, removeActivity, upsertActivity, type Feed } from "./feed";
+import {
+  activityIdOf,
+  applyMyReaction,
+  feedItems,
+  removeActivity,
+  removeCheckInActivities,
+  streamIdOf,
+  upsertActivity,
+  type Feed,
+} from "./feed";
 
 const item = (id: number, message: string | null = null): Activity => ({
   id: String(id),
@@ -18,6 +27,9 @@ const item = (id: number, message: string | null = null): Activity => ({
   },
   changedFields: [],
   goal: null,
+  reactions: [],
+  myReaction: null,
+  reaction: null,
 });
 
 const feed = (...pages: { ids: number[]; next: string | null }[]): Feed => ({
@@ -111,5 +123,106 @@ describe("activityIdOf", () => {
     expect(activityIdOf({ activityId: 12 })).toBeUndefined();
     expect(activityIdOf("x")).toBeUndefined();
     expect(activityIdOf(null)).toBeUndefined();
+  });
+});
+
+const me = { id: "me", displayName: "มายด์", isMe: true };
+const boss = { id: "u2", displayName: "บอส", isMe: false };
+
+const feedOf = (...items: Activity[]): Feed => ({
+  pages: [{ items, nextBefore: null }],
+  pageParams: [undefined],
+});
+
+/** Items 6 (check-in ci6, with the reactions given) and 5. */
+const withReactions = (reactions: Activity["reactions"], myReaction: string | null = null): Feed =>
+  feedOf({ ...item(6), reactions, myReaction }, item(5));
+
+/** An item about a reaction of boss to check-in `checkInId`. */
+const reactionTo = (id: number, checkInId: string, emoji = "🔥"): Activity => ({
+  ...item(id),
+  type: "reaction",
+  checkIn: null,
+  reaction: { emoji, checkInId, owner: boss },
+});
+
+const reactionsOf = (data: Feed | undefined, id = "6") =>
+  feedItems(data).find((a) => a.id === id)?.reactions;
+
+describe("applyMyReaction (the optimistic update, US-8.1 AC3)", () => {
+  it("adds my first reaction as a new group", () => {
+    const out = applyMyReaction(feed({ ids: [6, 5], next: null }), "ci6", "🔥", me);
+    expect(reactionsOf(out)).toEqual([{ emoji: "🔥", count: 1, members: [me] }]);
+    expect(feedItems(out)[0]?.myReaction).toBe("🔥");
+    expect(reactionsOf(out, "5")).toEqual([]);
+  });
+
+  it("joins a group that already has someone, keeping the emoji order", () => {
+    const data = withReactions([
+      { emoji: "🔥", count: 1, members: [boss] },
+      { emoji: "🎉", count: 1, members: [boss] },
+    ]);
+    const out = applyMyReaction(data, "ci6", "👏", me);
+    expect(reactionsOf(out)?.map((g) => [g.emoji, g.count])).toEqual([
+      ["🔥", 1],
+      ["👏", 1],
+      ["🎉", 1],
+    ]);
+    const joined = applyMyReaction(data, "ci6", "🔥", me);
+    expect(reactionsOf(joined)?.[0]).toEqual({ emoji: "🔥", count: 2, members: [boss, me] });
+  });
+
+  it("moves me from the old emoji to the new one and drops the group that empties", () => {
+    const data = withReactions([{ emoji: "🔥", count: 1, members: [me] }], "🔥");
+    const out = applyMyReaction(data, "ci6", "👏", me);
+    expect(reactionsOf(out)).toEqual([{ emoji: "👏", count: 1, members: [me] }]);
+    expect(feedItems(out)[0]?.myReaction).toBe("👏");
+  });
+
+  it("takes mine back with null and leaves the others' reactions", () => {
+    const data = withReactions(
+      [
+        { emoji: "🔥", count: 2, members: [boss, me] },
+        { emoji: "👏", count: 1, members: [boss] },
+      ],
+      "🔥",
+    );
+    const out = applyMyReaction(data, "ci6", null, me);
+    expect(reactionsOf(out)).toEqual([
+      { emoji: "🔥", count: 1, members: [boss] },
+      { emoji: "👏", count: 1, members: [boss] },
+    ]);
+    expect(feedItems(out)[0]?.myReaction).toBeNull();
+  });
+
+  it("changes nothing for a check-in that is not loaded", () => {
+    const data = feed({ ids: [6, 5], next: null });
+    expect(applyMyReaction(data, "ci99", "🔥", me)).toEqual(data);
+    expect(applyMyReaction(undefined, "ci6", "🔥", me)).toBeUndefined();
+  });
+});
+
+describe("removeCheckInActivities (a cancelled check-in leaves no trace, E10)", () => {
+  it("drops the check-in's item and every reaction item about it", () => {
+    const data = feedOf(reactionTo(9, "ci6"), reactionTo(8, "ci5"), item(7), item(6));
+    expect(ids(removeCheckInActivities(data, "6", "ci6"))).toEqual(["8", "7"]);
+  });
+
+  it("still works without the check-in's item id", () => {
+    const data = feedOf(reactionTo(9, "ci1", "👏"), item(8));
+    expect(ids(removeCheckInActivities(data, undefined, "ci1"))).toEqual(["8"]);
+  });
+
+  it("changes nothing when the check-in is not in the feed", () => {
+    const data = feedOf(reactionTo(9, "ci1"), item(8));
+    expect(removeCheckInActivities(data, "3", "ci3")).toBe(data);
+  });
+});
+
+describe("streamIdOf", () => {
+  it("reads a named id from a stream event's data", () => {
+    expect(streamIdOf({ checkInActivityId: "12" }, "checkInActivityId")).toBe("12");
+    expect(streamIdOf({ activityId: "7" }, "checkInActivityId")).toBeUndefined();
+    expect(streamIdOf(null, "activityId")).toBeUndefined();
   });
 });
