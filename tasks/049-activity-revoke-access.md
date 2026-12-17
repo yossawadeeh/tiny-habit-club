@@ -7,6 +7,8 @@ covers: []
 touches:
   [
     "US-5.1 AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022",
+    "US-5.2 AC2 ส่วน Real-time: คนที่ถูกลบถูกตัด Stream ทันที (ส่วน WebSocket อยู่ 039)",
+    "US-5.3 AC3 ส่วน Real-time: club.deleted แล้วปิดทุก Stream (ส่วน WebSocket อยู่ 039)",
   ]
 status: review
 week: 5
@@ -83,8 +85,18 @@ prd: [US-5.1, US-5.2, US-5.3, RT-S5, E5, E6, E17, PRD-10]
 2. **ใช้ข้อความเดียวกันทั้งออกเองในแท็บอื่นและถูกลบ** ("คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว" ตาม [C #36]) ไอคอน 🚪 · Club ถูกลบ ไอคอน 🗑️
 3. **ออฟไลน์อยู่ตอนถูกตัดสิทธิ์หรือ Club ถูกลบ** แล้วต่อกลับมา: เห็นหน้า "ไม่พบ Club นี้" เดิม (ไม่มี Dialog) เพราะ 404 แยกไม่ได้ว่าเกิดอะไร
 
+### แก้ตามรีวิว (พ. 18 ธ.ค. 2569)
+
+- **NIT 1:** Stream ตรวจว่าถูกปิดแล้วหรือยังก่อนเขียนทุกเหตุการณ์ (`emit`: reset, replay, ready, deliver, catch-up) ถ้าปิดเพราะเสียสิทธิ์ ส่งแค่ `access.revoked` / `club.deleted` คนที่ถูกตัดสิทธิ์จึงไม่ได้เหตุการณ์ที่ค้างอยู่หรือ `member.left` ของตัวเอง · test: `TestRevokedStreamSendsNoQueuedEventsOnlyAccessRevoked` (replay และ reset), `TestRevokedStreamWritesNothingAfterAccessRevoked`
+- **NIT 2:** E2E จับเวลาก่อนเรียก DELETE (2 วินาทีรวม round trip)
+- **NIT 3:** `ACCESS_LOST` เป็น `Map` ชื่อเหตุการณ์อย่าง `constructor` / `toString` / `__proto__` จึงไม่ปิด Stream (มี test)
+- **NIT 5:** `touches:` เพิ่ม US-5.2 AC2 และ US-5.3 AC3 ส่วน Real-time · แก้หมายเหตุใน `touches:` ของ 024 ที่ล้าสมัย
+- **S1 (นอก Scope):** สร้าง Task [052](052-checkin-recheck-membership-in-lock.md) แล้ว และเพิ่มใน `depends_on` ของ 050
+- **ข้าม NIT 4 (Performance):** ตามที่ผู้ประสานงานสั่ง ไม่กระทบความถูกต้อง เก็บไว้ดูตอนทำงาน perf
+- **ข้าม NIT 6 (Dialog กลางที่มีอยู่เดิม):** ตามที่ผู้ประสานงานสั่ง เป็นของเดิมที่ใช้ร่วมกันหลายจุด ไม่ใช่ส่วนที่ 049 แก้ จึงไม่แตะใน Task นี้
+
 ### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_049`)
 
-- `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package (handler 8.8s) · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน · `go test -race` ของ `shared/events` และ `internal/usecase` ผ่าน
-- `pnpm test:web` 34 files / 257 tests ผ่าน · `pnpm typecheck:web` exit 0 (รวม `e2e/`) · `pnpm lint:web` exit 0
+- (รันซ้ำหลังแก้ตามรีวิว) `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package (handler 9.3s) · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน · `go test -race` ของ `shared/events` และ `internal/usecase` ผ่าน
+- `pnpm test:web` 34 files / 261 tests ผ่าน · `pnpm typecheck:web` exit 0 (รวม `e2e/`) · `pnpm lint:web` exit 0
 - `pnpm test:e2e:web` (พอร์ต `E2E_API_PORT=18049 E2E_WEB_PORT=15049` เพื่อไม่ชน lane อื่น) 2 passed: E6 ใหม่ และ live check-in ของ 020
