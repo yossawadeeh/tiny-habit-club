@@ -4,7 +4,7 @@ title: ลบรูปใน Storage ให้ไม่ตกค้าง (Outbo
 feature: infrastructure
 kind: fix
 touches: [US-5.3, US-6.3]
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: medium
