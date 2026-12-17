@@ -1,5 +1,6 @@
 import { Avatar } from "@/components/avatar";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
+import { cn } from "@/lib/utils";
 import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 import type { Activity } from "../api/activity-api";
@@ -10,6 +11,8 @@ export interface ActivityItemProps {
   clubId: string;
   activity: Activity & { checkIn: CheckIn };
   now: Date;
+  /** Just arrived: slides in with a highlight (PRD 7.1 M2). */
+  fresh?: boolean;
   onOpenPhoto: (activity: Activity) => void;
   /** Give, change or (null) take back my reaction to this check-in. */
   onReact: (emoji: string | null) => void;
@@ -24,11 +27,21 @@ const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
  * for someone who left (US-5.1 AC4) and a thumbnail that opens the full photo
  * (US-6.1 AC1.7), then its reactions (US-8.1).
  */
-export function ActivityItem({ clubId, activity, now, onOpenPhoto, onReact }: ActivityItemProps) {
+export function ActivityItem({
+  clubId,
+  activity,
+  now,
+  fresh,
+  onOpenPhoto,
+  onReact,
+}: ActivityItemProps) {
   const { actor, checkIn } = activity;
   const name = actor.isMe ? `${actor.displayName} (คุณ)` : actor.displayName;
   return (
-    <li data-activity-id={activity.id} className="flex gap-3">
+    <li
+      data-activity-id={activity.id}
+      className={cn("flex gap-3 rounded-input px-2 py-1.5", fresh && "animate-slide-in")}
+    >
       <Avatar name={actor.displayName} src={actor.avatarUrl} size="sm" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">

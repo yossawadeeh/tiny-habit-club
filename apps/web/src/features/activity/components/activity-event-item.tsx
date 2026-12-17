@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { formatThaiDate, parseAppDate } from "@/lib/thai-date";
 import { goalLabel, goalLabelWithIcon } from "@/lib/goal-label";
 import type { Activity, ActivityEventType } from "../api/activity-api";
@@ -8,6 +9,8 @@ import { ActivityTime } from "./activity-time";
 export interface ActivityEventItemProps {
   activity: Activity & { type: ActivityEventType };
   now: Date;
+  /** Just arrived: slides in with a highlight (PRD 7.1 M2). */
+  fresh?: boolean;
 }
 
 const ICON: Record<ActivityEventType, string> = {
@@ -30,7 +33,7 @@ const CHIP = "rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap";
  * else's check-in (US-9.1 AC1, [C #37], task 023); a member who left since says "ออกจาก Club แล้ว" on their
  * other items (US-5.1 AC4) but not on the item that says they left.
  */
-export function ActivityEventItem({ activity, now }: ActivityEventItemProps) {
+export function ActivityEventItem({ activity, now, fresh }: ActivityEventItemProps) {
   const { actor, type, goal, reaction } = activity;
   const name = (
     <b className="break-words">{actor.isMe ? `${actor.displayName} (คุณ)` : actor.displayName}</b>
@@ -85,7 +88,10 @@ export function ActivityEventItem({ activity, now }: ActivityEventItemProps) {
   if (text === null) return null;
   const showLeftChip = actor.hasLeft && type !== "member_left" && type !== "member_removed";
   return (
-    <li data-activity-id={activity.id} className="flex gap-3">
+    <li
+      data-activity-id={activity.id}
+      className={cn("flex gap-3 rounded-input px-2 py-1.5", fresh && "animate-slide-in")}
+    >
       <span
         aria-hidden="true"
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-subtle text-base"

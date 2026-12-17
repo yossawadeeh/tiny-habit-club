@@ -3,7 +3,9 @@ import { Button } from "@/components/button";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
+import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useNow } from "@/hooks/use-now";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import { useActivityFeed, useActivityLiveUpdates } from "../api/use-activities";
@@ -42,6 +44,12 @@ export function ActivityFeed({ clubId, inviteLink, me = NOBODY }: ActivityFeedPr
   const items = feedItems(feed.data).filter(
     (a) => isEventActivity(a) || (a.type === "checkin" && a.checkIn !== null),
   );
+  // M2 (PRD 7.1): items that arrived on top since the last change slide in and
+  // are highlighted for about a second; older pages loaded below do not.
+  const reduced = useReducedMotion();
+  const arrived = useFreshKeys(feed.data === undefined ? undefined : items.map((a) => a.id), {
+    leading: true,
+  });
   const photo = items.find(
     (a): a is typeof a & { checkIn: CheckIn } => a.id === photoItem && a.checkIn !== null,
   );
@@ -127,16 +135,22 @@ export function ActivityFeed({ clubId, inviteLink, me = NOBODY }: ActivityFeedPr
   } else {
     body = (
       <>
-        <ul aria-label="รายการ Activity" className="m-0 flex list-none flex-col gap-4 p-0">
+        <ul aria-label="รายการ Activity" className="m-0 flex list-none flex-col gap-1 p-0">
           {items.map((a) =>
             isEventActivity(a) ? (
-              <ActivityEventItem key={a.id} activity={a} now={now} />
+              <ActivityEventItem
+                key={a.id}
+                activity={a}
+                now={now}
+                fresh={arrived.has(a.id) && !reduced}
+              />
             ) : (
               <ActivityItem
                 key={a.id}
                 clubId={clubId}
                 activity={a as typeof a & { checkIn: CheckIn }}
                 now={now}
+                fresh={arrived.has(a.id) && !reduced}
                 onOpenPhoto={(item) => {
                   setPhotoItem(item.id);
                 }}
