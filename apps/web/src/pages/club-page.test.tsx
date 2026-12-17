@@ -305,6 +305,35 @@ describe("club page: live updates (US-7.1 AC4, US-9.1 AC4)", () => {
   });
 });
 
+describe("club page: stream resync while the first load is in flight (task 053, PRD-6.2)", () => {
+  it("loads again after resync instead of joining the load that may have read before subscribing", async () => {
+    fakeApi();
+    // The first load of the today card is still running (read the database before the subscribe).
+    const answer = api.defaults.adapter as Adapter;
+    let progressLoads = 0;
+    api.defaults.adapter = ((config) => {
+      if (`${config.method ?? "get"} ${config.url ?? ""}` === "get /clubs/c/progress") {
+        progressLoads += 1;
+        if (progressLoads === 1) return new Promise(() => undefined);
+      }
+      return answer(config);
+    }) as Adapter;
+    const stream = fakeStream();
+    renderClubPage();
+    await waitFor(() => {
+      expect(progressLoads).toBe(1);
+    });
+
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+
+    // A new request starts after the resync, and what shows comes from it.
+    await waitFor(() => {
+      expect(progressLoads).toBe(2);
+    });
+    expect(await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" })).toBeTruthy();
+  });
+});
+
 /** The club page with a Home route to land on; my club list holds this club. */
 function renderClubPageWithHome() {
   const view = renderWithProviders(

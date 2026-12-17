@@ -71,10 +71,14 @@ export function ClubPage() {
   const wide = useMediaQuery("(min-width: 48rem)");
   const panelRole = (panelId: string) =>
     wide ? {} : { role: "tabpanel", "aria-labelledby": `tab-${panelId}` };
+  // After a (re)connect or reset: a load already in flight may have read
+  // before the stream subscribed and missed an event, and invalidating alone
+  // would join it while the query has no data yet (task 053). Cancel it and
+  // load again, as the feed does (task 021).
   const refresh = useCallback(() => {
-    void qc.invalidateQueries({ queryKey: clubKeys.all });
-    void qc.invalidateQueries({ queryKey: checkInKeys.all });
-    void qc.invalidateQueries({ queryKey: progressKeys.all });
+    for (const queryKey of [clubKeys.all, checkInKeys.all, progressKeys.all]) {
+      void qc.cancelQueries({ queryKey }).then(() => qc.invalidateQueries({ queryKey }));
+    }
   }, [qc]);
   const onStream = useCallback(
     (signal: ClubStreamSignal) => {
