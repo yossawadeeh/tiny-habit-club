@@ -206,3 +206,48 @@ func TestStreamOpenedWhileTheMemberLeavesIsRefusedRTS5(t *testing.T) {
 	_, err := uc.Open(context.Background(), e.friend, "tok8", e.clubID, "")
 	wantAppError(t, err, usecase.ErrClubNotFound)
 }
+
+// A stream that loses access before it starts writing sends nothing it had
+// queued (missed events, reset, ready): only access.revoked (review of 049).
+func TestRevokedStreamSendsNoQueuedEventsOnlyAccessRevoked(t *testing.T) {
+	for name, last := range map[string]string{"replay": "0", "reset": "abc"} {
+		t.Run(name, func(t *testing.T) {
+			e := newRevokeEnv(t)
+			e.appendN(t, 3)
+			s, err := e.uc.Open(context.Background(), e.friend, "tok8", e.clubID, last)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(s.Close)
+			e.parts.access.PublishMembershipRevoked(events.MembershipRevoked{ClubID: e.clubDBID, UserID: friendOfStream, Reason: events.RevokeLeft})
+			w := newRecWriter()
+			if err := s.Run(context.Background(), w); err != nil {
+				t.Fatal(err)
+			}
+			if got := w.next(t); got.comment || got.typ != models.StreamAccessRevoked {
+				t.Fatalf("got %+v, want access.revoked first", got)
+			}
+			w.none(t)
+		})
+	}
+}
+
+// Events that arrive with the revoke never follow it, whatever the order the
+// stream reads them in.
+func TestRevokedStreamWritesNothingAfterAccessRevoked(t *testing.T) {
+	for range 20 {
+		e := newRevokeEnv(t)
+		w, done := e.openAs(t, e.friend, "tok8")
+		e.appendN(t, 1)
+		e.parts.hub.Publish(events.ClubEvent{ClubID: e.clubDBID, Seq: 2, Type: models.StreamCheckInUpdated}) // seq 1 missing: catch-up
+		e.parts.access.PublishMembershipRevoked(events.MembershipRevoked{ClubID: e.clubDBID, UserID: friendOfStream, Reason: events.RevokeLeft})
+		waitEnded(t, done)
+		var got []string
+		for len(w.ch) > 0 {
+			got = append(got, (<-w.ch).typ)
+		}
+		if len(got) == 0 || got[len(got)-1] != models.StreamAccessRevoked {
+			t.Fatalf("writes = %v, want access.revoked last", got)
+		}
+	}
+}
