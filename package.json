@@ -10,6 +10,7 @@
     "test:web": "pnpm --filter web test",
     "lint:web": "pnpm --filter web lint",
     "typecheck:web": "pnpm --filter web typecheck",
+    "test:e2e:web": "pnpm --filter web test:e2e",
     "dev:api": "go -C apps/api run ./cmd/app serve",
     "migrate:api": "go -C apps/api run ./cmd/app migrate",
     "test:api": "go -C apps/api test ./...",

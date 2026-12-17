@@ -61,7 +61,13 @@ export default tseslint.config(
     languageOptions: { parserOptions: { projectService: false, project: null } },
   },
   {
-    files: ["vite.config.ts", "vitest.config.ts", "eslint.config.js", "commitlint.config.js"],
+    files: [
+      "vite.config.ts",
+      "vitest.config.ts",
+      "playwright.config.ts",
+      "eslint.config.js",
+      "commitlint.config.js",
+    ],
     rules: { "no-restricted-syntax": "off" },
   },
   {

@@ -244,7 +244,7 @@ func (sweptFileCheckIns) CreateOnce(context.Context, *models.CheckIn) (*models.C
 func TestCheckInWithASweptPhotoIsFileInvalidNotA500(t *testing.T) {
 	e := newCheckInEnv(t)
 	fileID := e.upload(t, 7)
-	uc := usecase.NewCheckInUsecase(testConfig(t), e.clubs, sweptFileCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop())
+	uc := usecase.NewCheckInUsecase(testConfig(t), e.clubs, sweptFileCheckIns{e.checkIns}, e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
 	_, _, err := uc.Create(context.Background(), 7, e.clubID, usecase.CreateCheckInInput{FileID: fileID})
 	wantAppError(t, err, usecase.ErrCheckInFileInvalid)
 }

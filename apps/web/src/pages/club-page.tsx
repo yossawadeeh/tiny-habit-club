@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
-import { useSession } from "@/features/auth";
+import { authKeys, useSession } from "@/features/auth";
 import {
   BackdateBar,
   CancelCheckInDialog,
@@ -11,11 +11,19 @@ import {
 } from "@/features/checkins";
 import { ClubHeader, ClubLoader, clubKeys } from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
+import { ReconnectBanner } from "@/components/reconnect-banner";
+import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
 import { useServerToday } from "@/hooks/use-server-today";
+import { onSessionExpired } from "@/service/api";
+import type { StreamEndReason } from "@/service/club-stream";
 import { formatThaiDate, parseAppDate, thaiWeekdayName } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 
-/** Club page (Look D club.dc.html). Activity and chat arrive with F9/F10. */
+/**
+ * Club page (Look D club.dc.html). Live updates come over the club's SSE
+ * stream (F9): events only invalidate queries, the data comes from the API.
+ * The activity feed and chat arrive with tasks 021 and F10.
+ */
 export function ClubPage() {
   const { clubId = "" } = useParams();
   const qc = useQueryClient();
@@ -37,6 +45,36 @@ export function ClubPage() {
     void qc.invalidateQueries({ queryKey: checkInKeys.all });
     void qc.invalidateQueries({ queryKey: progressKeys.all });
   }, [qc]);
+  const onStream = useCallback(
+    (signal: ClubStreamSignal) => {
+      if (signal.kind === "resync") {
+        refresh();
+        return;
+      }
+      if (!signal.message.type.startsWith("checkin.")) return;
+      // Someone's check-in changes the today card, the goal box and calendars
+      // (US-7.1 AC4); mine (from another tab, E17) also my button and backdate bar.
+      void qc.invalidateQueries({ queryKey: progressKeys.all });
+      if (memberIdOf(signal.message.data) === user?.id) {
+        void qc.invalidateQueries({ queryKey: clubKeys.all });
+        void qc.invalidateQueries({ queryKey: checkInKeys.all });
+      }
+    },
+    [qc, refresh, user?.id],
+  );
+  const onStreamEnd = useCallback(
+    (reason: StreamEndReason) => {
+      if (reason === "unauthenticated") onSessionExpired();
+      // Not a member any more (or the club is gone): the club query gets the
+      // same 404 and the page shows "ไม่พบ Club นี้". The dialogs are task 049.
+      else if (reason === "not-found") void qc.invalidateQueries({ queryKey: clubKeys.all });
+      // Must set a new password first: RequireAuth takes over (US-12.1 AC4).
+      else void qc.invalidateQueries({ queryKey: authKeys.all });
+    },
+    [qc],
+  );
+  useClubStreamEvents(clubId, onStream);
+  const streamStatus = useClubStream(clubId, { onEnd: onStreamEnd });
   const closeDialogs = useCallback(() => {
     setCancelling(null);
     setEditing(null);
@@ -63,6 +101,7 @@ export function ClubPage() {
               />
             }
           />
+          <ReconnectBanner status={streamStatus} />
           <BackdateBar clubId={club.id} onChanged={refresh} />
           <ClubToday
             clubId={club.id}
@@ -92,4 +131,9 @@ export function ClubPage() {
       )}
     </ClubLoader>
   );
+}
+
+function memberIdOf(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null || !("memberId" in data)) return undefined;
+  return typeof data.memberId === "string" ? data.memberId : undefined;
 }

@@ -25,3 +25,8 @@ func SetCleanupTiming(uc StorageCleanupUsecase, timeout, poll time.Duration) {
 	u := uc.(*storageCleanupUsecase)
 	u.timeout, u.poll = timeout, poll
 }
+
+// SetStreamTicker replaces the heartbeat ticker so tests tick by hand.
+func SetStreamTicker(uc ClubStreamUsecase, f func(time.Duration) (<-chan time.Time, func())) {
+	uc.(*clubStreamUsecase).newTicker = f
+}

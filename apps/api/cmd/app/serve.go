@@ -34,6 +34,8 @@ func newServeCmd() *cobra.Command {
 					token.NewTokenIssuer,
 					utils.NewSystemClock,
 					events.NewSessionRevocations,
+					events.NewClubStreamHub,
+					repository.NewTransactor,
 					// repositories
 					repository.NewHealthRepository,
 					repository.NewUserRepository,
@@ -46,6 +48,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewProgressRepository,
 					repository.NewMembershipRepository,
 					repository.NewStorageDeletionRepository,
+					repository.NewClubStreamEventRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
@@ -59,6 +62,9 @@ func newServeCmd() *cobra.Command {
 					usecase.NewProgressUsecase,
 					usecase.NewMembershipUsecase,
 					usecase.NewStorageCleanupUsecase,
+					usecase.NewClubEventLog,
+					usecase.NewClubStreamUsecase,
+					func(u usecase.AuthUsecase) usecase.SessionChecker { return u },
 					// middleware
 					func(u usecase.AuthUsecase) middlewares.Authenticator { return u },
 					middlewares.NewRequireAuth,
@@ -73,6 +79,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewCalendarHandler,
 					handler.NewProgressHandler,
 					handler.NewMembershipHandler,
+					handler.NewClubStreamHandler,
 				),
 				fx.Invoke(
 
@@ -85,9 +92,11 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterCalendarRoutes,
 					routers.RegisterProgressRoutes,
 					routers.RegisterMembershipRoutes,
+					routers.RegisterClubStreamRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
 					worker.StartStorageCleanup,
+					worker.StartClubStream, // after httpserver.Start: its stop ends the streams first
 				),
 			).Run()
 		},

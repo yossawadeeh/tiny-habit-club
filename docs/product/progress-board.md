@@ -4,16 +4,16 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 6 | 4 | 4 |
-| User Story | 18 | 2 | 4 |
-| Task | 35 | 0 | 16 |
+| Feature | 6 | 5 | 3 |
+| User Story | 18 | 3 | 3 |
+| Task | 35 | 1 | 15 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
 ## F1 · Authentication — ✅ done
 
 - ✅ **US-1.1** ในฐานะผู้ใช้ใหม่ ฉันต้องการสมัครด้วย Email และ Password เพื่อเริ่มใช้งาน — done · [004](../../tasks/004-auth-signup-login.md), [019](../../tasks/019-client-password-visibility-toggle.md)
-- ✅ **US-1.2** ในฐานะผู้ใช้ ฉันต้องการ Login และ Logout — done · [004](../../tasks/004-auth-signup-login.md), [005](../../tasks/005-auth-session-logout.md), [019](../../tasks/019-client-password-visibility-toggle.md)
+- ✅ **US-1.2** ในฐานะผู้ใช้ ฉันต้องการ Login และ Logout — done · [004](../../tasks/004-auth-signup-login.md), [005](../../tasks/005-auth-session-logout.md), [019](../../tasks/019-client-password-visibility-toggle.md), [020](../../tasks/020-activity-sse-stream.md) review
 - ✅ **US-1.3** ในฐานะผู้ใช้ ฉันต้องการเปลี่ยน Password ขณะที่ Login อยู่ — done · [006](../../tasks/006-auth-change-password-account-menu.md), [019](../../tasks/019-client-password-visibility-toggle.md)
 
 ## F2 · Profile — ✅ done
@@ -34,7 +34,7 @@
 
 ## F5 · Membership Management — 🟡 in progress
 
-- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [020](../../tasks/020-activity-sse-stream.md) todo, [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) todo · ⚠️ ขาด AC3 ส่วน Real-time: แท็บอื่นของคนที่ออกต้องเห็น Dialog (รอ F9/F10)
+- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) todo · ⚠️ ขาด AC3 ส่วน Real-time: แท็บอื่นของคนที่ออกต้องเห็น Dialog (รอ F9/F10)
 - ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md)
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md)
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
@@ -54,9 +54,9 @@
 
 - ⬜ **US-8.1** ในฐานะสมาชิก ฉันต้องการส่ง Reaction ให้การ Check-in ของเพื่อนเพื่อให้กำลังใจ — todo · [023](../../tasks/023-reaction-checkin.md) todo
 
-## F9 · Live Activity (SSE) — ⬜ todo
+## F9 · Live Activity (SSE) — 🟡 in progress
 
-- ⬜ **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — todo · [020](../../tasks/020-activity-sse-stream.md) todo, [021](../../tasks/021-activity-feed.md) todo, [022](../../tasks/022-activity-club-events.md) todo
+- 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md) review, [021](../../tasks/021-activity-feed.md) todo, [022](../../tasks/022-activity-club-events.md) todo
 - ⬜ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — todo
 
 ## F10 · Group Chat (WebSocket) — ⬜ todo

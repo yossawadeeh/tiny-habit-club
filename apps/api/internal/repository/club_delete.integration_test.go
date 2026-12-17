@@ -75,6 +75,13 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	checkIn(doomed.ID, friend.ID, friendsPhoto)
 	checkIn(kept.ID, owner.ID, keptPhoto)
 	checkIn(kept.ID, friend.ID, nil)
+	// Stream replay log rows of both clubs (task 020).
+	streamLog := repository.NewClubStreamEventRepository(db)
+	for _, c := range []*models.Club{doomed, kept} {
+		if _, err := streamLog.Append(ctx, c.ID, models.StreamCheckInCreated, []byte(`{}`), at); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	photoKeys := []string{ownersPhoto.StorageKey, friendsPhoto.StorageKey}
 	t.Cleanup(func() { db.Gorm().Exec("DELETE FROM storage_deletions WHERE storage_key IN ?", photoKeys) })
@@ -107,11 +114,12 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		return n
 	}
 	for table, n := range map[string]int64{
-		"clubs":        count("clubs", "id = ?", doomed.ID),
-		"club_members": count("club_members", "club_id = ?", doomed.ID),
-		"club_goals":   count("club_goals", "club_id = ?", doomed.ID),
-		"check_ins":    count("check_ins", "club_id = ?", doomed.ID),
-		"files":        count("files", "id IN ?", []uint{ownersPhoto.ID, friendsPhoto.ID}),
+		"clubs":              count("clubs", "id = ?", doomed.ID),
+		"club_members":       count("club_members", "club_id = ?", doomed.ID),
+		"club_goals":         count("club_goals", "club_id = ?", doomed.ID),
+		"check_ins":          count("check_ins", "club_id = ?", doomed.ID),
+		"files":              count("files", "id IN ?", []uint{ownersPhoto.ID, friendsPhoto.ID}),
+		"club_stream_events": count("club_stream_events", "club_id = ?", doomed.ID),
 	} {
 		if n != 0 {
 			t.Errorf("%d rows left in %s", n, table)
@@ -119,7 +127,8 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	}
 	// The other club and an upload no check-in uses are not touched.
 	if count("club_members", "club_id = ?", kept.ID) != 2 || count("check_ins", "club_id = ?", kept.ID) != 2 ||
-		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 {
+		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 ||
+		count("club_stream_events", "club_id = ?", kept.ID) != 1 {
 		t.Fatal("deleted rows of another club or an unused upload")
 	}
 

@@ -152,7 +152,7 @@ func TestRejoiningKeepsHistoryAndStartsOverE13(t *testing.T) {
 	}
 	e := &checkInEnv{clubUC: ce.uc, clubs: ce.clubs, checkIns: newFakeCheckIns(), storage: newFakeStorage(), clock: ce.clock, clubID: club.Club.PublicID, ownerID: 7}
 	e.files = newFakeFiles(e.checkIns)
-	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.files, e.storage, e.clock, zap.NewNop())
+	e.uc = usecase.NewCheckInUsecase(cfg, e.clubs, e.checkIns, e.files, e.storage, e.clock, zap.NewNop(), noStream(e.clock))
 	members := usecase.NewMembershipUsecase(cfg, ce.clubs, &fakeMembership{fakeClubs: ce.clubs, checkIns: e.checkIns, files: e.files}, e.storage, ce.clock, zap.NewNop())
 
 	if _, err := ce.uc.Join(ctx, friendID, club.Club.InviteToken); err != nil {

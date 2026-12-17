@@ -9,7 +9,13 @@ export default defineConfig({
   server: {
     // Same-origin API in dev so httpOnly auth cookies just work.
     proxy: {
-      "/api": { target: "http://localhost:8080", changeOrigin: false },
+      // API_PROXY_TARGET lets the E2E run its own API on another port.
+      // The club stream (SSE) passes through unbuffered: the API sends
+      // X-Accel-Buffering: no and no compression.
+      "/api": {
+        target: process.env.API_PROXY_TARGET ?? "http://localhost:8080",
+        changeOrigin: false,
+      },
     },
   },
   resolve: {

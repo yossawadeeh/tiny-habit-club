@@ -42,12 +42,30 @@ type checkInUsecase struct {
 	clock    utils.Clock
 	cfg      *config.Config
 	log      *zap.Logger
+	stream   *ClubEventLog
 }
 
-// NewCheckInUsecase returns the CheckInUsecase.
+// NewCheckInUsecase returns the CheckInUsecase. Every change is logged to the
+// club's stream in its own transaction (task 020).
 func NewCheckInUsecase(cfg *config.Config, clubs repository.ClubRepository, checkIns repository.CheckInRepository,
-	files repository.FileRepository, st storage.Storage, clock utils.Clock, log *zap.Logger) CheckInUsecase {
-	return &checkInUsecase{clubs: clubs, checkIns: checkIns, files: files, storage: st, clock: clock, cfg: cfg, log: log}
+	files repository.FileRepository, st storage.Storage, clock utils.Clock, log *zap.Logger, stream *ClubEventLog) CheckInUsecase {
+	return &checkInUsecase{clubs: clubs, checkIns: checkIns, files: files, storage: st, clock: clock, cfg: cfg, log: log, stream: stream}
+}
+
+// checkInChange is the stream event of a change to c by its member.
+func checkInChange(typ string, c *models.CheckIn) *StreamChange {
+	return &StreamChange{Type: typ, ActorID: c.UserID, Fields: map[string]string{
+		"checkInId": c.PublicID, "date": c.CheckDate.Format(dateLayout),
+	}}
+}
+
+// mapStreamErr: CLUB_NOT_FOUND if the club was deleted while the change
+// waited for its lock, else an internal error.
+func mapStreamErr(err error) error {
+	if errors.Is(err, repository.ErrClubGone) {
+		return ErrClubNotFound
+	}
+	return apperror.Internal(err)
 }
 
 func (u *checkInUsecase) Today(ctx context.Context, userID uint, clubPublicID string) (*TodayCheckIn, error) {
@@ -120,7 +138,15 @@ func (u *checkInUsecase) Create(ctx context.Context, userID uint, clubPublicID s
 	if file != nil {
 		row.FileID = &file.ID
 	}
-	c, created, err := u.checkIns.CreateOnce(ctx, row)
+	var c *models.CheckIn
+	var created bool
+	err = u.stream.Record(ctx, club.Club.ID, func(ctx context.Context) (*StreamChange, error) {
+		var err error
+		if c, created, err = u.checkIns.CreateOnce(ctx, row); err != nil || !created {
+			return nil, err
+		}
+		return checkInChange(models.StreamCheckInCreated, c), nil
+	})
 	if errors.Is(err, repository.ErrDuplicate) || // the file was attached elsewhere meanwhile
 		errors.Is(err, repository.ErrFileGone) { // or swept as an unused upload (task 032)
 		return nil, false, ErrCheckInFileInvalid
@@ -172,8 +198,14 @@ func (u *checkInUsecase) EditMessage(ctx context.Context, userID uint, clubPubli
 		return c, nil
 	}
 	now := u.clock.Now()
-	if err := u.checkIns.UpdateMessage(ctx, c.ID, msg, now); err != nil {
-		return nil, apperror.Internal(err)
+	err = u.stream.Record(ctx, c.ClubID, func(ctx context.Context) (*StreamChange, error) {
+		if err := u.checkIns.UpdateMessage(ctx, c.ID, msg, now); err != nil {
+			return nil, err
+		}
+		return checkInChange(models.StreamCheckInUpdated, c), nil
+	})
+	if err != nil {
+		return nil, mapStreamErr(err)
 	}
 	c.Message, c.EditedAt = msg, &now
 	return c, nil
@@ -190,9 +222,16 @@ func (u *checkInUsecase) Cancel(ctx context.Context, userID uint, clubPublicID, 
 	if day != today.Format(dateLayout) && day != today.AddDate(0, 0, -1).Format(dateLayout) {
 		return ErrCheckInCancelClosed
 	}
-	// The photo object is queued in the same transaction (task 032).
-	if err := u.checkIns.Delete(ctx, c, u.clock.Now()); err != nil {
-		return apperror.Internal(err)
+	// The photo object is queued in the same transaction (task 032), and so
+	// is the stream event (task 020).
+	err = u.stream.Record(ctx, c.ClubID, func(ctx context.Context) (*StreamChange, error) {
+		if err := u.checkIns.Delete(ctx, c, u.clock.Now()); err != nil {
+			return nil, err
+		}
+		return checkInChange(models.StreamCheckInDeleted, c), nil
+	})
+	if err != nil {
+		return mapStreamErr(err)
 	}
 	return nil
 }

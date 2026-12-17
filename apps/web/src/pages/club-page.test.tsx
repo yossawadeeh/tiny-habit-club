@@ -2,7 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
 import type { CheckIn } from "@/types/check-in";
@@ -86,6 +86,7 @@ const responses: Record<string, unknown> = {
   },
   "get /clubs/c/members/u1/history": history,
   "delete /clubs/c/check-ins/ci-24": null,
+  "get /auth/me": { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null },
 };
 
 const original = api.defaults.adapter;
@@ -125,9 +126,39 @@ function fakeApi(): string[] {
   return calls;
 }
 
+/** The club's stream: one open connection the test writes server-sent events to. */
+function fakeStream() {
+  const encoder = new TextEncoder();
+  const opened: ReadableStreamDefaultController<Uint8Array>[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          opened.push(c);
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    }),
+  );
+  return {
+    send: async (text: string) => {
+      await waitFor(() => {
+        expect(opened).toHaveLength(1);
+      });
+      opened[0]?.enqueue(encoder.encode(text));
+    },
+  };
+}
+
+beforeEach(() => {
+  fakeStream();
+});
+
 afterEach(() => {
   cleanup();
   api.defaults.adapter = original;
+  vi.unstubAllGlobals();
 });
 
 describe("club page: cancel yesterday from my calendar ([C #42], [C #52])", () => {
@@ -161,6 +192,80 @@ describe("club page: cancel yesterday from my calendar ([C #42], [C #52])", () =
     const day = await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" });
     await waitFor(() => {
       expect(document.activeElement).toBe(day);
+    });
+  });
+});
+
+function renderClubPage() {
+  renderWithProviders(
+    <Routes>
+      <Route path="/clubs/:clubId" element={<ClubPage />} />
+    </Routes>,
+    { path: "/clubs/c" },
+  );
+}
+
+describe("club page: live updates (US-7.1 AC4, US-9.1 AC4)", () => {
+  it("refetches the today card when a friend checks in, without reloading the club", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(count("get /clubs/c/progress")).toBeGreaterThanOrEqual(2);
+    });
+    const progressLoads = count("get /clubs/c/progress");
+    const clubLoads = count("get /clubs/c");
+
+    await stream.send(
+      'id: 2\nevent: checkin.created\ndata: {"memberId":"u2","checkInId":"x","date":"2026-11-25"}\n\n',
+    );
+
+    await waitFor(() => {
+      expect(count("get /clubs/c/progress")).toBe(progressLoads + 1);
+    });
+    expect(count("get /clubs/c")).toBe(clubLoads);
+  });
+
+  it("also refetches my check-in when I checked in from another tab (E17)", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(count("get /clubs/c")).toBeGreaterThanOrEqual(2);
+    });
+    const clubLoads = count("get /clubs/c");
+
+    await stream.send(
+      'id: 2\nevent: checkin.created\ndata: {"memberId":"u1","checkInId":"y","date":"2026-11-25"}\n\n',
+    );
+
+    await waitFor(() => {
+      expect(count("get /clubs/c")).toBe(clubLoads + 1);
+    });
+  });
+
+  it("reloads everything when the server says the missed events are too many (RT-S4)", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(count("get /clubs/c/check-ins/today")).toBeGreaterThanOrEqual(2);
+    });
+    const dayLoads = count("get /clubs/c/check-ins/today");
+
+    await stream.send("id: 150\nevent: reset\ndata: {}\n\n");
+
+    await waitFor(() => {
+      expect(count("get /clubs/c/check-ins/today")).toBe(dayLoads + 1);
     });
   });
 });
