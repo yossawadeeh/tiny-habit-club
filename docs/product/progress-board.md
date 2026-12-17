@@ -6,14 +6,14 @@
 |---|---|---|---|
 | Feature | 6 | 5 | 3 |
 | User Story | 18 | 3 | 3 |
-| Task | 35 | 1 | 15 |
+| Task | 36 | 0 | 15 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
 ## F1 · Authentication — ✅ done
 
 - ✅ **US-1.1** ในฐานะผู้ใช้ใหม่ ฉันต้องการสมัครด้วย Email และ Password เพื่อเริ่มใช้งาน — done · [004](../../tasks/004-auth-signup-login.md), [019](../../tasks/019-client-password-visibility-toggle.md)
-- ✅ **US-1.2** ในฐานะผู้ใช้ ฉันต้องการ Login และ Logout — done · [004](../../tasks/004-auth-signup-login.md), [005](../../tasks/005-auth-session-logout.md), [019](../../tasks/019-client-password-visibility-toggle.md), [020](../../tasks/020-activity-sse-stream.md) review
+- ✅ **US-1.2** ในฐานะผู้ใช้ ฉันต้องการ Login และ Logout — done · [004](../../tasks/004-auth-signup-login.md), [005](../../tasks/005-auth-session-logout.md), [019](../../tasks/019-client-password-visibility-toggle.md), [020](../../tasks/020-activity-sse-stream.md)
 - ✅ **US-1.3** ในฐานะผู้ใช้ ฉันต้องการเปลี่ยน Password ขณะที่ Login อยู่ — done · [006](../../tasks/006-auth-change-password-account-menu.md), [019](../../tasks/019-client-password-visibility-toggle.md)
 
 ## F2 · Profile — ✅ done
@@ -56,7 +56,7 @@
 
 ## F9 · Live Activity (SSE) — 🟡 in progress
 
-- 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md) review, [021](../../tasks/021-activity-feed.md) todo, [022](../../tasks/022-activity-club-events.md) todo
+- 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md), [021](../../tasks/021-activity-feed.md) todo, [022](../../tasks/022-activity-club-events.md) todo · ⚠️ ส่วน Stream: AC4–AC7 ครบ, AC3 เฉพาะเหตุการณ์ Check-in (Feed UI/AC1/AC2/AC8 อยู่ 021–023)
 - ⬜ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — todo
 
 ## F10 · Group Chat (WebSocket) — ⬜ todo

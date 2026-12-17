@@ -9,7 +9,7 @@ touches:
     "US-9.1 ส่วน Stream: AC4–AC7 ครบ, AC3 เฉพาะเหตุการณ์ Check-in (Feed UI/AC1/AC2/AC8 อยู่ 021–023)",
     "US-1.2 AC4 ส่วน SSE (ส่วน WebSocket อยู่ F10)",
   ]
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
