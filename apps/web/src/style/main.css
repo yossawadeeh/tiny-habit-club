@@ -63,6 +63,68 @@
   --shadow-float-dark: 0 24px 50px rgb(30 25 20 / 0.3);
 
   --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
+
+  /*
+   * Motion (PRD 7.1, docs/product/mockups/motion.dc.html): ease-out, 150-250ms
+   * for small things, the celebration under 1.2s, transform and opacity only
+   * (the highlight's background is the one colour). Reduced motion is handled
+   * below and in the components (useReducedMotion).
+   */
+  --animate-pop: pop 240ms ease-out; /* M1 button to ✅, M3 member joins "ทำแล้ว" */
+  --animate-rise: rise 1100ms ease-out forwards; /* M1 🎉 floats up */
+  --animate-bump: bump 240ms ease-out; /* M1, M3 a number counting up */
+  --animate-slide-in: slide-in 1000ms ease-out; /* M2 new Activity + highlight */
+  --ease-bar: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.12);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes rise {
+    0% {
+      transform: translateY(0) scale(0.6);
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-90px) scale(1.1);
+      opacity: 0;
+    }
+  }
+  @keyframes bump {
+    0% {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes slide-in {
+    0% {
+      transform: translateY(-14px);
+      opacity: 0;
+      background-color: var(--color-sun);
+    }
+    60% {
+      opacity: 1;
+      background-color: var(--color-sun);
+    }
+    100% {
+      transform: translateY(0);
+      background-color: transparent;
+    }
+  }
 }
 
 @layer base {
