@@ -240,7 +240,8 @@ func (u *authUsecase) Authenticate(ctx context.Context, accessToken string) (uti
 			return utils.Principal{}, apperror.Internal(err)
 		}
 	}
-	return utils.Principal{UserID: user.ID, UserPublicID: user.PublicID, SessionID: s.ID, SessionPublicID: s.PublicID}, nil
+	return utils.Principal{UserID: user.ID, UserPublicID: user.PublicID, SessionID: s.ID, SessionPublicID: s.PublicID,
+		MustChangePassword: user.MustChangePassword}, nil
 }
 
 func (u *authUsecase) Me(ctx context.Context, userID uint) (*models.User, error) {

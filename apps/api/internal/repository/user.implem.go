@@ -33,8 +33,15 @@ func (r *userRepository) FindByID(ctx context.Context, id uint) (*models.User, e
 	return u, mapErr(err)
 }
 
+// UpdatePassword also clears must_change_password: the user chose this one.
 func (r *userRepository) UpdatePassword(ctx context.Context, id uint, hash string, at time.Time) error {
-	return r.update(ctx, id, map[string]any{"password_hash": hash, "password_changed_at": at, "updated_at": at})
+	return r.update(ctx, id, map[string]any{"password_hash": hash, "password_changed_at": at,
+		"must_change_password": false, "updated_at": at})
+}
+
+func (r *userRepository) SetTemporaryPassword(ctx context.Context, id uint, hash string, at time.Time) error {
+	return r.update(ctx, id, map[string]any{"password_hash": hash, "password_changed_at": at,
+		"must_change_password": true, "updated_at": at})
 }
 
 func (r *userRepository) UpdateDisplayName(ctx context.Context, id uint, name string, at time.Time) error {

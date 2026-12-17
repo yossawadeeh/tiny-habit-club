@@ -7,6 +7,11 @@ export interface CurrentUser {
   email: string;
   displayName: string;
   avatarUrl: string | null;
+  /**
+   * Logged in with an admin's temporary password: must set a new one before
+   * anything else (US-12.1 AC4). The API refuses other calls until then.
+   */
+  mustChangePassword?: boolean;
 }
 
 export async function fetchMe(): Promise<CurrentUser> {

@@ -69,8 +69,17 @@ export function useLogout() {
   });
 }
 
+/** A successful change also lifts the "set a new password" requirement (US-12.1 AC4). */
 export function useChangePassword() {
-  return useMutation({ mutationFn: changePassword });
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: changePassword,
+    onSuccess: () => {
+      qc.setQueryData<CurrentUser | null>(authKeys.me(), (user) =>
+        user ? { ...user, mustChangePassword: false } : user,
+      );
+    },
+  });
 }
 
 /** Profile changes return the updated user; put it straight into the session cache. */

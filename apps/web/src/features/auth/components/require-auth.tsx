@@ -8,9 +8,13 @@ export interface RequireAuthProps {
   children: ReactNode;
 }
 
+/** Where a user with an admin's temporary password must go first (US-12.1 AC4). */
+export const SET_NEW_PASSWORD_PATH = "/account/password";
+
 /**
  * Guards signed-in pages (US-1.2 AC5): not signed in → /login?next=<this page>,
- * and the login page sends the user back here afterwards.
+ * and the login page sends the user back here afterwards. A user with a
+ * temporary password goes to set a new one first (US-12.1 AC4).
  */
 export function RequireAuth({ children }: RequireAuthProps) {
   const session = useSession();
@@ -42,6 +46,9 @@ export function RequireAuth({ children }: RequireAuthProps) {
   if (!session.data) {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
+  }
+  if (session.data.mustChangePassword && location.pathname !== SET_NEW_PASSWORD_PATH) {
+    return <Navigate to={SET_NEW_PASSWORD_PATH} replace />;
   }
   return <>{children}</>;
 }

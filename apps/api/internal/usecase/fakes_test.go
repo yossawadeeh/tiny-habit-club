@@ -69,6 +69,17 @@ func (f *fakeUsers) UpdatePassword(_ context.Context, id uint, hash string, at t
 	}
 	x.PasswordHash = hash
 	x.PasswordChangedAt = at
+	x.MustChangePassword = false
+	return nil
+}
+
+func (f *fakeUsers) SetTemporaryPassword(ctx context.Context, id uint, hash string, at time.Time) error {
+	if err := f.UpdatePassword(ctx, id, hash, at); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.byID[id].MustChangePassword = true
 	return nil
 }
 

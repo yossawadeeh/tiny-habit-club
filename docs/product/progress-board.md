@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 4 | 5 | 5 |
-| User Story | 16 | 3 | 5 |
-| Task | 29 | 0 | 20 |
+| Feature | 4 | 6 | 4 |
+| User Story | 16 | 4 | 4 |
+| Task | 29 | 1 | 19 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -66,9 +66,9 @@
 
 - ⬜ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — todo · [042](../../tasks/042-online-presence.md) todo
 
-## F12 · Admin Password Reset — ⬜ todo
+## F12 · Admin Password Reset — 🟡 in progress
 
-- ⬜ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — todo · [043](../../tasks/043-admin-password-reset.md) todo
+- 🟡 **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — in progress · [043](../../tasks/043-admin-password-reset.md) review
 
 ## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 

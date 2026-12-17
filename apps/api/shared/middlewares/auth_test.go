@@ -85,3 +85,40 @@ func TestOptionalAuthLetsGuestsThrough(t *testing.T) {
 		t.Fatalf("signed in: %s", rec.Body.String())
 	}
 }
+
+// mustChangeAuth signs in a user who logged in with an admin's temporary
+// password (US-12.1 AC4).
+type mustChangeAuth struct{}
+
+func (mustChangeAuth) Authenticate(context.Context, string) (utils.Principal, error) {
+	return utils.Principal{UserID: 7, MustChangePassword: true}, nil
+}
+
+func TestRequireAuthBlocksEverythingButPasswordChangeUntilItIsDone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := engine.New()
+	mw := engine.HandlerFunc(middlewares.NewRequireAuth(mustChangeAuth{}))
+	ok := func(c *engine.Context) { c.String(http.StatusOK, "ok") }
+	r.GET("/api/auth/me", mw, ok)
+	r.PUT("/api/auth/password", mw, ok)
+	r.GET("/api/clubs", mw, ok)
+	r.GET("/api/clubs/:clubId/progress", mw, ok)
+	do := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(&http.Cookie{Name: "thc_access", Value: "x"})
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, path := range []string{"/api/clubs", "/api/clubs/abc/progress"} {
+		if rec := do(http.MethodGet, path); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "PASSWORD_CHANGE_REQUIRED") {
+			t.Fatalf("%s: %d %s, want 403 PASSWORD_CHANGE_REQUIRED", path, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := do(http.MethodGet, "/api/auth/me"); rec.Code != 200 {
+		t.Fatalf("me: %d", rec.Code)
+	}
+	if rec := do(http.MethodPut, "/api/auth/password"); rec.Code != 200 {
+		t.Fatalf("change password: %d", rec.Code)
+	}
+}

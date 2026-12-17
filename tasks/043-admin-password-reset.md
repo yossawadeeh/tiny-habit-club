@@ -5,7 +5,7 @@ feature: admin-password-reset
 kind: story
 covers: [US-12.1]
 touches: []
-status: todo
+status: review
 week: 5
 estimate: 0.5d
 risk: medium
@@ -20,24 +20,46 @@ prd: [US-12.1, US-1.3]
 
 ## Scope
 
-- [ ] CLI (cobra) เช่น `api admin reset-password --email <email>`: สุ่มรหัสชั่วคราว พิมพ์ออกจอครั้งเดียว, Hash เก็บ, ตั้ง `must_change_password`, revoke ทุก Session (AC2, AC3)
-- [ ] DB / Migration: คอลัมน์ `must_change_password`
-- [ ] API: ผู้ใช้ที่ต้องเปลี่ยนรหัสเรียก API อื่นไม่ได้ (error ภาษาไทยผ่าน `AppError`) ยกเว้นเปลี่ยนรหัส/Logout/me
-- [ ] UI: หลัง Login ถ้าต้องเปลี่ยนรหัส พาไปหน้า "ตั้งรหัสผ่านใหม่" (ใช้ฟอร์มเดียวกับ US-1.3) แล้วค่อยเข้า Home (AC4)
-- [ ] เพิ่มคำสั่งใน CLAUDE.md / README ของ api
+- [x] CLI (cobra) เช่น `api admin reset-password --email <email>`: สุ่มรหัสชั่วคราว พิมพ์ออกจอครั้งเดียว, Hash เก็บ, ตั้ง `must_change_password`, revoke ทุก Session (AC2, AC3)
+- [x] DB / Migration: คอลัมน์ `must_change_password`
+- [x] API: ผู้ใช้ที่ต้องเปลี่ยนรหัสเรียก API อื่นไม่ได้ (error ภาษาไทยผ่าน `AppError`) ยกเว้นเปลี่ยนรหัส/Logout/me
+- [x] UI: หลัง Login ถ้าต้องเปลี่ยนรหัส พาไปหน้า "ตั้งรหัสผ่านใหม่" (ใช้ฟอร์มเดียวกับ US-1.3) แล้วค่อยเข้า Home (AC4)
+- [x] เพิ่มคำสั่งใน CLAUDE.md / README ของ api
 
 ## Acceptance Criteria
 
-- [ ] US-12.1 AC1–AC5
+- [x] US-12.1 AC1–AC5
 
 ## Test ที่ต้องมี (เขียนก่อนโค้ด)
 
-- [ ] Integration: รัน reset → Session เดิมใช้ไม่ได้, Login ด้วยรหัสชั่วคราวได้, API อื่นถูกปฏิเสธจนกว่าจะเปลี่ยนรหัส
-- [ ] Email ที่ไม่มีในระบบ → CLI ออกด้วย error
-- [ ] Web: Login แล้วถูกพาไปหน้าตั้งรหัสใหม่ และเข้าหน้าอื่นไม่ได้
+- [x] Integration: รัน reset → Session เดิมใช้ไม่ได้, Login ด้วยรหัสชั่วคราวได้, API อื่นถูกปฏิเสธจนกว่าจะเปลี่ยนรหัส
+- [x] Email ที่ไม่มีในระบบ → CLI ออกด้วย error
+- [x] Web: Login แล้วถูกพาไปหน้าตั้งรหัสใหม่ และเข้าหน้าอื่นไม่ได้
 
 ## นอก Scope
 
 - หน้า Admin UI, ส่ง Email (C #11)
 
 ## Notes
+
+### ผลการทำ (พฤ. 18 ธ.ค. 2569)
+
+- **CLI:** `go -C apps/api run ./cmd/app admin reset-password --email <email>` (`cmd/app/admin.go`) พิมพ์รหัสชั่วคราวครั้งเดียว (12 ตัว จากตัวอักษรที่ไม่สับสน 0/O/1/l/I, ไม่เก็บหรือ log) · Email ไม่มีในระบบ → `Error: no user with email ...` exit 1 · ไม่ใส่ `--email` → error ของ cobra
+- **DB:** migration `20261218020000_add_users_must_change_password` · `UserRepository.SetTemporaryPassword` (ตั้ง flag) และ `UpdatePassword` ล้าง flag
+- **Usecase:** `AdminUsecase.ResetPassword` → hash + flag + `RevokeAllExcept(user, 0)` (Server ที่รันอยู่ปฏิเสธ Session เดิมทันทีเพราะตรวจ Session ทุก Request)
+- **API:** `Principal.MustChangePassword` · `RequireAuth` ตอบ 403 `PASSWORD_CHANGE_REQUIRED` "กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานต่อ" ทุก Route ยกเว้น `GET /api/auth/me`, `PUT /api/auth/password` (Logout/Refresh ไม่ผ่าน RequireAuth อยู่แล้ว) · `UserResponse.mustChangePassword`
+- **UI:** `RequireAuth` พาไป `/account/password` จนกว่าจะเปลี่ยนรหัส · หน้าเดียวกับ US-1.3 แต่หัวข้อ "🔑 ตั้งรหัสผ่านใหม่", ช่อง "รหัสผ่านชั่วคราว", กล่องแจ้งเหตุผล, ไม่มีปุ่มยกเลิก, ปุ่ม "ตั้งรหัสผ่านใหม่" สำเร็จแล้วไป Home (AC4)
+- **Docs:** เพิ่มคำสั่งใน CLAUDE.md (api ไม่มี README)
+- **Test:** middleware (403 ทุก Route ยกเว้น me/password), usecase (สุ่ม, Logout ทุก Session, รหัสเดิมใช้ไม่ได้, Login ด้วยรหัสชั่วคราวได้แต่ต้องเปลี่ยน, เปลี่ยนแล้วกลับเป็นปกติ, Email ไม่มี), CLI (`resetPassword` พิมพ์ครั้งเดียว / Email ไม่มีเป็น error), integration HTTP + Postgres `TestAdminPasswordResetEndToEndUS121`, web 2 ข้อใน `auth-flow.test.tsx`
+- ผลตรวจ: `pnpm test:api` 210 pass · `pnpm test:api:integration` 242 pass · `pnpm lint:api`, `go vet -tags integration ./...` ผ่าน · `pnpm test:web` 30 ไฟล์ 216 pass · `pnpm typecheck:web`, `pnpm lint:web` ผ่าน · ลองรัน CLI จริงกับ Email ที่ไม่มี ได้ exit 1
+
+**ข้อสังเกตทางเทคนิค**
+
+- CLI รันเป็น process แยก จึงส่ง event `SessionsRevoked` ให้ Server ไม่ได้ ตอนนี้ยังไม่มี SSE/WebSocket (020+) ไม่กระทบ แต่เมื่อมี Real-time ต้องให้ connection ตรวจ Session ซ้ำเป็นระยะ หรือ Server ฟังการเปลี่ยนแปลงจาก DB ไม่เช่นนั้น connection เดิมของผู้ใช้จะค้างอยู่หลังรีเซ็ต (ควรใส่ใน Task ของ 020/041)
+- gorm log SQL ตอนไม่พบแถว (`record not found` พร้อม email) ออก stdout ของ CLI เป็นพฤติกรรมเดิมของ logger ไม่ได้แก้
+
+**รอคุณยืนยัน**
+
+- ข้อความในหน้าตั้งรหัสใหม่: หัวข้อ "🔑 ตั้งรหัสผ่านใหม่", ช่อง "รหัสผ่านชั่วคราว", กล่อง "ผู้ดูแลตั้งรหัสผ่านชั่วคราวให้คุณ กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานต่อ", Toast "ตั้งรหัสผ่านใหม่แล้ว" และไม่มีปุ่มยกเลิก (ออกจากระบบได้จากเมนูบัญชี) · ไม่มี Mockup ของสถานะนี้
+- error `PASSWORD_CHANGE_REQUIRED` (403) "กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานต่อ" ปกติผู้ใช้ไม่เห็นเพราะหน้าเว็บพาไปหน้าตั้งรหัสก่อน
+- **ลองเอง:** สมัครบัญชีบนเว็บ → `go -C apps/api run ./cmd/app admin reset-password --email <email>` → แท็บเดิมถูกออกจากระบบเมื่อเรียก API ครั้งถัดไป → Login ด้วยรหัสชั่วคราว → ถูกพาไปหน้าตั้งรหัสใหม่ เปิด `/home` ก็ถูกพากลับ → ตั้งรหัสแล้วไป Home

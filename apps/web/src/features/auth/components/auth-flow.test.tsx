@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
+import { ChangePasswordPage } from "@/pages/change-password-page";
 import { LoginPage } from "@/pages/login-page";
 import { makeApiError } from "@/service/api-error";
 import { RequireAuth } from "./require-auth";
@@ -32,6 +33,14 @@ function Routes_() {
           </RequireAuth>
         }
       />
+      <Route
+        path="/account/password"
+        element={
+          <RequireAuth>
+            <ChangePasswordPage />
+          </RequireAuth>
+        }
+      />
       <Route path="/home" element={<Where />} />
     </Routes>
   );
@@ -43,6 +52,43 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+describe("temporary password from the admin (US-12.1 AC4)", () => {
+  const temp = { ...me, mustChangePassword: true };
+
+  it("sends the user to set a new password right after logging in, then home", async () => {
+    vi.mocked(authApi.login).mockResolvedValue(temp);
+    vi.mocked(authApi.changePassword).mockResolvedValue(undefined);
+    renderWithProviders(<Routes_ />, { path: "/clubs/abc" });
+
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), "mind@x.com");
+    await user.type(screen.getByLabelText("Password"), "Temp2345abcd");
+    await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
+
+    expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
+    expect(screen.queryByText(/^at /)).toBeNull();
+    expect(screen.queryByRole("link", { name: "ยกเลิก" })).toBeNull();
+    await user.type(screen.getByLabelText("รหัสผ่านชั่วคราว"), "Temp2345abcd");
+    await user.type(screen.getByLabelText("รหัสผ่านใหม่"), "password2");
+    await user.type(screen.getByLabelText("พิมพ์รหัสผ่านใหม่อีกครั้ง"), "password2");
+    await user.click(screen.getByRole("button", { name: "ตั้งรหัสผ่านใหม่" }));
+
+    expect(await screen.findByText("at /home")).toBeTruthy();
+    expect(vi.mocked(authApi.changePassword).mock.calls[0]?.[0]).toEqual({
+      currentPassword: "Temp2345abcd",
+      newPassword: "password2",
+      newPasswordConfirm: "password2",
+    });
+  });
+
+  it("keeps sending the user back until the password is changed", async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(temp);
+    renderWithProviders(<Routes_ />, { path: "/clubs/abc" });
+    expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
+    expect(screen.queryByText("at /clubs/abc")).toBeNull();
+  });
 });
 
 describe("auth flow", () => {
