@@ -70,6 +70,8 @@ pnpm dev:web          # รัน frontend
 pnpm test:web         # test frontend
 pnpm lint:web
 pnpm typecheck:web
+pnpm test:e2e:web     # Playwright เฉพาะ Flow Real-time: ต้อง docker compose up ก่อน แล้วมันเปิด API (:18080, migrate ให้) และ Web (:15173) เอง
+                      # ครั้งแรกติดตั้ง Browser: pnpm --filter web exec playwright install chromium
 ```
 
 ```bash

@@ -1,0 +1,93 @@
+import {
+  expect,
+  type APIRequestContext,
+  type Browser,
+  type BrowserContext,
+} from "@playwright/test";
+
+export interface Account {
+  email: string;
+  password: string;
+  displayName: string;
+}
+
+/** Fixed E2E accounts: registered on first use, then logged in. */
+export const ACCOUNTS = {
+  owner: {
+    email: "e2e-owner@tiny-habit.test",
+    password: "e2e-password-1",
+    displayName: "มายด์ E2E",
+  },
+  friend: {
+    email: "e2e-friend@tiny-habit.test",
+    password: "e2e-password-1",
+    displayName: "บอส E2E",
+  },
+} satisfies Record<string, Account>;
+
+/** Every club the E2E creates has this name, so leftovers can be found and deleted. */
+export const E2E_CLUB_NAME = "E2E วิ่งเช้า";
+
+export interface E2EClub {
+  id: string;
+  inviteToken: string;
+}
+
+interface Envelope<T> {
+  data: { item: T; items: T };
+}
+
+/** A browser context signed in as account (the session cookie is shared with its pages). */
+export async function signedInContext(browser: Browser, account: Account): Promise<BrowserContext> {
+  const context = await browser.newContext();
+  await signIn(context.request, account);
+  return context;
+}
+
+async function signIn(request: APIRequestContext, account: Account): Promise<void> {
+  const login = await request.post("/api/auth/login", {
+    data: { email: account.email, password: account.password },
+  });
+  if (login.ok()) return;
+  const register = await request.post("/api/auth/register", {
+    data: {
+      email: account.email,
+      password: account.password,
+      passwordConfirm: account.password,
+      displayName: account.displayName,
+    },
+  });
+  expect(register.ok(), await register.text()).toBe(true);
+}
+
+/** Deletes the owner's clubs left by an earlier run, then creates a daily club. */
+export async function createClub(owner: APIRequestContext): Promise<E2EClub> {
+  await deleteE2EClubs(owner);
+  const res = await owner.post("/api/clubs", {
+    data: { name: E2E_CLUB_NAME, emoji: "🏃", goalType: "daily", goalTarget: 1 },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  return ((await res.json()) as Envelope<E2EClub>).data.item;
+}
+
+export async function joinClub(member: APIRequestContext, club: E2EClub): Promise<void> {
+  const res = await member.post(`/api/invites/${club.inviteToken}/join`);
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+export async function checkIn(member: APIRequestContext, club: E2EClub): Promise<void> {
+  const res = await member.post(`/api/clubs/${club.id}/check-ins`, { data: {} });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+/** Deletes every club of the signed-in owner that the E2E created. */
+export async function deleteE2EClubs(owner: APIRequestContext): Promise<void> {
+  const res = await owner.get("/api/clubs");
+  expect(res.ok(), await res.text()).toBe(true);
+  const clubs = ((await res.json()) as Envelope<{ id: string; name: string; role: string }[]>).data
+    .items;
+  for (const c of clubs.filter((x) => x.name === E2E_CLUB_NAME && x.role === "owner")) {
+    const del = await owner.delete(`/api/clubs/${c.id}`, { data: { name: E2E_CLUB_NAME } });
+    expect(del.ok(), await del.text()).toBe(true);
+  }
+}

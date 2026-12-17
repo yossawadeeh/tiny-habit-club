@@ -23,3 +23,7 @@ npm-debug.log*
 # foreign lockfiles (pnpm only — see tooling-decision.md)
 package-lock.json
 yarn.lock
+
+# playwright (e2e)
+test-results/
+playwright-report/
