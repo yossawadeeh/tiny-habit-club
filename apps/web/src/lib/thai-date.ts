@@ -111,3 +111,22 @@ export function formatThaiMonth(month: string): string {
   const [year, m] = month.split("-").map(Number);
   return `${MONTH_NAMES[m - 1]} ${String(year + BUDDHIST_ERA_OFFSET)}`;
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Relative time for Activity and Chat (PRD 7.3): "เมื่อสักครู่" under a
+ * minute, "5 นาทีที่แล้ว", "3 ชั่วโมงที่แล้ว", and from 24 hours on the date
+ * ("อ. 24 พ.ย. 2569"). Only a display of elapsed time: "today" still comes
+ * from the server (BR-T). A time slightly ahead of now (clock skew) reads
+ * as "เมื่อสักครู่".
+ */
+export function formatRelativeThai(date: Date, now: Date): string {
+  const elapsed = now.getTime() - date.getTime();
+  if (elapsed < MINUTE_MS) return "เมื่อสักครู่";
+  if (elapsed < HOUR_MS) return `${String(Math.floor(elapsed / MINUTE_MS))} นาทีที่แล้ว`;
+  if (elapsed < DAY_MS) return `${String(Math.floor(elapsed / HOUR_MS))} ชั่วโมงที่แล้ว`;
+  return formatThaiDate(date);
+}

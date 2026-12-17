@@ -75,10 +75,18 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	checkIn(doomed.ID, friend.ID, friendsPhoto)
 	checkIn(kept.ID, owner.ID, keptPhoto)
 	checkIn(kept.ID, friend.ID, nil)
-	// Stream replay log rows of both clubs (task 020).
+	// Stream replay log rows of both clubs (task 020) and feed items (task 021).
 	streamLog := repository.NewClubStreamEventRepository(db)
+	feed := repository.NewActivityRepository(db)
 	for _, c := range []*models.Club{doomed, kept} {
 		if _, err := streamLog.Append(ctx, c.ID, models.StreamCheckInCreated, []byte(`{}`), at); err != nil {
+			t.Fatal(err)
+		}
+		ci, err := checkIns.FindOnDate(ctx, c.ID, owner.ID, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := feed.Create(ctx, &models.Activity{ClubID: c.ID, ActorID: owner.ID, Type: models.ActivityCheckIn, CheckInID: &ci.ID, CreatedAt: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,6 +128,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		"check_ins":          count("check_ins", "club_id = ?", doomed.ID),
 		"files":              count("files", "id IN ?", []uint{ownersPhoto.ID, friendsPhoto.ID}),
 		"club_stream_events": count("club_stream_events", "club_id = ?", doomed.ID),
+		"activities":         count("activities", "club_id = ?", doomed.ID),
 	} {
 		if n != 0 {
 			t.Errorf("%d rows left in %s", n, table)
@@ -128,7 +137,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	// The other club and an upload no check-in uses are not touched.
 	if count("club_members", "club_id = ?", kept.ID) != 2 || count("check_ins", "club_id = ?", kept.ID) != 2 ||
 		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 ||
-		count("club_stream_events", "club_id = ?", kept.ID) != 1 {
+		count("club_stream_events", "club_id = ?", kept.ID) != 1 || count("activities", "club_id = ?", kept.ID) != 1 {
 		t.Fatal("deleted rows of another club or an unused upload")
 	}
 

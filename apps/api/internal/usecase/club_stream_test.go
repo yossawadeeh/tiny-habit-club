@@ -114,7 +114,8 @@ func newStreamEnv(t *testing.T) *streamEnv {
 	cfg := testConfig(t)
 	e.uc = usecase.NewClubStreamUsecase(cfg, ce.clubs, e.parts.log, e.parts.hub, e.sessions, ce.clock, zap.NewNop())
 	usecase.SetStreamTicker(e.uc, func(time.Duration) (<-chan time.Time, func()) { return e.tick, func() {} })
-	e.checkIns = usecase.NewCheckInUsecase(cfg, ce.clubs, newFakeCheckIns(), newFakeFiles(newFakeCheckIns()), newFakeStorage(), ce.clock, zap.NewNop(), e.parts.events)
+	streamCheckIns := newFakeCheckIns()
+	e.checkIns = usecase.NewCheckInUsecase(cfg, ce.clubs, streamCheckIns, newFakeActivities(streamCheckIns, ce.clubs), newFakeFiles(streamCheckIns), newFakeStorage(), ce.clock, zap.NewNop(), e.parts.events)
 	return e
 }
 

@@ -162,6 +162,17 @@ func (f *fakeClubs) findByInviteToken(token string, today time.Time) (*composeMo
 	return nil, repository.ErrNotFound
 }
 
+func (f *fakeClubs) MemberClubID(_ context.Context, publicID string, userID uint) (uint, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.members {
+		if f.clubs[m.ClubID].PublicID == publicID && m.UserID == userID && m.LeftAt == nil {
+			return m.ClubID, nil
+		}
+	}
+	return 0, repository.ErrNotFound
+}
+
 func (f *fakeClubs) IsActiveMember(_ context.Context, clubID, userID uint) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

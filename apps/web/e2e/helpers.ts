@@ -80,8 +80,35 @@ export async function joinClub(member: APIRequestContext, club: E2EClub): Promis
   expect(res.ok(), await res.text()).toBe(true);
 }
 
-export async function checkIn(member: APIRequestContext, club: E2EClub): Promise<void> {
-  const res = await member.post(`/api/clubs/${club.id}/check-ins`, { data: {} });
+/** Checks in today (with an optional message) and returns the check-in's id. */
+export async function checkIn(
+  member: APIRequestContext,
+  club: E2EClub,
+  message = "",
+): Promise<string> {
+  const res = await member.post(`/api/clubs/${club.id}/check-ins`, { data: { message } });
+  expect(res.ok(), await res.text()).toBe(true);
+  return ((await res.json()) as Envelope<{ id: string }>).data.item.id;
+}
+
+export async function editCheckIn(
+  member: APIRequestContext,
+  club: E2EClub,
+  checkInId: string,
+  message: string,
+): Promise<void> {
+  const res = await member.patch(`/api/clubs/${club.id}/check-ins/${checkInId}`, {
+    data: { message },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+export async function cancelCheckIn(
+  member: APIRequestContext,
+  club: E2EClub,
+  checkInId: string,
+): Promise<void> {
+  const res = await member.delete(`/api/clubs/${club.id}/check-ins/${checkInId}`);
   expect(res.ok(), await res.text()).toBe(true);
 }
 
