@@ -30,6 +30,9 @@ type Config struct {
 	JWTSecret []byte
 	// CookieSecure marks auth cookies Secure (HTTPS only). Off only in development.
 	CookieSecure bool
+	// SSEHeartbeat is how often a club stream sends a heartbeat and checks the
+	// session again (RT-S6, default 25s). Shorter only in tests.
+	SSEHeartbeat time.Duration
 	DB           DBConfig
 	Storage      StorageConfig
 }
@@ -123,8 +126,15 @@ func FromEnv(get func(string) string) (*Config, error) {
 	if len(secret) < 32 {
 		return nil, fmt.Errorf("JWT_SECRET must be at least 32 characters")
 	}
+	heartbeat := 25 * time.Second
+	if v := get("SSE_HEARTBEAT"); v != "" {
+		if heartbeat, err = time.ParseDuration(v); err != nil || heartbeat <= 0 {
+			return nil, fmt.Errorf("invalid SSE_HEARTBEAT %q", v)
+		}
+	}
 	return &Config{
 		AppEnv:       appEnv,
+		SSEHeartbeat: heartbeat,
 		JWTSecret:    []byte(secret),
 		CookieSecure: appEnv != "development" && appEnv != "test",
 		HTTPPort:     httpPort,
