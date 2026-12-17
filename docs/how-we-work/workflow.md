@@ -27,7 +27,7 @@ todo → [1 วางแผน] → in-progress → [2 ลงมือ] → [3 �
 
 - รัน test, typecheck และ lint ของส่วนที่แก้ (web และ/หรือ api) และแนบผลจริง
 - ไล่ Acceptance Criteria ใน Task ทีละข้อแล้วติ๊ก
-- ใส่ `covers:` (Story ที่ทำเสร็จ) และ `touches:` (Story ที่ทำบางส่วน พร้อมหมายเหตุว่าขาดอะไร) ใน frontmatter แล้วรัน `pnpm tasks:board` ดู [tasks/board.md](../../tasks/board.md)
+- ใส่ `covers:` (Story ที่ทำเสร็จ) และ `touches:` (Story ที่ทำบางส่วน พร้อมหมายเหตุว่าขาดอะไร) ใน frontmatter แล้วรัน `pnpm tasks:board` ดู [progress-board.md](../product/progress-board.md)
 - ถ้าแก้ฝั่ง frontend ให้รัน skill `frontend-review` และแก้ 🔴 ให้หมด
 - ตั้งสถานะเป็น `review` แล้วสรุปให้ผู้ใช้: ทำอะไรไปบ้าง, ลองด้วยตัวเองอย่างไร และจุดที่ควรดูเป็นพิเศษ
 
@@ -41,7 +41,7 @@ todo → [1 วางแผน] → in-progress → [2 ลงมือ] → [3 �
 
 - `git merge --no-ff` เข้า `develop` บนเครื่อง แล้วลบ Branch
 - ตั้งสถานะเป็น `done`
-- รัน `pnpm tasks:board` แล้ว commit [tasks/board.md](../../tasks/board.md) พร้อมการเปลี่ยนสถานะ เพราะ Story จะเป็น done ตอนนี้เอง (pre-commit hook สร้างบอร์ดให้ แต่ไม่ได้ใส่ `covers:` ให้ ถ้าลืม Story จะไม่ขยับ)
+- รัน `pnpm tasks:board` แล้ว commit [progress-board.md](../product/progress-board.md) พร้อมการเปลี่ยนสถานะ เพราะ Story จะเป็น done ตอนนี้เอง (pre-commit hook สร้างบอร์ดให้ แต่ไม่ได้ใส่ `covers:` ให้ ถ้าลืม Story จะไม่ขยับ)
 - ถ้ามี Remote ในอนาคต ให้เปลี่ยนขั้นนี้เป็นเปิด MR/PR
 
 ## กติกาที่ใช้ทุก Task

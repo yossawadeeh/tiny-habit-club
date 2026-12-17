@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// สร้าง tasks/board.md (บอร์ด Feature → User Story → Task) จาก PRD และ frontmatter ของ Task
+// สร้าง docs/product/progress-board.md (บอร์ด Feature → User Story → Task) จาก PRD และ frontmatter ของ Task
 //   node scripts/tasks-board.mjs          เขียนไฟล์
 //   node scripts/tasks-board.mjs --check  ไม่เขียน ออกด้วย code 1 ถ้าไฟล์ไม่ตรงกับที่ควรเป็น
 // ไม่มี dependency และไม่ใส่เวลาในผลลัพธ์ เพื่อให้ git diff มีแต่ของที่เปลี่ยนจริง
@@ -52,15 +52,27 @@ export function parseList(raw) {
   return items.map((s) => s.trim()).filter(Boolean);
 }
 
-/** อ่านเฉพาะ key ระดับบนสุดที่อยู่บรรทัดเดียว (list หลายบรรทัดอย่าง prd: ถูกข้าม) */
+/**
+ * อ่านเฉพาะ key ระดับบนสุด ถ้า value ว่าง (Prettier ตัด list ยาวลงบรรทัดถัดไป)
+ * ให้ต่อบรรทัดที่เยื้องเข้าไปเป็น value เดียวกัน
+ */
 export function parseFrontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---/);
   const out = {};
   if (!m) return out;
-  for (const line of m[1].split("\n")) {
-    const kv = line.match(/^([a-z_]+):\s*(.*)$/);
-    if (!kv || kv[2] === "") continue;
-    out[kv[1]] = kv[2].replace(/\s+#.*$/, "").trim();
+  const lines = m[1].split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const kv = lines[i].match(/^([a-z_]+):\s*(.*)$/);
+    if (!kv) continue;
+    let value = kv[2];
+    if (value === "") {
+      const parts = [];
+      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1]))
+        parts.push(lines[++i].trim());
+      value = parts.join(" ");
+    }
+    if (value === "") continue;
+    out[kv[1]] = value.replace(/\s+#.*$/, "").trim();
   }
   return out;
 }
@@ -106,7 +118,8 @@ export function parseStories(prd) {
 }
 
 /**
- * done        = มี Task ที่ done ระบุไว้ใน covers
+ * done        = มี Task ที่ done ระบุไว้ใน covers และไม่มี Task อื่นที่ระบุ covers แต่ยังไม่ done
+ *               (มี requirement ใหม่ → สร้าง Task ที่ covers Story นั้น Story จะกลับเป็น in progress จนกว่าจะเสร็จ)
  * in progress = ยังไม่ done และมี Task ที่ done แตะไว้ (touches) หรือ Task ที่ review / in-progress เกี่ยวข้อง
  * todo        = นอกนั้น (Task ที่ยัง todo แสดงในรายการแต่ไม่ทำให้ Story เริ่ม)
  */
@@ -121,7 +134,9 @@ export function storyStatus(storyId, tasks) {
   const tasksOut = related
     .map((r) => r.task)
     .sort((a, b) => a.id.localeCompare(b.id));
-  if (related.some((r) => r.covers && r.task.status === "done"))
+  const finished = related.some((r) => r.covers && r.task.status === "done");
+  const reopened = related.some((r) => r.covers && r.task.status !== "done");
+  if (finished && !reopened)
     return { status: "done", tasks: tasksOut, notes: [] };
   const started = related.some(
     (r) =>
@@ -190,10 +205,10 @@ export function buildBoard(prd, tasks) {
 const count = (items, key, value) =>
   items.filter((i) => key(i) === value).length;
 
-const taskLink = (t) =>
-  `[${t.id}](${t.file})${t.status === "done" ? "" : ` ${t.status}`}`;
+const taskLink = (t, base = "") =>
+  `[${t.id}](${base}${t.file})${t.status === "done" ? "" : ` ${t.status}`}`;
 
-export function renderBoard({ features, tasks }) {
+export function renderBoard({ features, tasks }, { taskBase = "" } = {}) {
   const allStories = features.flatMap((f) => f.storyRows);
   const row = (label, items, key) =>
     `| ${label} | ${["done", "in progress", "todo"].map((s) => count(items, key, s)).join(" | ")} |`;
@@ -208,7 +223,7 @@ export function renderBoard({ features, tasks }) {
     row("User Story", allStories, (s) => s.status),
     row("Task", tasks, taskStatus),
     "",
-    "วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**",
+    "วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**",
     "",
   ];
   for (const f of features) {
@@ -216,7 +231,7 @@ export function renderBoard({ features, tasks }) {
     L.push(`## ${head} — ${ICON[f.status]} ${f.status}`, "");
     for (const s of f.storyRows) {
       const tasksText = s.tasks.length
-        ? s.tasks.map(taskLink).join(", ")
+        ? s.tasks.map((t) => taskLink(t, taskBase)).join(", ")
         : "ยังไม่มี Task";
       const notes = s.notes.length ? ` · ⚠️ ${s.notes.join(" · ")}` : "";
       L.push(
@@ -225,7 +240,7 @@ export function renderBoard({ features, tasks }) {
     }
     for (const t of f.others) {
       L.push(
-        `- ${ICON[taskStatus(t)]} [${t.id}](${t.file}) ${t.title} — ${t.status}`,
+        `- ${ICON[taskStatus(t)]} [${t.id}](${taskBase}${t.file}) ${t.title} — ${t.status}`,
       );
     }
     if (!f.storyRows.length && !f.others.length) L.push("- ยังไม่มี Task");
@@ -234,6 +249,10 @@ export function renderBoard({ features, tasks }) {
   return L.join("\n");
 }
 
+/** บอร์ดอยู่ที่ docs/product/ จึงต้องชี้กลับไปที่ tasks/ */
+export const BOARD_PATH = "docs/product/progress-board.md";
+export const TASK_BASE = "../../tasks/";
+
 export function loadAndBuild(root) {
   const prd = readFileSync(join(root, "docs/product/requirements.md"), "utf8");
   const dir = join(root, "tasks");
@@ -241,14 +260,14 @@ export function loadAndBuild(root) {
     .filter((f) => /^\d{3}-.*\.md$/.test(f))
     .sort()
     .map((f) => parseTask(f, readFileSync(join(dir, f), "utf8")));
-  return renderBoard(buildBoard(prd, tasks));
+  return renderBoard(buildBoard(prd, tasks), { taskBase: TASK_BASE });
 }
 
 const isMain =
   process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const target = join(root, "tasks/board.md");
+  const target = join(root, BOARD_PATH);
   try {
     const md = loadAndBuild(root);
     if (process.argv.includes("--check")) {
@@ -258,14 +277,14 @@ if (isMain) {
       } catch {}
       if (current !== md) {
         console.error(
-          "tasks/board.md ไม่ตรงกับ Task และ PRD ปัจจุบัน ให้รัน: pnpm tasks:board",
+          `${BOARD_PATH} ไม่ตรงกับ Task และ PRD ปัจจุบัน ให้รัน: pnpm tasks:board`,
         );
         process.exit(1);
       }
-      console.log("tasks/board.md ตรงกับปัจจุบัน");
+      console.log(`${BOARD_PATH} ตรงกับปัจจุบัน`);
     } else {
       writeFileSync(target, md);
-      console.log("เขียน tasks/board.md แล้ว");
+      console.log(`เขียน ${BOARD_PATH} แล้ว`);
     }
   } catch (e) {
     console.error(e.message);

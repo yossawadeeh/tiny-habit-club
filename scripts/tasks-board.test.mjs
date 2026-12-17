@@ -42,6 +42,19 @@ test("parseFrontmatter: อ่าน key ระดับบนสุด ข้�
   assert.equal(fm.covers, "[US-6.1]");
 });
 
+test("parseFrontmatter: list ที่ Prettier ตัดลงบรรทัดถัดไปยังอ่านได้", () => {
+  const fm = parseFrontmatter(
+    '---\nid: 024\ntouches:\n  ["US-5.1 ขาด AC3 ส่วน Real-time (รอ F9/F10)"]\nstatus: done\n---\n',
+  );
+  assert.equal(fm.touches, '["US-5.1 ขาด AC3 ส่วน Real-time (รอ F9/F10)"]');
+  assert.equal(fm.status, "done");
+  const t = parseTask(
+    "024-a.md",
+    '---\nid: 024\ntitle: A\nfeature: membership\nkind: story\ntouches:\n  ["US-5.1 ขาด AC3 (รอ F9)"]\nstatus: done\n---\n',
+  );
+  assert.deepEqual(t.touches, [{ id: "US-5.1", note: "ขาด AC3 (รอ F9)" }]);
+});
+
 test("parseTask: แยก covers และ touches พร้อมหมายเหตุ", () => {
   const t = parseTask(
     "012-a.md",
@@ -124,6 +137,20 @@ test("storyStatus: Story ที่ครบแล้วไม่โชว์ห�
   assert.deepEqual(s.notes, []);
 });
 
+test("storyStatus: Task ใหม่ที่ยังไม่ done ระบุ covers ทำให้ Story ที่เคย done กลับเป็น in progress", () => {
+  const done = task("016", "done", { covers: ["US-7.2"] });
+  const reopened = storyStatus("US-7.2", [
+    done,
+    task("040", "todo", { covers: ["US-7.2"] }),
+  ]);
+  assert.equal(reopened.status, "in progress");
+  const finished = storyStatus("US-7.2", [
+    done,
+    task("040", "done", { covers: ["US-7.2"] }),
+  ]);
+  assert.equal(finished.status, "done");
+});
+
 test("featureStatus: สรุปจากสถานะของรายการข้างใน", () => {
   assert.equal(featureStatus(["done", "done"]), "done");
   assert.equal(featureStatus(["todo", "todo"]), "todo");
@@ -179,4 +206,14 @@ test("renderBoard: ผลลัพธ์เหมือนเดิมทุก�
     renderBoard(buildBoard(prd, tasks)),
     renderBoard(buildBoard(prd, tasks)),
   );
+});
+
+test("renderBoard: ใส่ prefix ให้ลิงก์ Task เมื่อบอร์ดอยู่คนละโฟลเดอร์", () => {
+  const tasks = [
+    task("004", "done", { covers: ["US-1.1"] }),
+    task("029", "todo", { feature: "infrastructure" }),
+  ];
+  const md = renderBoard(buildBoard(prd, tasks), { taskBase: "../../tasks/" });
+  assert.match(md, /\[004\]\(\.\.\/\.\.\/tasks\/004-x\.md\)/);
+  assert.match(md, /\[029\]\(\.\.\/\.\.\/tasks\/029-x\.md\)/);
 });

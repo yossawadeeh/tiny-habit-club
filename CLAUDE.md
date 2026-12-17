@@ -9,7 +9,7 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 - [docs/product/mockups/](docs/product/mockups/): Mockup Look D
 - [docs/how-we-work/definition-of-done.md](docs/how-we-work/definition-of-done.md): DoD ของ MVP จุดตรวจท้ายสัปดาห์ และจุดเสี่ยง
 - [docs/technical-decisions/](docs/technical-decisions/): ADR การตัดสินใจทางเทคนิค ถ้าจะเปลี่ยนการตัดสินใจเดิม ให้เขียน ADR ใหม่ ไม่แก้ฉบับเก่า
-- [tasks/](tasks/): งานที่ต้องทำ ไฟล์ละ 1 Task ดูความคืบหน้าราย Feature และ Story ที่ [tasks/board.md](tasks/board.md) (สร้างด้วย `pnpm tasks:board`) กติกาอยู่ที่ [tasks/README.md](tasks/README.md)
+- [tasks/](tasks/): งานที่ต้องทำ ไฟล์ละ 1 Task ดูความคืบหน้าราย Feature และ Story ที่ [docs/product/progress-board.md](docs/product/progress-board.md) (สร้างด้วย `pnpm tasks:board`) กติกาอยู่ที่ [tasks/README.md](tasks/README.md)
 
 ถ้า Mockup กับ PRD ไม่ตรงกัน ให้ยึด PRD ถ้า PRD ไม่ชัด ให้ถามผู้ใช้ ห้ามเดาเอง
 

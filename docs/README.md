@@ -12,14 +12,14 @@ Web App ให้แฟนหรือเพื่อน (ไม่เกิน 
 | ทำไมเลือก Stack หรือวิธีนี้ | [technical-decisions/](technical-decisions/) (ADR) |
 | ทำงาน 1 Task ตั้งแต่ต้นจนจบอย่างไร | [how-we-work/workflow.md](how-we-work/workflow.md) |
 | เมื่อไรถือว่าเสร็จ จุดตรวจรายสัปดาห์ และจุดเสี่ยง | [how-we-work/definition-of-done.md](how-we-work/definition-of-done.md) |
-| มีงานอะไรบ้าง แต่ละ Feature เหลืออะไร | [../tasks/board.md](../tasks/board.md) (บอร์ด Feature → Story → Task) และกติกาที่ [../tasks/README.md](../tasks/README.md) |
+| มีงานอะไรบ้าง แต่ละ Feature เหลืออะไร | [product/progress-board.md](product/progress-board.md) (บอร์ด Feature → Story → Task) และกติกาที่ [../tasks/README.md](../tasks/README.md) |
 | ข้อบังคับที่ห้ามพลาด และคำสั่งที่ใช้บ่อย | [../CLAUDE.md](../CLAUDE.md) |
 
 ## โครงสร้าง
 
 ```
 docs/
-├── product/               ระบบต้องทำอะไร: PRD, ประวัติการตัดสินใจ, Mockup
+├── product/               ระบบต้องทำอะไร: PRD, ประวัติการตัดสินใจ, บอร์ดความคืบหน้า, Mockup
 ├── technical-decisions/   ADR เลขเรียงตามเวลา ห้ามแก้ฉบับเก่า ให้เขียนฉบับใหม่แทน
 ├── how-we-work/           วิธีทำงานและ Definition of Done
 └── archive/               เอกสารที่ใช้เสร็จแล้ว เก็บไว้ดูประวัติ ไม่อัปเดตอีก

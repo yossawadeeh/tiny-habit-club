@@ -14,10 +14,10 @@
 
 ## ภาพรวมความคืบหน้า
 
-ดูที่ [board.md](board.md) (สร้างอัตโนมัติ ห้ามแก้ด้วยมือ) แสดง Feature → User Story → Task พร้อมสถานะ done / in progress / todo
+ดูที่ [progress-board.md](../docs/product/progress-board.md) (สร้างอัตโนมัติ ห้ามแก้ด้วยมือ) แสดง Feature → User Story → Task พร้อมสถานะ done / in progress / todo
 
 ```bash
-pnpm tasks:board          # สร้าง tasks/board.md ใหม่ (pre-commit hook ทำให้เองเมื่อ commit Task หรือ PRD)
+pnpm tasks:board          # สร้าง docs/product/progress-board.md ใหม่ (pre-commit hook ทำให้เองเมื่อ commit Task หรือ PRD)
 pnpm tasks:board:check    # ตรวจว่าไฟล์ตรงกับปัจจุบัน
 ```
 
