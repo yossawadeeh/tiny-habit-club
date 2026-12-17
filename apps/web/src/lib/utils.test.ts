@@ -9,6 +9,13 @@ describe("cn", () => {
     expect(cn("min-h-touch", "min-h-12")).toBe("min-h-12");
     expect(cn("min-h-12", "min-h-touch")).toBe("min-h-touch");
   });
+
+  it("treats the custom radius tokens as border radius that a later radius replaces (task 051)", () => {
+    expect(cn("rounded-full", "rounded-card")).toBe("rounded-card");
+    expect(cn("rounded-card", "rounded-full")).toBe("rounded-full");
+    expect(cn("rounded-input", "rounded-panel", "rounded-frame")).toBe("rounded-frame");
+    expect(cn("rounded-t-card", "rounded-t-lg")).toBe("rounded-t-lg");
+  });
 });
 
 describe("buttonVariants", () => {
