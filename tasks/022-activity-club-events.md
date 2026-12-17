@@ -68,6 +68,7 @@ prd: [US-9.1, US-3.2, US-4.3, US-5.1, US-5.2, RT-S2, PRD-6.2]
 - **ตัดสินจากสถานะใต้ล็อกใน `Record`** (ไม่ใช้ค่าที่อ่านก่อนเริ่ม) เพื่อให้บันทึกสองครั้งพร้อมกันระบุช่องที่เปลี่ยนจริง และไม่เกิดรายการซ้ำ
 - **Integration test เดิมที่นับ seq จาก 0:** `newStreamClub` ลบเหตุการณ์ `member.joined` ของเพื่อนที่เข้าร่วมตอน setup แล้วรีเซ็ต `event_seq` (รายการใน Feed ยังอยู่) เพื่อไม่ต้องแก้เลข seq ในทุก test ของ 020/049 · ส่วนการตรวจเหตุการณ์ใหม่ใช้ test ใหม่ `activity_club_events.integration_test.go` ที่ต่อ Stream จริง
 - ไม่ได้แก้ `internal/engine` / `internal/repo` · `banana list` ไม่มี template ที่เกี่ยว
+- **บทบาท Owner ตรวจนอกล็อก** ใน `UpdateInfo` และ `ChangeGoal` (`ownedClub` ก่อนเข้า `Record`) ปลอดภัยเฉพาะตราบที่โอนความเป็นเจ้าของไม่ได้ ถ้าเพิ่มการโอนในอนาคตต้องตรวจ `cur.Role` ซ้ำใต้ล็อก
 
 ### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_022`)
 

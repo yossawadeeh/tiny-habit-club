@@ -243,8 +243,13 @@ func newStreamClub(t *testing.T, s *streamServer, owner, friend *http.Client) (b
 		}
 		// The join logged member.joined (task 022). Tests of other events count
 		// from seq 0, so start the club's log over; the feed keeps the join item.
-		s.db.Exec("DELETE FROM club_stream_events WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?)", club.ID)
-		s.db.Exec("UPDATE clubs SET event_seq = 0 WHERE public_id = ?", club.ID)
+		// No stream may be open yet: it would have seen the old seq.
+		if err := s.db.Exec("DELETE FROM club_stream_events WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?)", club.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := s.db.Exec("UPDATE clubs SET event_seq = 0 WHERE public_id = ?", club.ID).Error; err != nil {
+			t.Fatal(err)
+		}
 	}
 	return s.srv.URL + "/api/clubs/" + club.ID, name
 }
