@@ -12,9 +12,18 @@ export type StreamStatus = "connecting" | "open" | "reconnecting" | "ended";
 
 /**
  * Why the stream stopped for good: not-found = not a member (or no such club),
- * forbidden = must set a new password first, unauthenticated = session dead.
+ * forbidden = must set a new password first, unauthenticated = session dead,
+ * revoked = I left (maybe in another tab) or was removed while it was open
+ * (access.revoked), club-deleted = the owner deleted the club (club.deleted).
  */
-export type StreamEndReason = "not-found" | "forbidden" | "unauthenticated";
+export type StreamEndReason =
+  "not-found" | "forbidden" | "unauthenticated" | "revoked" | "club-deleted";
+
+/** Events after which the server closes the stream: access is gone (task 049). */
+const ACCESS_LOST = new Map<string, StreamEndReason>([
+  ["access.revoked", "revoked"],
+  ["club.deleted", "club-deleted"],
+]);
 
 export interface ClubStreamOptions {
   clubId: string;
@@ -93,8 +102,14 @@ export function openClubStream(o: ClubStreamOptions): () => void {
   };
 
   const handle = (m: SseMessage, resumedFrom: string | null, offlineMs: number) => {
+    if (state.closed) return;
     if (m.id !== null) lastEventId = m.id;
-    if (m.event === "ready") {
+    const lost = ACCESS_LOST.get(m.event);
+    if (lost) {
+      // No reconnect: it would only get 404.
+      end(lost);
+      stopReading();
+    } else if (m.event === "ready") {
       failures = 0;
       refreshed = false;
       o.onStatus("open");

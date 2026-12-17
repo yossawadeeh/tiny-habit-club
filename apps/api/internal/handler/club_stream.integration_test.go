@@ -36,7 +36,7 @@ import (
 // testEventLog is a stream event log whose hub nobody listens to.
 func testEventLog(db *repo.DB, users repository.UserRepository, clock utils.Clock) *usecase.ClubEventLog {
 	return usecase.NewClubEventLog(db, repository.NewClubStreamEventRepository(db), users,
-		events.NewClubStreamHub(events.NewSessionRevocations()), clock)
+		events.NewClubStreamHub(events.NewSessionRevocations(), events.NewClubAccess()), clock)
 }
 
 type streamServer struct {
@@ -68,7 +68,8 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	}
 	clock := utils.NewSystemClock()
 	revocations := events.NewSessionRevocations()
-	hub := events.NewClubStreamHub(revocations)
+	access := events.NewClubAccess()
+	hub := events.NewClubStreamHub(revocations, access)
 	users := repository.NewUserRepository(db)
 	limits := repository.NewRateLimitRepository(db)
 	clubs := repository.NewClubRepository(db)
@@ -88,6 +89,8 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	routers.RegisterProgressRoutes(r, handler.NewProgressHandler(progress), requireAuth)
 	routers.RegisterCheckInRoutes(r, handler.NewCheckInHandler(usecase.NewCheckInUsecase(cfg, clubs, repository.NewCheckInRepository(db), files, st, clock, zap.NewNop(), eventLog)), requireAuth)
 	routers.RegisterClubStreamRoutes(r, handler.NewClubStreamHandler(usecase.NewClubStreamUsecase(cfg, clubs, streamLog, hub, auth, clock, zap.NewNop()), clock), requireAuth)
+	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
+		repository.NewMembershipRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
 	srv := httptest.NewUnstartedServer(r)
 	srv.Config.ReadTimeout = 300 * time.Millisecond
 	srv.Start()

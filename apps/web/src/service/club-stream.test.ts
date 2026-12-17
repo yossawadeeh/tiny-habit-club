@@ -246,3 +246,42 @@ describe("club stream: refused (RT-S7, E12)", () => {
     expect(server.fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("club stream: access lost (US-5.1 AC3, US-5.3 AC3, task 049)", () => {
+  it.each([
+    ["access.revoked", '{"reason":"removed"}', "revoked"],
+    ["club.deleted", "{}", "club-deleted"],
+  ])("ends for good on %s without passing it on or reconnecting", async (event, data, reason) => {
+    const server = fakeServer();
+    const s = open(server);
+    await flush();
+    server.connections[0]?.push("id: 3\nevent: ready\ndata: {}\n\n");
+    server.connections[0]?.push(`id: 3\nevent: ${event}\ndata: ${data}\n\n`);
+    await flush();
+    expect(s.onEnd).toHaveBeenCalledWith(reason);
+    expect(s.statuses.at(-1)).toBe("ended");
+    expect(s.events).toEqual([]);
+    // The client stopped reading (the server closes its end too) and never reconnects.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.fetch).toHaveBeenCalledTimes(1);
+    expect(s.onEnd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("club stream: event names", () => {
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "passes on an event named %s instead of ending",
+    async (name) => {
+      const server = fakeServer();
+      const s = open(server);
+      await flush();
+      server.connections[0]?.push(
+        `id: 3\nevent: ready\ndata: {}\n\nid: 4\nevent: ${name}\ndata: {}\n\n`,
+      );
+      await flush();
+      expect(s.onEnd).not.toHaveBeenCalled();
+      expect(s.events).toEqual([{ id: "4", type: name, data: {} }]);
+      s.close();
+    },
+  );
+});

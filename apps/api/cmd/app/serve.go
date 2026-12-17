@@ -34,6 +34,7 @@ func newServeCmd() *cobra.Command {
 					token.NewTokenIssuer,
 					utils.NewSystemClock,
 					events.NewSessionRevocations,
+					events.NewClubAccess,
 					events.NewClubStreamHub,
 					repository.NewTransactor,
 					// repositories

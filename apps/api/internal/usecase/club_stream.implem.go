@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"time"
@@ -67,8 +68,18 @@ func (u *clubStreamUsecase) Open(ctx context.Context, p utils.Principal, accessT
 	}
 	// Subscribe before reading the log: an event committed meanwhile comes
 	// from both, and the stream drops the copy by its seq.
-	s := &clubStream{u: u, sub: u.hub.Subscribe(club.Club.ID, p.SessionPublicID),
+	s := &clubStream{u: u, sub: u.hub.Subscribe(club.Club.ID, p.UserID, p.SessionPublicID),
 		clubID: club.Club.ID, userID: p.UserID, token: accessToken}
+	// Check again now that the stream is subscribed: access that ended after
+	// the check above was published before the subscription and would only
+	// be noticed at the next heartbeat (RT-S5, task 049).
+	if ok, err := u.clubs.IsActiveMember(ctx, club.Club.ID, p.UserID); err != nil || !ok {
+		s.Close()
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		return nil, ErrClubNotFound
+	}
 	if err := s.start(ctx, lastEventID); err != nil {
 		s.Close()
 		if errors.Is(err, repository.ErrClubGone) {
@@ -155,8 +166,31 @@ func (s *clubStream) Close() { s.sub.Close() }
 
 func (s *clubStream) Run(ctx context.Context, w StreamWriter) error {
 	defer s.Close()
+	err := s.run(ctx, w)
+	if errors.Is(err, errStreamClosed) {
+		return s.ended(w)
+	}
+	return err
+}
+
+// errStreamClosed: the subscription closed before a write. Nothing more is
+// sent but the reason, if access was lost (a revoked member gets no queued
+// event, not even their own member.left).
+var errStreamClosed = errors.New("stream closed")
+
+// emit writes an event unless the stream was closed meanwhile.
+func (s *clubStream) emit(w StreamWriter, id int64, typ string, data []byte) error {
+	select {
+	case <-s.sub.Closed():
+		return errStreamClosed
+	default:
+	}
+	return w.Event(id, typ, data)
+}
+
+func (s *clubStream) run(ctx context.Context, w StreamWriter) error {
 	if s.reset {
-		if err := w.Event(s.last, StreamEventReset, emptyJSON); err != nil {
+		if err := s.emit(w, s.last, StreamEventReset, emptyJSON); err != nil {
 			return err
 		}
 	}
@@ -164,17 +198,23 @@ func (s *clubStream) Run(ctx context.Context, w StreamWriter) error {
 		return err
 	}
 	s.replay = nil
-	if err := w.Event(s.last, StreamEventReady, emptyJSON); err != nil {
+	if err := s.emit(w, s.last, StreamEventReady, emptyJSON); err != nil {
 		return err
 	}
 	tick, stop := s.u.newTicker(s.u.heartbeat)
 	defer stop()
 	for {
+		// Lost access goes first: events still buffered are not sent after it.
+		select {
+		case <-s.sub.Closed():
+			return errStreamClosed
+		default:
+		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-s.sub.Closed(): // session revoked, or server stopping
-			return nil
+		case <-s.sub.Closed():
+			return errStreamClosed
 		case ev := <-s.sub.Events():
 			if err := s.deliver(ctx, w, ev); err != nil {
 				return err
@@ -198,6 +238,23 @@ func (s *clubStream) Run(ctx context.Context, w StreamWriter) error {
 	}
 }
 
+// ended tells the client why the stream ends, if it lost access: it left or
+// was removed (access.revoked), or the club was deleted (club.deleted). A
+// session revoked or the server stopping ends the stream without a word.
+func (s *clubStream) ended(w StreamWriter) error {
+	switch c := s.sub.Cause().(type) {
+	case events.MembershipRevoked:
+		data, err := json.Marshal(map[string]string{"reason": string(c.Reason)})
+		if err != nil {
+			return err
+		}
+		return w.Event(s.last, models.StreamAccessRevoked, data)
+	case events.ClubDeleted:
+		return w.Event(s.last, models.StreamClubDeleted, emptyJSON)
+	}
+	return nil
+}
+
 // deliver sends ev if it is the next one, catches up from the log if events
 // came out of order, and drops copies of events already sent.
 func (s *clubStream) deliver(ctx context.Context, w StreamWriter, ev events.ClubEvent) error {
@@ -205,7 +262,7 @@ func (s *clubStream) deliver(ctx context.Context, w StreamWriter, ev events.Club
 	case ev.Seq <= s.last:
 		return nil
 	case ev.Seq == s.last+1:
-		if err := w.Event(ev.Seq, ev.Type, ev.Data); err != nil {
+		if err := s.emit(w, ev.Seq, ev.Type, ev.Data); err != nil {
 			return err
 		}
 		s.last = ev.Seq
@@ -229,12 +286,12 @@ func (s *clubStream) catchUp(ctx context.Context, w StreamWriter) error {
 		return err
 	}
 	s.last = current
-	return w.Event(s.last, StreamEventReset, emptyJSON)
+	return s.emit(w, s.last, StreamEventReset, emptyJSON)
 }
 
 func (s *clubStream) send(w StreamWriter, evs []models.ClubStreamEvent) error {
 	for _, ev := range evs {
-		if err := w.Event(ev.Seq, ev.Type, ev.Payload); err != nil {
+		if err := s.emit(w, ev.Seq, ev.Type, ev.Payload); err != nil {
 			return err
 		}
 		s.last = ev.Seq

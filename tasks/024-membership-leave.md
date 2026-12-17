@@ -4,8 +4,7 @@ title: ออกจาก Club (ยืนยันก่อน) และเส�
 feature: membership
 kind: story
 covers: [US-5.4]
-touches:
-  ["US-5.1 ขาด AC3 ส่วน Real-time: แท็บอื่นของคนที่ออกต้องเห็น Dialog (รอ F9/F10)"]
+touches: ["US-5.1 ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049"]
 status: done
 week: 3
 estimate: 0.5d

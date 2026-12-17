@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 6 | 5 | 3 |
 | User Story | 18 | 3 | 3 |
-| Task | 36 | 0 | 15 |
+| Task | 36 | 1 | 15 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -34,9 +34,9 @@
 
 ## F5 · Membership Management — 🟡 in progress
 
-- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) todo · ⚠️ ขาด AC3 ส่วน Real-time: แท็บอื่นของคนที่ออกต้องเห็น Dialog (รอ F9/F10)
-- ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md)
-- ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md)
+- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) review · ⚠️ ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049
+- ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md), [049](../../tasks/049-activity-revoke-access.md) review
+- ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md), [049](../../tasks/049-activity-revoke-access.md) review
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
 
 ## F6 · Check-in — ✅ done
@@ -44,6 +44,7 @@
 - ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](../../tasks/012-checkin-today.md), [014](../../tasks/014-checkin-backdate.md), [016](../../tasks/016-progress-history-calendar.md), [032](../../tasks/032-storage-orphan-cleanup.md), [038](../../tasks/038-check-in-card-layout.md)
+- ⬜ [052](../../tasks/052-checkin-recheck-membership-in-lock.md) Check-in ตรวจสมาชิกซ้ำใต้ล็อก Club (ไม่ให้ Check-in ลงหลังออกจาก Club) — todo
 
 ## F7 · Progress Tracking — ✅ done
 
@@ -57,7 +58,7 @@
 ## F9 · Live Activity (SSE) — 🟡 in progress
 
 - 🟡 **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — in progress · [020](../../tasks/020-activity-sse-stream.md), [021](../../tasks/021-activity-feed.md) todo, [022](../../tasks/022-activity-club-events.md) todo · ⚠️ ส่วน Stream: AC4–AC7 ครบ, AC3 เฉพาะเหตุการณ์ Check-in (Feed UI/AC1/AC2/AC8 อยู่ 021–023)
-- ⬜ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — todo
+- 🟡 [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — review
 
 ## F10 · Group Chat (WebSocket) — ⬜ todo
 

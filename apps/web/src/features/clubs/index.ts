@@ -3,6 +3,7 @@ export { ClubsLeftToday } from "./components/clubs-left-today";
 export { ClubNav } from "./components/club-nav";
 export { CreateClubForm } from "./components/create-club-form";
 export { useClub, useMyClubs, clubKeys } from "./api/use-clubs";
+export { ClubGoneDialog, type ClubGoneReason } from "./components/club-gone-dialog";
 export type { Club } from "./api/clubs-api";
 export { goalLabel, periodUnit } from "./utils/goal";
 export { ClubHeader } from "./components/club-header";

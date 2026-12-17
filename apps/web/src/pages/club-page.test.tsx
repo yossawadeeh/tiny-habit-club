@@ -269,3 +269,132 @@ describe("club page: live updates (US-7.1 AC4, US-9.1 AC4)", () => {
     });
   });
 });
+
+/** The club page with a Home route to land on; my club list holds this club. */
+function renderClubPageWithHome() {
+  const view = renderWithProviders(
+    <Routes>
+      <Route path="/clubs/:clubId" element={<ClubPage />} />
+      <Route path="/home" element={<p>หน้า Home</p>} />
+    </Routes>,
+    { path: "/clubs/c" },
+  );
+  view.client.setQueryData(["clubs", "list"], { clubs: [club], maxClubs: 20 });
+  return view;
+}
+
+const listedClubs = (client: ReturnType<typeof renderWithProviders>["client"]) =>
+  client.getQueryData<{ clubs: { id: string }[] }>(["clubs", "list"])?.clubs.map((c) => c.id);
+
+describe("club page: access lost while it is open (US-5.1 AC3, US-5.3 AC3, E6, task 049)", () => {
+  it.each([
+    ["access.revoked", '{"reason":"removed"}', "คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว"],
+    ["access.revoked", '{"reason":"left"}', "คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว"],
+    ["club.deleted", "{}", "Club นี้ถูกลบแล้ว"],
+  ])(
+    "%s %s: says so, drops the club from my list and goes Home on ตกลง",
+    async (event, data, title) => {
+      fakeApi();
+      const stream = fakeStream();
+      const { client } = renderClubPageWithHome();
+      await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+      await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+
+      await stream.send(`id: 1\nevent: ${event}\ndata: ${data}\n\n`);
+
+      const dialog = await screen.findByRole("dialog", { name: title });
+      expect(within(dialog).getByText("ระบบจะพาคุณกลับหน้าแรก")).toBeTruthy();
+      // The club leaves the left menu and Home at once, and the page behind is gone.
+      expect(listedClubs(client)).toEqual([]);
+      expect(screen.queryByRole("heading", { name: "☀️ วันนี้ของ Club" })).toBeNull();
+
+      await userEvent.setup().click(within(dialog).getByRole("button", { name: "ตกลง" }));
+      expect(await screen.findByText("หน้า Home")).toBeTruthy();
+      expect(client.getQueryData(["clubs", "detail", "c"])).toBeUndefined();
+    },
+  );
+
+  it("goes Home when the dialog is closed with ✕ too", async () => {
+    fakeApi();
+    const stream = fakeStream();
+    renderClubPageWithHome();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: club.deleted\ndata: {}\n\n");
+    const dialog = await screen.findByRole("dialog", { name: "Club นี้ถูกลบแล้ว" });
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "ปิด" }));
+    expect(await screen.findByText("หน้า Home")).toBeTruthy();
+  });
+
+  it("refetches the today card and the club when another member leaves or is removed", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(count("get /clubs/c")).toBeGreaterThanOrEqual(2);
+    });
+    const progressLoads = count("get /clubs/c/progress");
+    const clubLoads = count("get /clubs/c");
+
+    await stream.send('id: 2\nevent: member.left\ndata: {"memberId":"u2"}\n\n');
+    await waitFor(() => {
+      expect(count("get /clubs/c/progress")).toBe(progressLoads + 1);
+    });
+    expect(count("get /clubs/c")).toBe(clubLoads + 1);
+    await stream.send('id: 3\nevent: member.removed\ndata: {"memberId":"u3"}\n\n');
+    await waitFor(() => {
+      expect(count("get /clubs/c/progress")).toBe(progressLoads + 2);
+    });
+  });
+
+  it("leaving in this tab shows the leave flow's toast and Home, not the revoked dialog", async () => {
+    const calls = fakeApi();
+    const answered = api.defaults.adapter as Adapter;
+    let finishLeave: () => void = () => undefined;
+    api.defaults.adapter = ((config) => {
+      if (config.method === "get" && config.url === "/clubs/c") {
+        calls.push("get /clubs/c");
+        return Promise.resolve({
+          data: { data: { item: { ...club, role: "member" } } },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        });
+      }
+      if (config.method === "post" && config.url === "/clubs/c/leave") {
+        return new Promise((resolve) => {
+          finishLeave = () => {
+            resolve({
+              data: { data: { item: {} } },
+              status: 200,
+              statusText: "OK",
+              headers: {},
+              config,
+            });
+          };
+        });
+      }
+      return answered(config);
+    }) as Adapter;
+    const stream = fakeStream();
+    renderClubPageWithHome();
+    const user = userEvent.setup();
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await user.click(await screen.findByRole("button", { name: "เมนูเพิ่มเติม" }));
+    await user.click(screen.getByRole("button", { name: "🚪 ออกจาก Club" }));
+    const confirm = screen.getByRole("dialog", { name: "ออกจาก 📚 อ่านหนังสือ?" });
+    await user.click(within(confirm).getByRole("button", { name: "ออกจาก Club" }));
+
+    // The server cuts this tab's stream before the leave request answers.
+    await stream.send('id: 1\nevent: access.revoked\ndata: {"reason":"left"}\n\n');
+    await new Promise((r) => setTimeout(r, 20));
+    finishLeave();
+
+    expect(await screen.findByText("หน้า Home")).toBeTruthy();
+    expect(screen.getByText("ออกจาก Club แล้ว")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว" })).toBeNull();
+  });
+});

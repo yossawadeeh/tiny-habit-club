@@ -11,9 +11,10 @@ import (
 	"time"
 )
 
-// Cancelling and making check-ins while the owner deletes the club: every
-// write locks the club row first (task 020), so nothing deadlocks and each
-// request ends as success or "club not found", never a 500.
+// Cancelling and making check-ins, and a member leaving, while the owner
+// deletes the club: every write locks the club row first (tasks 020, 049), so
+// nothing deadlocks and each request ends as success or "club not found",
+// never a 500.
 func TestCheckInWritesRacingClubDeleteFinishWithoutDeadlock(t *testing.T) {
 	srv, db := newMembershipServer(t)
 	owner := signUp(t, srv, "มายด์")
@@ -46,7 +47,7 @@ func TestCheckInWritesRacingClubDeleteFinishWithoutDeadlock(t *testing.T) {
 			st   int
 			code string
 		}
-		results := make(chan result, 3)
+		results := make(chan result, 4)
 		var wg sync.WaitGroup
 		run := func(what string, f func() (int, string)) {
 			wg.Go(func() {
@@ -60,6 +61,9 @@ func TestCheckInWritesRacingClubDeleteFinishWithoutDeadlock(t *testing.T) {
 		run("check-in", func() (int, string) {
 			return send(t, friend, http.MethodPost, base+"/check-ins", "application/json", strings.NewReader(`{}`), nil)
 		})
+		run("leave", func() (int, string) { // logs member.left under the same club lock (task 049)
+			return send(t, friend, http.MethodPost, base+"/leave", "", nil, nil)
+		})
 		run("delete", func() (int, string) {
 			return send(t, owner, http.MethodDelete, base, "application/json", strings.NewReader(`{"name":"`+name+`"}`), nil)
 		})
@@ -72,7 +76,7 @@ func TestCheckInWritesRacingClubDeleteFinishWithoutDeadlock(t *testing.T) {
 		}
 		close(results)
 		for r := range results {
-			ok := map[string][]int{"cancel": {200, 404}, "check-in": {201, 404}, "delete": {200}}[r.what]
+			ok := map[string][]int{"cancel": {200, 404}, "check-in": {201, 404}, "leave": {200, 404}, "delete": {200}}[r.what]
 			if r.st != ok[0] && (len(ok) < 2 || r.st != ok[1]) {
 				t.Fatalf("round %d %s: %d %s", round, r.what, r.st, r.code)
 			}
