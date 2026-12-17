@@ -19,6 +19,8 @@ type fakeUsers struct {
 	byID   map[uint]*models.User
 
 	failSetAvatar bool // next SetAvatarKey fails (simulated DB error)
+
+	sessions *fakeSessions // revoked by ResetToTemporary, when set
 }
 
 func newFakeUsers() *fakeUsers { return &fakeUsers{byID: map[uint]*models.User{}} }
@@ -73,13 +75,18 @@ func (f *fakeUsers) UpdatePassword(_ context.Context, id uint, hash string, at t
 	return nil
 }
 
-func (f *fakeUsers) SetTemporaryPassword(ctx context.Context, id uint, hash string, at time.Time) error {
+// ResetToTemporary mimics the transaction: the sessions (if linked) are
+// revoked along with the password and flag.
+func (f *fakeUsers) ResetToTemporary(ctx context.Context, id uint, hash string, at time.Time) error {
 	if err := f.UpdatePassword(ctx, id, hash, at); err != nil {
 		return err
 	}
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.byID[id].MustChangePassword = true
+	f.mu.Unlock()
+	if f.sessions != nil {
+		_, _ = f.sessions.RevokeAllExcept(ctx, id, 0, at)
+	}
 	return nil
 }
 

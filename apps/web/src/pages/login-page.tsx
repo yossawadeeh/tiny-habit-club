@@ -1,5 +1,5 @@
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { LoginForm, useSession } from "@/features/auth";
+import { LoginForm, signedInPath, useSession } from "@/features/auth";
 import { safeNextPath } from "@/service/api-error";
 
 /** Look D: docs/product/mockups/login.dc.html */
@@ -9,7 +9,7 @@ export function LoginPage() {
   const session = useSession();
   const next = safeNextPath(params.get("next"));
 
-  if (session.data) return <Navigate to={next} replace />;
+  if (session.data) return <Navigate to={signedInPath(session.data, next)} replace />;
 
   return (
     <div className="flex flex-wrap gap-3.5 rounded-frame bg-surface p-3.5 shadow-frame">
@@ -40,8 +40,8 @@ export function LoginPage() {
       <section className="flex flex-[1_1_420px] flex-col justify-center gap-[18px] rounded-panel bg-card px-6 py-10 md:px-9">
         <h1 className="m-0 text-[32px] font-extrabold tracking-tight">เข้าสู่ระบบ</h1>
         <LoginForm
-          onSuccess={() => {
-            void navigate(next, { replace: true });
+          onSuccess={(user) => {
+            void navigate(signedInPath(user, next), { replace: true });
           }}
         />
         <span className="text-center text-sm text-muted">

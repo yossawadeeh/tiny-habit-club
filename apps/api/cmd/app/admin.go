@@ -37,7 +37,7 @@ func newResetPasswordCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			uc := usecase.NewAdminUsecase(repository.NewUserRepository(db), repository.NewSessionRepository(db), utils.NewSystemClock())
+			uc := usecase.NewAdminUsecase(repository.NewUserRepository(db), utils.NewSystemClock())
 			return resetPassword(cmd.Context(), uc, email, cmd.OutOrStdout())
 		},
 	}

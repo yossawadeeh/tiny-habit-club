@@ -39,9 +39,20 @@ func (r *userRepository) UpdatePassword(ctx context.Context, id uint, hash strin
 		"must_change_password": false, "updated_at": at})
 }
 
-func (r *userRepository) SetTemporaryPassword(ctx context.Context, id uint, hash string, at time.Time) error {
-	return r.update(ctx, id, map[string]any{"password_hash": hash, "password_changed_at": at,
-		"must_change_password": true, "updated_at": at})
+// ResetToTemporary sets the password and the flag and revokes every session
+// in one transaction: a failed revoke must not leave a temporary password
+// that the old sessions outlive (US-12.1 AC3).
+func (r *userRepository) ResetToTemporary(ctx context.Context, id uint, hash string, at time.Time) error {
+	db := r.users.DB()
+	return db.InTx(ctx, func(ctx context.Context) error {
+		if err := r.update(ctx, id, map[string]any{"password_hash": hash, "password_changed_at": at,
+			"must_change_password": true, "updated_at": at}); err != nil {
+			return err
+		}
+		return db.Conn(ctx).Model(&models.Session{}).
+			Where("user_id = ? AND revoked_at IS NULL", id).
+			Update("revoked_at", at).Error
+	})
 }
 
 func (r *userRepository) UpdateDisplayName(ctx context.Context, id uint, name string, at time.Time) error {

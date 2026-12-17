@@ -2,7 +2,7 @@ import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/app-layout";
 import { PagePlaceholder } from "@/components/page-placeholder";
 import { ToastProvider } from "@/components/toast";
-import { AccountMenu, RequireAuth } from "@/features/auth";
+import { AccountMenu, RequireAuth, useSession } from "@/features/auth";
 import { ClubNav } from "@/features/clubs";
 import { AccountPage } from "@/pages/account-page";
 import { CreateClubPage } from "@/pages/create-club-page";
@@ -68,9 +68,15 @@ function PublicShell() {
 }
 
 function SignedInShell() {
+  // No club list while a temporary password is in use: the API refuses it
+  // until the new password is set (US-12.1 AC4).
+  const mustChangePassword = useSession().data?.mustChangePassword === true;
   return (
     <RequireAuth>
-      <AppLayout accountSlot={<AccountMenu />} clubNav={<ClubNav />}>
+      <AppLayout
+        accountSlot={<AccountMenu />}
+        clubNav={mustChangePassword ? undefined : <ClubNav />}
+      >
         <Outlet />
       </AppLayout>
     </RequireAuth>

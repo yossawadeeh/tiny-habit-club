@@ -3,13 +3,11 @@ import { Navigate, useLocation } from "react-router-dom";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/button";
 import { useSession } from "../api/use-session";
+import { SET_NEW_PASSWORD_PATH } from "../utils/signed-in-path";
 
 export interface RequireAuthProps {
   children: ReactNode;
 }
-
-/** Where a user with an admin's temporary password must go first (US-12.1 AC4). */
-export const SET_NEW_PASSWORD_PATH = "/account/password";
 
 /**
  * Guards signed-in pages (US-1.2 AC5): not signed in → /login?next=<this page>,

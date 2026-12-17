@@ -3,11 +3,12 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { toApiError } from "@/service/api-error";
+import type { CurrentUser } from "../api/auth-api";
 import { useLogin } from "../api/use-session";
 import { loginSchema, type LoginForm as LoginValues } from "../utils/auth-schemas";
 
 export interface LoginFormProps {
-  onSuccess: () => void;
+  onSuccess: (user: CurrentUser) => void;
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {

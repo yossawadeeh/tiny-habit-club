@@ -14,7 +14,7 @@ func TestAdminResetPasswordUS121(t *testing.T) {
 	e := newAuthEnv(t)
 	ctx := context.Background()
 	old := e.register(t, "mind@x.com", "old-password-1")
-	admin := usecase.NewAdminUsecase(e.users, e.sessions, e.clock)
+	admin := usecase.NewAdminUsecase(e.users, e.clock)
 
 	temp, err := admin.ResetPassword(ctx, "  MIND@x.com ")
 	if err != nil {
@@ -42,6 +42,13 @@ func TestAdminResetPasswordUS121(t *testing.T) {
 		t.Fatalf("principal %+v (%v): must change the password first (AC4)", p, err)
 	}
 
+	err = e.uc.ChangePassword(ctx, usecase.ChangePasswordInput{UserID: p.UserID, SessionID: p.SessionID,
+		CurrentPassword: temp, NewPassword: temp, NewPasswordConfirm: temp})
+	wantCode(t, err, "PASSWORD_SAME_AS_TEMPORARY")
+	if p, _ := e.uc.Authenticate(ctx, res.AccessToken); !p.MustChangePassword {
+		t.Fatal("keeping the temporary password must not lift the requirement")
+	}
+
 	if err := e.uc.ChangePassword(ctx, usecase.ChangePasswordInput{UserID: p.UserID, SessionID: p.SessionID,
 		CurrentPassword: temp, NewPassword: "new-password-1", NewPasswordConfirm: "new-password-1"}); err != nil {
 		t.Fatal(err)
@@ -53,6 +60,6 @@ func TestAdminResetPasswordUS121(t *testing.T) {
 
 func TestAdminResetPasswordUnknownEmail(t *testing.T) {
 	e := newAuthEnv(t)
-	_, err := usecase.NewAdminUsecase(e.users, e.sessions, e.clock).ResetPassword(context.Background(), "nobody@x.com")
+	_, err := usecase.NewAdminUsecase(e.users, e.clock).ResetPassword(context.Background(), "nobody@x.com")
 	wantCode(t, err, "USER_NOT_FOUND")
 }

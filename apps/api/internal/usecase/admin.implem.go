@@ -18,14 +18,13 @@ var ErrUserNotFound = apperror.NotFound("USER_NOT_FOUND", "ไม่พบผู
 const temporaryPasswordChars = 12
 
 type adminUsecase struct {
-	users    repository.UserRepository
-	sessions repository.SessionRepository
-	clock    utils.Clock
+	users repository.UserRepository
+	clock utils.Clock
 }
 
 // NewAdminUsecase returns the AdminUsecase.
-func NewAdminUsecase(users repository.UserRepository, sessions repository.SessionRepository, clock utils.Clock) AdminUsecase {
-	return &adminUsecase{users: users, sessions: sessions, clock: clock}
+func NewAdminUsecase(users repository.UserRepository, clock utils.Clock) AdminUsecase {
+	return &adminUsecase{users: users, clock: clock}
 }
 
 func (u *adminUsecase) ResetPassword(ctx context.Context, email string) (string, error) {
@@ -44,13 +43,9 @@ func (u *adminUsecase) ResetPassword(ctx context.Context, email string) (string,
 	if err != nil {
 		return "", apperror.Internal(err)
 	}
-	now := u.clock.Now()
-	if err := u.users.SetTemporaryPassword(ctx, user.ID, hash, now); err != nil {
-		return "", apperror.Internal(err)
-	}
-	// Revoked in the database: every API request checks the session, so the
-	// running server rejects them at once (AC3).
-	if _, err := u.sessions.RevokeAllExcept(ctx, user.ID, 0, now); err != nil {
+	// Sessions are revoked in the database in the same transaction: every API
+	// request checks the session, so the running server rejects them at once (AC3).
+	if err := u.users.ResetToTemporary(ctx, user.ID, hash, u.clock.Now()); err != nil {
 		return "", apperror.Internal(err)
 	}
 	return temp, nil

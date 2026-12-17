@@ -83,10 +83,12 @@ export function ChangePasswordForm() {
         error={errors.newPasswordConfirm?.message}
         {...register("newPasswordConfirm")}
       />
-      <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
-        <span aria-hidden="true">📱</span>
-        <span>เปลี่ยนแล้ว อุปกรณ์อื่นที่ล็อกอินอยู่จะถูกออกจากระบบ ส่วนเครื่องนี้ยังใช้งานต่อได้</span>
-      </div>
+      {temporary ? null : (
+        <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
+          <span aria-hidden="true">📱</span>
+          <span>เปลี่ยนแล้ว อุปกรณ์อื่นที่ล็อกอินอยู่จะถูกออกจากระบบ ส่วนเครื่องนี้ยังใช้งานต่อได้</span>
+        </div>
+      )}
       <div className="flex flex-wrap justify-end gap-2.5">
         {temporary ? null : (
           <Link to="/account/profile" className={buttonVariants({ intent: "secondary" })}>

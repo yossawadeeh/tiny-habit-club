@@ -27,6 +27,9 @@ var (
 	ErrInvalidCredentials   = apperror.Unauthorized("INVALID_CREDENTIALS", "Email หรือ Password ไม่ถูกต้อง")
 	ErrUnauthenticated      = apperror.Unauthorized("UNAUTHENTICATED", "กรุณาเข้าสู่ระบบ")
 	ErrCurrentPasswordWrong = apperror.BadRequest("CURRENT_PASSWORD_WRONG", "รหัสผ่านปัจจุบันไม่ถูกต้อง")
+	// ErrSameAsTemporary: the new password must not be the admin's temporary
+	// one, or the reset would leave a password someone else has seen (US-12.1).
+	ErrSameAsTemporary = apperror.BadRequest("PASSWORD_SAME_AS_TEMPORARY", "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านชั่วคราว")
 )
 
 // loginLockedError tells the user how long to wait (US-1.2 AC2).
@@ -359,6 +362,9 @@ func (u *authUsecase) ChangePassword(ctx context.Context, in ChangePasswordInput
 	}
 	if in.NewPassword != in.NewPasswordConfirm {
 		return ErrPasswordMismatch
+	}
+	if user.MustChangePassword && in.NewPassword == in.CurrentPassword {
+		return ErrSameAsTemporary
 	}
 	hash, err := utils.HashPassword(in.NewPassword)
 	if err != nil {

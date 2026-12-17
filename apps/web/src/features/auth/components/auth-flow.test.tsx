@@ -5,6 +5,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
 import { ChangePasswordPage } from "@/pages/change-password-page";
+import { JoinPage } from "@/pages/join-page";
 import { LoginPage } from "@/pages/login-page";
 import { makeApiError } from "@/service/api-error";
 import { RequireAuth } from "./require-auth";
@@ -41,6 +42,7 @@ function Routes_() {
           </RequireAuth>
         }
       />
+      <Route path="/join/:token" element={<JoinPage />} />
       <Route path="/home" element={<Where />} />
     </Routes>
   );
@@ -70,6 +72,7 @@ describe("temporary password from the admin (US-12.1 AC4)", () => {
     expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
     expect(screen.queryByText(/^at /)).toBeNull();
     expect(screen.queryByRole("link", { name: "ยกเลิก" })).toBeNull();
+    expect(screen.queryByText(/อุปกรณ์อื่นที่ล็อกอินอยู่จะถูกออกจากระบบ/)).toBeNull();
     await user.type(screen.getByLabelText("รหัสผ่านชั่วคราว"), "Temp2345abcd");
     await user.type(screen.getByLabelText("รหัสผ่านใหม่"), "password2");
     await user.type(screen.getByLabelText("พิมพ์รหัสผ่านใหม่อีกครั้ง"), "password2");
@@ -81,6 +84,24 @@ describe("temporary password from the admin (US-12.1 AC4)", () => {
       newPassword: "password2",
       newPasswordConfirm: "password2",
     });
+  });
+
+  it("sends the user to set a new password right after logging in, even when next is the join page", async () => {
+    vi.mocked(authApi.login).mockResolvedValue(temp);
+    renderWithProviders(<Routes_ />, { path: "/login?next=%2Fjoin%2Fabc%3Fauto%3D1" });
+
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), "mind@x.com");
+    await user.type(screen.getByLabelText("Password"), "Temp2345abcd");
+    await user.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
+
+    expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
+  });
+
+  it("sends a signed-in user from the join page to set a new password first", async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue(temp);
+    renderWithProviders(<Routes_ />, { path: "/join/abc?auto=1" });
+    expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
   });
 
   it("keeps sending the user back until the password is changed", async () => {
