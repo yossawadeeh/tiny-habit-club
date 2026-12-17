@@ -91,6 +91,23 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		}
 	}
 
+	// Reactions with their feed items (task 023): the friend reacted to the owner's check-in.
+	reactions := repository.NewReactionRepository(db)
+	for _, c := range []*models.Club{doomed, kept} {
+		ci, err := checkIns.FindOnDate(ctx, c.ID, owner.ID, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := &models.Reaction{CheckInID: ci.ID, UserID: friend.ID, Emoji: models.ReactionFire, CreatedAt: at, UpdatedAt: at}
+		if err := reactions.Upsert(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		if err := feed.Create(ctx, &models.Activity{ClubID: c.ID, ActorID: friend.ID, Type: models.ActivityReaction,
+			CheckInID: &ci.ID, ReactionID: &r.ID, CreatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	photoKeys := []string{ownersPhoto.StorageKey, friendsPhoto.StorageKey}
 	t.Cleanup(func() { db.Gorm().Exec("DELETE FROM storage_deletions WHERE storage_key IN ?", photoKeys) })
 
@@ -129,6 +146,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		"files":              count("files", "id IN ?", []uint{ownersPhoto.ID, friendsPhoto.ID}),
 		"club_stream_events": count("club_stream_events", "club_id = ?", doomed.ID),
 		"activities":         count("activities", "club_id = ?", doomed.ID),
+		"reactions":          count("reactions", "check_in_id IN (SELECT id FROM check_ins WHERE club_id = ?)", doomed.ID),
 	} {
 		if n != 0 {
 			t.Errorf("%d rows left in %s", n, table)
@@ -137,7 +155,8 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	// The other club and an upload no check-in uses are not touched.
 	if count("club_members", "club_id = ?", kept.ID) != 2 || count("check_ins", "club_id = ?", kept.ID) != 2 ||
 		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 ||
-		count("club_stream_events", "club_id = ?", kept.ID) != 1 || count("activities", "club_id = ?", kept.ID) != 1 {
+		count("club_stream_events", "club_id = ?", kept.ID) != 1 || count("activities", "club_id = ?", kept.ID) != 2 ||
+		count("reactions", "check_in_id IN (SELECT id FROM check_ins WHERE club_id = ?)", kept.ID) != 1 {
 		t.Fatal("deleted rows of another club or an unused upload")
 	}
 

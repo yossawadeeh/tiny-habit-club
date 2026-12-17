@@ -19,13 +19,14 @@ var (
 type activityUsecase struct {
 	clubs      repository.ClubRepository
 	activities repository.ActivityRepository
+	reactions  repository.ReactionRepository
 	storage    storage.Storage
 }
 
 // NewActivityUsecase returns the ActivityUsecase.
 func NewActivityUsecase(clubs repository.ClubRepository, activities repository.ActivityRepository,
-	st storage.Storage) ActivityUsecase {
-	return &activityUsecase{clubs: clubs, activities: activities, storage: st}
+	reactions repository.ReactionRepository, st storage.Storage) ActivityUsecase {
+	return &activityUsecase{clubs: clubs, activities: activities, reactions: reactions, storage: st}
 }
 
 func (u *activityUsecase) List(ctx context.Context, userID uint, clubPublicID, before string) (*ActivityPage, error) {
@@ -78,13 +79,32 @@ func (u *activityUsecase) Get(ctx context.Context, userID uint, clubPublicID, ac
 	return &views[0], nil
 }
 
-// views adds what the viewer sees: me or not, left or not, and the actor's
-// picture (one presigned URL per actor).
+// views adds what the viewer sees: me or not, left or not, the actor's
+// picture (one presigned URL per actor) and the reactions of check-in items
+// (one query for the whole page).
 func (u *activityUsecase) views(ctx context.Context, userID uint, items []composeModel.ActivityItem) ([]ActivityView, error) {
+	var checkInIDs []uint
+	for _, it := range items {
+		if it.CheckIn != nil {
+			checkInIDs = append(checkInIDs, it.CheckIn.ID)
+		}
+	}
+	rows, err := u.reactions.ListForCheckIns(ctx, checkInIDs)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	byCheckIn := map[uint][]composeModel.ReactionRow{}
+	for _, r := range rows {
+		byCheckIn[r.CheckInID] = append(byCheckIn[r.CheckInID], r)
+	}
 	urls := map[string]*string{}
 	out := make([]ActivityView, 0, len(items))
 	for _, it := range items {
 		v := ActivityView{Item: it, IsMe: it.Actor.UserID == userID, HasLeft: !it.Actor.Active}
+		v.OwnerIsMe = it.Reaction != nil && it.Reaction.OwnerUserID == userID
+		if it.CheckIn != nil {
+			v.Reactions = SummarizeReactions(byCheckIn[it.CheckIn.ID], userID)
+		}
 		if key := it.Actor.AvatarKey; key != nil {
 			url, ok := urls[*key]
 			if !ok {

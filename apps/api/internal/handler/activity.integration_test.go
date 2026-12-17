@@ -31,7 +31,26 @@ type activityBody struct {
 		EditedAt    *string `json:"editedAt"`
 	} `json:"checkIn"`
 	ChangedFields []string `json:"changedFields"`
-	Goal          *struct {
+	Reactions     []struct {
+		Emoji   string `json:"emoji"`
+		Count   int    `json:"count"`
+		Members []struct {
+			ID          string `json:"id"`
+			DisplayName string `json:"displayName"`
+			IsMe        bool   `json:"isMe"`
+		} `json:"members"`
+	} `json:"reactions"`
+	MyReaction *string `json:"myReaction"`
+	Reaction   *struct {
+		Emoji     string `json:"emoji"`
+		CheckInID string `json:"checkInId"`
+		Owner     struct {
+			ID          string `json:"id"`
+			DisplayName string `json:"displayName"`
+			IsMe        bool   `json:"isMe"`
+		} `json:"owner"`
+	} `json:"reaction"`
+	Goal *struct {
 		Type          string  `json:"type"`
 		Target        int     `json:"target"`
 		EffectiveFrom *string `json:"effectiveFrom"`

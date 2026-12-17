@@ -44,7 +44,7 @@ func newActivityEnv(t *testing.T) *activityEnv {
 	files := newFakeFiles(e.checkIns)
 	st := newFakeStorage()
 	e.checkInUC = usecase.NewCheckInUsecase(cfg, ce.clubs, e.checkIns, e.acts, files, st, ce.clock, zap.NewNop(), e.parts.events)
-	e.uc = usecase.NewActivityUsecase(ce.clubs, e.acts, st)
+	e.uc = usecase.NewActivityUsecase(ce.clubs, e.acts, newFakeReactions(e.checkIns), st)
 	return e
 }
 

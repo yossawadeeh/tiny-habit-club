@@ -21,7 +21,9 @@ func RegisterActivityRoutes(r *engine.Engine, h *handler.ActivityHandler, requir
 			"check-ins for now (backdated ones included, US-6.2 AC3), shown as they are now: latest message, "+
 			"editedAt, the actor's current name and picture, and hasLeft for someone no longer in the club "+
 			"(US-5.1 AC4). A cancelled check-in's item is gone (US-6.3 AC2). New items arrive on the club's "+
-			"stream as checkin.* events with their activityId. US-9.1, PRD 10"),
+			"stream as checkin.* events with their activityId. Check-in items carry their reactions per emoji with "+
+			"who gave them, and myReaction (US-8.1 AC6); a reaction to someone else's check-in is an item of its "+
+			"own, type reaction (task 023). US-9.1, PRD 10"),
 		body[requestForm.ActivityListQuery](), item[responseForm.ActivityPageResponse](http.StatusOK),
 		errOf(http.StatusBadRequest), errOf(http.StatusNotFound))
 	g.GET("/:activityId", h.Get).Doc(tag("activities"), sum("One item of the feed"),

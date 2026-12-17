@@ -18,6 +18,12 @@ type ActivityRepository interface {
 	// DeleteForCheckIn deletes the check-in's item and returns its id, or
 	// ErrNotFound if it has none (US-6.3 AC2).
 	DeleteForCheckIn(ctx context.Context, checkInID uint) (uint, error)
+	// ReactionActivityID is the id of the reaction's item, or ErrNotFound
+	// (a reaction to one's own check-in has none).
+	ReactionActivityID(ctx context.Context, reactionID uint) (uint, error)
+	// DeleteForReaction deletes the reaction's item and returns its id, or
+	// ErrNotFound if it has none: taking a reaction back leaves no trace (US-9.1 AC1).
+	DeleteForReaction(ctx context.Context, reactionID uint) (uint, error)
 	// List returns up to limit items of the club, newest first, with
 	// id < before (before 0 = from the newest). Each comes with the actor as
 	// they are now and the check-in as it is now.

@@ -18,6 +18,12 @@ const (
 	// The owner changed the name, description or emoji, or set or cancelled
 	// the pending goal: the rest refetch the club (task 022). data {memberId, activityId}.
 	StreamClubUpdated = "club.updated"
+	// A member set or changed a reaction on a check-in, or took it back
+	// (task 023, RT-S2). data {checkInId, memberId (who reacted), activityId
+	// (the reaction's feed item, not for a reaction to one's own check-in),
+	// checkInActivityId (the check-in's feed item, whose reactions changed)}.
+	StreamReactionSet     = "reaction.set"
+	StreamReactionDeleted = "reaction.deleted"
 )
 
 // Events that end a stream (task 049). They are not logged: they go only to

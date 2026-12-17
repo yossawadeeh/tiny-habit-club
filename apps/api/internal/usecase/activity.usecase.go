@@ -13,6 +13,11 @@ const ActivityPageSize = 30
 type ActivityView struct {
 	Item      composeModel.ActivityItem
 	AvatarURL *string // the actor's picture now, short-lived presigned URL; nil without one
+	// Reactions are a check-in item's reactions: per emoji who gave it, and
+	// mine (US-8.1 AC6). Empty for other types.
+	Reactions ReactionSummary
+	// OwnerIsMe: a reaction item is about my check-in.
+	OwnerIsMe bool
 	IsMe      bool
 	// HasLeft: the actor is no longer a member ("ออกจาก Club แล้ว", US-5.1 AC4).
 	HasLeft bool
