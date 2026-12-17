@@ -7,11 +7,20 @@ export interface MyCalendarCardProps {
   clubId: string;
   myId: string;
   myProgress: PeriodProgress;
-  onCancelCheckIn?: (checkIn: CheckIn) => void;
+  onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
+  onEditCheckIn?: (checkIn: CheckIn) => void;
+  openToday?: number;
 }
 
 /** "📅 ปฏิทินของฉัน" (US-7.2 AC3, Look D club.dc.html): my month with my current streak. */
-export function MyCalendarCard({ clubId, myId, myProgress, onCancelCheckIn }: MyCalendarCardProps) {
+export function MyCalendarCard({
+  clubId,
+  myId,
+  myProgress,
+  onCancelCheckIn,
+  onEditCheckIn,
+  openToday,
+}: MyCalendarCardProps) {
   const { streak } = myProgress;
   return (
     <section
@@ -28,7 +37,13 @@ export function MyCalendarCard({ clubId, myId, myProgress, onCancelCheckIn }: My
           {streak.current} {periodUnit(streak.goalType)}
         </span>
       </div>
-      <MemberCalendar clubId={clubId} memberId={myId} onCancelCheckIn={onCancelCheckIn} />
+      <MemberCalendar
+        clubId={clubId}
+        memberId={myId}
+        onCancelCheckIn={onCancelCheckIn}
+        onEditCheckIn={onEditCheckIn}
+        openToday={openToday}
+      />
     </section>
   );
 }

@@ -94,7 +94,7 @@ describe("leave club disclosure (PRD 6.2)", () => {
 
   it("is not shown to the owner, who can't leave (BR-M4)", async () => {
     renderClubRoute({ ...club, role: "owner" });
-    expect(await screen.findByRole("link", { name: "⚙️ ตั้งค่า Club" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "ตั้งค่า Club" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "เมนูเพิ่มเติม" })).toBeNull();
     expect(screen.queryByText("🚪 ออกจาก Club")).toBeNull();
   });

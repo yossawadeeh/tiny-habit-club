@@ -270,3 +270,17 @@ describe("seeing the photo", () => {
     expect(screen.queryByRole("img", { name: "รูป Check-in" })).toBeNull();
   });
 });
+
+describe("on the club page ([C #52])", () => {
+  it("shows only a ✅ ทำแล้ว chip that opens today's popup", async () => {
+    const onOpen = vi.fn();
+    renderWithProviders(
+      <CheckInControl clubId="c1" checkIn={withPhoto} onChanged={vi.fn()} onOpen={onOpen} />,
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("button", { name: "✏️ แก้ข้อความ" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ยกเลิก" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: /✅ ทำแล้ว เมื่อ/u }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+});
