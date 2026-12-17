@@ -9,7 +9,9 @@ import (
 	"go.uber.org/zap"
 
 	"tiny-habit-club/api/infrastructure/config"
+	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
+	"tiny-habit-club/api/models/composeModel"
 	"tiny-habit-club/api/shared/utils"
 )
 
@@ -391,4 +393,78 @@ func testConfig(t *testing.T) *config.Config {
 		t.Fatal(err)
 	}
 	return cfg
+}
+
+// --- BR-M6: leaving while the change waits for the club's lock (task 052) ---
+
+// leavesAfterCheck runs after once, right after the first membership check
+// succeeds: the member leaves while the change waits for the club's lock.
+type leavesAfterCheck struct {
+	repository.ClubRepository
+	after func()
+	done  bool
+}
+
+func (l *leavesAfterCheck) FindForMember(ctx context.Context, publicID string, userID uint, today time.Time) (*composeModel.ClubSummary, error) {
+	s, err := l.ClubRepository.FindForMember(ctx, publicID, userID, today)
+	if err == nil && !l.done && l.after != nil {
+		l.done = true
+		l.after()
+	}
+	return s, err
+}
+
+// leaveClub marks the member as having left, as the leave usecase does.
+func (e *checkInEnv) leaveClub(userID uint) {
+	e.clubs.mu.Lock()
+	defer e.clubs.mu.Unlock()
+	now := e.clock.Now()
+	for _, m := range e.clubs.members {
+		if m.UserID == userID && m.LeftAt == nil {
+			m.LeftAt = &now
+		}
+	}
+}
+
+// racing is a check-in usecase over the env's stores whose member leaves
+// right after the first membership check, and the stream it writes to.
+func (e *checkInEnv) racing(t *testing.T) (usecase.CheckInUsecase, *streamParts) {
+	t.Helper()
+	parts := newStreamParts(e.clock)
+	clubs := &leavesAfterCheck{ClubRepository: e.clubs}
+	uc := usecase.NewCheckInUsecase(testConfig(t), clubs, e.checkIns, newFakeActivities(e.checkIns, e.clubs), e.files, e.storage, e.clock, zap.NewNop(), parts.events)
+	clubs.after = func() { e.leaveClub(e.ownerID) }
+	return uc, parts
+}
+
+func TestLeavingWhileTheCheckInWaitsForTheLockWritesNothingBRM6(t *testing.T) {
+	e := newCheckInEnv(t)
+	uc, parts := e.racing(t)
+	_, _, err := uc.Create(context.Background(), e.ownerID, e.clubID, usecase.CreateCheckInInput{Message: "วิ่งแล้ว"})
+	wantCode(t, err, "CLUB_NOT_FOUND")
+	if e.checkIns.count() != 0 || len(parts.log.all()) != 0 {
+		t.Fatalf("rows=%d events=%d, want nothing written", e.checkIns.count(), len(parts.log.all()))
+	}
+}
+
+func TestLeavingWhileTheEditWaitsForTheLockWritesNothingBRM6(t *testing.T) {
+	e := newCheckInEnv(t)
+	id := e.checkIn(t, usecase.CreateCheckInInput{Message: "เดิม"})
+	uc, parts := e.racing(t)
+	_, err := uc.EditMessage(context.Background(), e.ownerID, e.clubID, id, "ใหม่")
+	wantCode(t, err, "CLUB_NOT_FOUND")
+	if m := e.checkIns.rows[0].Message; m == nil || *m != "เดิม" || len(parts.log.all()) != 0 {
+		t.Fatalf("message=%v events=%d, want the old message and no event", m, len(parts.log.all()))
+	}
+}
+
+func TestLeavingWhileTheCancelWaitsForTheLockWritesNothingBRM6(t *testing.T) {
+	e := newCheckInEnv(t)
+	id := e.checkIn(t, usecase.CreateCheckInInput{})
+	uc, parts := e.racing(t)
+	err := uc.Cancel(context.Background(), e.ownerID, e.clubID, id)
+	wantCode(t, err, "CLUB_NOT_FOUND")
+	if e.checkIns.count() != 1 || len(parts.log.all()) != 0 {
+		t.Fatalf("rows=%d events=%d, want the check-in kept and no event", e.checkIns.count(), len(parts.log.all()))
+	}
 }

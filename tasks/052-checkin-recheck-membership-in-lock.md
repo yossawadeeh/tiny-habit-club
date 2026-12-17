@@ -5,7 +5,7 @@ feature: check-in
 kind: fix
 covers: []
 touches: []
-status: todo
+status: in-progress
 week: 5
 estimate: 0.5d
 risk: medium
