@@ -85,6 +85,14 @@ const responses: Record<string, unknown> = {
     longestStreak: { member: me, longest: 1, goalType: "daily" },
   },
   "get /clubs/c/members/u1/history": history,
+  "get /clubs/c/activities": { items: [], nextBefore: null },
+  "get /clubs/c/activities/7": {
+    id: "7",
+    type: "checkin",
+    createdAt: "2026-11-25T06:58:00+07:00",
+    actor: { id: "u2", displayName: "แฟน", avatarUrl: null, isMe: false, hasLeft: false },
+    checkIn: { ...yesterday, id: "ci-7", date: "2026-11-25", message: "วิ่งแล้ว" },
+  },
   "delete /clubs/c/check-ins/ci-24": null,
   "get /auth/me": { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null },
 };
@@ -285,6 +293,49 @@ function renderClubPageWithHome() {
 
 const listedClubs = (client: ReturnType<typeof renderWithProviders>["client"]) =>
   client.getQueryData<{ clubs: { id: string }[] }>(["clubs", "list"])?.clubs.map((c) => c.id);
+
+describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
+  it("shows the feed and switches between the วันนี้ and Activity tabs", async () => {
+    fakeApi();
+    renderClubPage();
+    const user = userEvent.setup();
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    const todayTab = screen.getByRole("tab", { name: "☀️ วันนี้" });
+    const activityTab = screen.getByRole("tab", { name: "⚡ Activity" });
+    const activityPanel = document.getElementById("club-panel-activity");
+    const todayPanel = document.getElementById("club-panel-today");
+    expect(todayTab.getAttribute("aria-selected")).toBe("true");
+    expect(activityPanel?.className).toContain("hidden md:block");
+
+    await user.click(activityTab);
+    expect(activityTab.getAttribute("aria-selected")).toBe("true");
+    expect(activityPanel?.className ?? "").not.toContain("hidden");
+    expect(todayPanel?.className).toContain("hidden md:block");
+
+    // Arrow keys move between tabs.
+    await user.keyboard("{ArrowLeft}");
+    expect(todayTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(todayTab);
+  });
+
+  it("puts a friend's check-in from the stream on top of the feed (US-9.1 AC3)", async () => {
+    const calls = fakeApi();
+    const stream = fakeStream();
+    renderClubPage();
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    await stream.send("id: 1\nevent: ready\ndata: {}\n\n");
+    await waitFor(() => {
+      expect(calls.filter((c) => c === "get /clubs/c/activities").length).toBeGreaterThanOrEqual(2);
+    });
+    await stream.send(
+      'id: 2\nevent: checkin.created\ndata: {"memberId":"u2","checkInId":"ci-7","date":"2026-11-25","activityId":"7"}\n\n',
+    );
+    const feed = await screen.findByRole("list", { name: "รายการ Activity" });
+    expect(feed.textContent).toContain("แฟน");
+    expect(feed.textContent).toContain("“วิ่งแล้ว”");
+    expect(calls).toContain("get /clubs/c/activities/7");
+  });
+});
 
 describe("club page: access lost while it is open (US-5.1 AC3, US-5.3 AC3, E6, task 049)", () => {
   it.each([

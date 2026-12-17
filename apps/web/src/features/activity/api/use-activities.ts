@@ -1,0 +1,84 @@
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef } from "react";
+import { useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
+import { toApiError } from "@/service/api-error";
+import { activityIdOf, removeActivity, upsertActivity, type Feed } from "../utils/feed";
+import { getActivities, getActivity } from "./activity-api";
+
+export const activityKeys = {
+  all: ["activities"] as const,
+  feed: (clubId: string) => [...activityKeys.all, "feed", clubId] as const,
+};
+
+/** The club's feed, 30 a page newest first; fetchNextPage loads older ones (US-9.1 AC2). */
+export function useActivityFeed(clubId: string) {
+  return useInfiniteQuery({
+    queryKey: activityKeys.feed(clubId),
+    queryFn: ({ pageParam }) => getActivities(clubId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  });
+}
+
+/** Someone left or was removed: their items now say "ออกจาก Club แล้ว" (US-5.1 AC4). */
+const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
+
+/**
+ * Keeps the loaded feed in step with the club's stream (US-9.1 AC3). Events
+ * only say what changed; the items come from the API: checkin.created and
+ * checkin.updated fetch the item by its activityId and put it on top or in
+ * place, checkin.deleted drops it, all de-duplicated by id. Events are handled
+ * one at a time in stream order, so a later fetch never brings back an older
+ * state. While the feed is (re)loading, or without an activityId, the feed is
+ * reloaded instead: that load already sees the change. reset and a fresh
+ * connection reload the feed too, so after a refresh it is the same.
+ */
+export function useActivityLiveUpdates(clubId: string): void {
+  const qc = useQueryClient();
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  const listener = useCallback(
+    (signal: ClubStreamSignal) => {
+      const key = activityKeys.feed(clubId);
+      const reload = () => qc.invalidateQueries({ queryKey: key });
+      const set = (change: (d: Feed | undefined) => Feed | undefined) => {
+        qc.setQueryData<Feed>(key, change);
+      };
+      const run = (task: () => Promise<unknown>) => {
+        queue.current = queue.current.then(task).then(
+          () => undefined,
+          () => undefined,
+        );
+      };
+
+      if (signal.kind === "resync" || MEMBER_EVENTS.has(signal.message.type)) {
+        run(reload);
+        return;
+      }
+      const { type, data } = signal.message;
+      if (!type.startsWith("checkin.")) return;
+      const id = activityIdOf(data);
+      run(async () => {
+        const state = qc.getQueryState(key);
+        if (id === undefined || state?.data === undefined || state.fetchStatus === "fetching") {
+          await reload();
+          return;
+        }
+        if (type === "checkin.deleted") {
+          set((d) => removeActivity(d, id));
+          return;
+        }
+        try {
+          const item = await getActivity(clubId, id);
+          set((d) => upsertActivity(d, item, { insert: type === "checkin.created" }));
+        } catch (err) {
+          // Gone already (cancelled right after): nothing to show.
+          if (toApiError(err).code === "ACTIVITY_NOT_FOUND") set((d) => removeActivity(d, id));
+          else await reload();
+        }
+      });
+    },
+    [qc, clubId],
+  );
+  useClubStreamEvents(clubId, listener);
+}

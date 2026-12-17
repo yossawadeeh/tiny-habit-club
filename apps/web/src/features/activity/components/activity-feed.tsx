@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/button";
+import { PhotoViewer } from "@/components/photo-viewer";
+import { Skeleton } from "@/components/skeleton";
+import { useToast } from "@/components/toast";
+import { useNow } from "@/hooks/use-now";
+import { toApiError } from "@/service/api-error";
+import type { CheckIn } from "@/types/check-in";
+import { useActivityFeed, useActivityLiveUpdates } from "../api/use-activities";
+import { feedItems } from "../utils/feed";
+import { ActivityItem } from "./activity-item";
+
+export interface ActivityFeedProps {
+  clubId: string;
+  /** The club's invite link, copied from the empty state (PRD 6.2). */
+  inviteLink: string;
+}
+
+/**
+ * "⚡ Activity" on the club page (US-9.1, Look D club.dc.html): the club's
+ * check-ins newest first, 30 at a time with older ones loaded on scrolling
+ * (AC2), kept live from the club's stream (AC3). Shows a skeleton while
+ * loading, an invitation in an empty club and the error with a retry (PRD 6.2).
+ */
+export function ActivityFeed({ clubId, inviteLink }: ActivityFeedProps) {
+  useActivityLiveUpdates(clubId);
+  const feed = useActivityFeed(clubId);
+  const now = useNow();
+  const toast = useToast();
+  const [photo, setPhoto] = useState<CheckIn | null>(null);
+  const items = feedItems(feed.data).filter(
+    (a): a is typeof a & { checkIn: CheckIn } => a.type === "checkin" && a.checkIn !== null,
+  );
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed;
+  const loadOlder = () => {
+    void fetchNextPage();
+  };
+
+  // Scrolling near the end loads the next (older) page.
+  const sentinel = useRef<HTMLDivElement>(null);
+  const canAutoLoad = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !canAutoLoad || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void fetchNextPage();
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+    };
+  }, [canAutoLoad, fetchNextPage]);
+
+  const copyInvite = () => {
+    navigator.clipboard.writeText(inviteLink).then(
+      () => {
+        toast.show("คัดลอกลิงก์แล้ว");
+      },
+      () => {
+        toast.show("คัดลอกไม่สำเร็จ ลองกดค้างที่ลิงก์แล้วคัดลอกเอง", "error");
+      },
+    );
+  };
+
+  let body;
+  if (feed.isPending) {
+    body = (
+      <div aria-busy="true" aria-label="กำลังโหลด Activity" className="flex flex-col gap-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-3.5 w-2/3" />
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  } else if (feed.data === undefined) {
+    // Failed before anything loaded (a failed older page or refetch keeps what is shown).
+    body = (
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p className="m-0 text-sm">โหลด Activity ไม่สำเร็จ: {toApiError(feed.error).message}</p>
+        <Button
+          size="sm"
+          intent="secondary"
+          onClick={() => {
+            void feed.refetch();
+          }}
+        >
+          ลองใหม่
+        </Button>
+      </div>
+    );
+  } else if (items.length === 0) {
+    body = (
+      <div className="flex flex-col items-start gap-3">
+        <p className="m-0 text-sm text-muted-strong">ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!</p>
+        <Button size="sm" intent="secondary" onClick={copyInvite}>
+          🔗 คัดลอก Invite Link
+        </Button>
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        <ul aria-label="รายการ Activity" className="m-0 flex list-none flex-col gap-4 p-0">
+          {items.map((a) => (
+            <ActivityItem
+              key={a.id}
+              clubId={clubId}
+              activity={a}
+              now={now}
+              onOpenPhoto={setPhoto}
+            />
+          ))}
+        </ul>
+        <div ref={sentinel} aria-hidden="true" />
+        {isFetchingNextPage ? (
+          <div aria-busy="true" aria-label="กำลังโหลดรายการเก่ากว่า" className="flex gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <Skeleton className="h-3.5 flex-1" />
+          </div>
+        ) : isFetchNextPageError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <p className="m-0 text-sm">โหลดรายการเก่ากว่าไม่สำเร็จ</p>
+            <Button size="sm" intent="secondary" onClick={loadOlder}>
+              ลองใหม่
+            </Button>
+          </div>
+        ) : hasNextPage ? (
+          <Button size="sm" intent="ghost" className="self-center" onClick={loadOlder}>
+            ดูรายการเก่ากว่า
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="activity-title"
+      className="flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+    >
+      <h2 id="activity-title" className="m-0 text-[15px] font-bold">
+        ⚡ Activity
+      </h2>
+      <div className="flex flex-col gap-3 md:max-h-[560px] md:overflow-y-auto md:pr-1">{body}</div>
+      {photo ? (
+        <PhotoViewer
+          clubId={clubId}
+          checkIn={photo}
+          onClose={() => {
+            setPhoto(null);
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatThaiDate, formatThaiMonth, formatThaiTime } from "@/lib/thai-date";
+import {
+  formatRelativeThai,
+  formatThaiDate,
+  formatThaiMonth,
+  formatThaiTime,
+} from "@/lib/thai-date";
 
 describe("formatThaiDate", () => {
   it("formats the PRD example with short weekday, short month and Buddhist year", () => {
@@ -42,5 +47,32 @@ describe("formatThaiMonth", () => {
   it("names the month in full with the Buddhist year (calendar heading)", () => {
     expect(formatThaiMonth("2026-11")).toBe("พฤศจิกายน 2569");
     expect(formatThaiMonth("2027-02")).toBe("กุมภาพันธ์ 2570");
+  });
+});
+
+describe("formatRelativeThai (PRD 7.3: Activity and Chat)", () => {
+  const now = new Date("2026-11-25T10:00:00+07:00");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+
+  it("says เมื่อสักครู่ under a minute, and for a time a little ahead of this device's clock", () => {
+    expect(formatRelativeThai(ago(0), now)).toBe("เมื่อสักครู่");
+    expect(formatRelativeThai(ago(59_999), now)).toBe("เมื่อสักครู่");
+    expect(formatRelativeThai(ago(-30_000), now)).toBe("เมื่อสักครู่");
+  });
+
+  it("counts whole minutes under an hour", () => {
+    expect(formatRelativeThai(ago(60_000), now)).toBe("1 นาทีที่แล้ว");
+    expect(formatRelativeThai(ago(5 * 60_000 + 59_000), now)).toBe("5 นาทีที่แล้ว");
+    expect(formatRelativeThai(ago(59 * 60_000), now)).toBe("59 นาทีที่แล้ว");
+  });
+
+  it("counts whole hours under 24 hours", () => {
+    expect(formatRelativeThai(ago(60 * 60_000), now)).toBe("1 ชั่วโมงที่แล้ว");
+    expect(formatRelativeThai(ago(23 * 3_600_000 + 59 * 60_000), now)).toBe("23 ชั่วโมงที่แล้ว");
+  });
+
+  it("goes back to the date format from 24 hours on", () => {
+    expect(formatRelativeThai(ago(24 * 3_600_000), now)).toBe("อ. 24 พ.ย. 2569");
+    expect(formatRelativeThai(new Date("2026-11-01T08:00:00+07:00"), now)).toBe("อา. 1 พ.ย. 2569");
   });
 });

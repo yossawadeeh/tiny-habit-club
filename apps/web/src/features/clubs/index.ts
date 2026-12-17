@@ -6,6 +6,7 @@ export { useClub, useMyClubs, clubKeys } from "./api/use-clubs";
 export { ClubGoneDialog, type ClubGoneReason } from "./components/club-gone-dialog";
 export type { Club } from "./api/clubs-api";
 export { goalLabel, periodUnit } from "./utils/goal";
+export { inviteUrl } from "./utils/invite";
 export { ClubHeader } from "./components/club-header";
 export { ClubLoader } from "./components/club-loader";
 export { ClubSettings } from "./components/club-settings";

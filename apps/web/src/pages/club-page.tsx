@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
+import { ActivityFeed } from "@/features/activity";
 import { authKeys, useSession } from "@/features/auth";
 import {
   BackdateBar,
@@ -14,9 +15,11 @@ import {
   ClubHeader,
   ClubLoader,
   clubKeys,
+  inviteUrl,
   type ClubGoneReason,
 } from "@/features/clubs";
 import { ClubToday, progressKeys } from "@/features/progress";
+import { MobileTabs, type MobileTab } from "@/components/mobile-tabs";
 import { ReconnectBanner } from "@/components/reconnect-banner";
 import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
 import { useServerToday } from "@/hooks/use-server-today";
@@ -28,12 +31,21 @@ import type { CheckIn } from "@/types/check-in";
 /** Stream events about members: the today card, goal box and member count change (US-5.1 AC5). */
 const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
 
+type ClubTab = "today" | "activity";
+
+/** Phone tabs (PRD 6.1, mobile-club.dc.html); Chat joins with F10. */
+const TABS: MobileTab<ClubTab>[] = [
+  { id: "today", label: "☀️ วันนี้", panelId: "club-panel-today" },
+  { id: "activity", label: "⚡ Activity", panelId: "club-panel-activity" },
+];
+
 /**
  * Club page (Look D club.dc.html). Live updates come over the club's SSE
  * stream (F9): events only invalidate queries, the data comes from the API.
  * Losing access while the page is open (left in another tab, removed, club
- * deleted) shows a dialog that leads Home (task 049). The activity feed and
- * chat arrive with tasks 021 and F10.
+ * deleted) shows a dialog that leads Home (task 049). The activity feed
+ * (task 021) keeps itself live from the same stream; chat arrives with F10.
+ * On phones the page has "วันนี้ / Activity" tabs (PRD 6.1).
  */
 export function ClubPage() {
   const { clubId = "" } = useParams();
@@ -53,6 +65,7 @@ export function ClubPage() {
   const [gone, setGone] = useState<{ clubId: string; reason: ClubGoneReason } | null>(null);
   // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
   const [openToday, setOpenToday] = useState(0);
+  const [tab, setTab] = useState<ClubTab>("today");
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: clubKeys.all });
     void qc.invalidateQueries({ queryKey: checkInKeys.all });
@@ -108,6 +121,8 @@ export function ClubPage() {
     setCancelling({ checkIn, yesterday });
   }, []);
   const openTodayPopup = useCallback(() => {
+    // Today's popup is in my calendar, on the วันนี้ tab.
+    setTab("today");
     setOpenToday((n) => n + 1);
   }, []);
   if (gone?.clubId === clubId) return <ClubGoneDialog clubId={clubId} reason={gone.reason} />;
@@ -129,13 +144,27 @@ export function ClubPage() {
           />
           <ReconnectBanner status={streamStatus} />
           <BackdateBar clubId={club.id} onChanged={refresh} />
-          <ClubToday
-            clubId={club.id}
-            emoji={club.emoji}
-            onCancelCheckIn={cancel}
-            onEditCheckIn={setEditing}
-            openToday={openToday}
-          />
+          <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
+          <div
+            id="club-panel-today"
+            aria-labelledby="tab-club-panel-today"
+            className={tab === "today" ? undefined : "hidden md:block"}
+          >
+            <ClubToday
+              clubId={club.id}
+              emoji={club.emoji}
+              onCancelCheckIn={cancel}
+              onEditCheckIn={setEditing}
+              openToday={openToday}
+            />
+          </div>
+          <div
+            id="club-panel-activity"
+            aria-labelledby="tab-club-panel-activity"
+            className={tab === "activity" ? undefined : "hidden md:block"}
+          >
+            <ActivityFeed clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} />
+          </div>
           {cancelling ? (
             <CancelCheckInDialog
               clubId={club.id}
