@@ -5,7 +5,7 @@ feature: reaction
 kind: story
 covers: [US-8.1]
 touches: []
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: medium
