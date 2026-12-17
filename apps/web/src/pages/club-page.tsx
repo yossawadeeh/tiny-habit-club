@@ -147,6 +147,7 @@ export function ClubPage() {
           <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
           <div
             id="club-panel-today"
+            role="tabpanel"
             aria-labelledby="tab-club-panel-today"
             className={tab === "today" ? undefined : "hidden md:block"}
           >
@@ -160,6 +161,7 @@ export function ClubPage() {
           </div>
           <div
             id="club-panel-activity"
+            role="tabpanel"
             aria-labelledby="tab-club-panel-activity"
             className={tab === "activity" ? undefined : "hidden md:block"}
           >
