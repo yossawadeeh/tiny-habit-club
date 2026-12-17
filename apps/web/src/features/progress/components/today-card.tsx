@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
+import { Bump } from "@/components/bump";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { PhotoViewer } from "@/components/photo-viewer";
+import { useFreshKeys } from "@/hooks/use-fresh-keys";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { cn } from "@/lib/utils";
 import { formatThaiTime } from "@/lib/thai-date";
 import { progressPercent, thisPeriod } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
@@ -26,6 +30,9 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
   const done = progress.checkedIn.length;
   const total = progress.memberCount;
   const period = thisPeriod(progress.goal.type);
+  // M3 (PRD 7.1): whoever just moved to "ทำแล้ว" pops in, with or without a live event.
+  const reduced = useReducedMotion();
+  const justDone = useFreshKeys(progress.checkedIn.map((c) => c.member.id));
   return (
     <section
       aria-labelledby="today-card-title"
@@ -40,7 +47,8 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
             data-testid="today-checked-in-count"
             className="text-[60px] leading-none font-extrabold tracking-tight"
           >
-            {done}/{total} <span className="text-[22px] font-bold">คน</span>
+            <Bump value={done}>{done}</Bump>/{total}{" "}
+            <span className="text-[22px] font-bold">คน</span>
           </span>
           <span className="text-sm text-warn-ink">ทำแล้ววันนี้</span>
         </div>
@@ -52,7 +60,7 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
       </div>
       <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-sun-strong">
         <div
-          className="h-3 rounded-full bg-brand"
+          className="h-3 rounded-full bg-brand transition-[width] duration-[600ms] ease-bar"
           style={{ width: `${String(progressPercent(done, total))}%` }}
         />
       </div>
@@ -70,7 +78,13 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
               className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1"
             >
               {progress.checkedIn.map(({ member, checkIn, overGoal }) => (
-                <li key={member.id} className="flex min-h-11 items-center gap-2.5">
+                <li
+                  key={member.id}
+                  className={cn(
+                    "flex min-h-11 items-center gap-2.5",
+                    justDone.has(member.id) && !reduced && "animate-pop",
+                  )}
+                >
                   <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-bold">{memberName(member)}</span>

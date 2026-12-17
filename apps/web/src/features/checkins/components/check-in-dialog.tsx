@@ -17,6 +17,8 @@ export interface CheckInDialogProps {
   clubId: string;
   onClose: () => void;
   onChanged: () => void;
+  /** Called once the check-in is saved (not when it turned out to be there already): M1 plays after this. */
+  onCreated?: () => void;
   /**
    * Check in for this day instead of today (US-6.2, BR-C3): yesterday as the
    * backdate bar showed it. If the server's yesterday is another day by the
@@ -31,7 +33,13 @@ export interface CheckInDialogProps {
  * back, so the day is the one the member started on (E2, E19). A photo is uploaded as soon as it is picked and sent
  * as fileId; nothing is saved until "✓ Check-in" (AC1.5, ADR 0004).
  */
-export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInDialogProps) {
+export function CheckInDialog({
+  clubId,
+  onClose,
+  onChanged,
+  onCreated,
+  backdate,
+}: CheckInDialogProps) {
   const today = useTodayCheckIn(clubId);
   const create = useCreateCheckIn(clubId);
   const toast = useToast();
@@ -79,6 +87,8 @@ export function CheckInDialog({ clubId, onClose, onChanged, backdate }: CheckInD
         onSuccess: (c) => {
           // Saved after midnight lands on yesterday as backdated ([C #43]): say so.
           toast.show(c.isBackdated ? "Check-in ย้อนหลังสำเร็จ" : "Check-in สำเร็จ");
+          // Saved after midnight lands on yesterday: today's button does not change, nothing to celebrate.
+          if (!c.isBackdated) onCreated?.();
           onChanged();
           onClose();
         },

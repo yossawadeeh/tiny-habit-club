@@ -1,3 +1,4 @@
+import { Bump } from "@/components/bump";
 import { periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import type { ClubProgress } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
@@ -25,7 +26,8 @@ export function StreakCard({ progress }: StreakCardProps) {
         🔥 Streak
       </h2>
       <span className="text-[52px] leading-none font-extrabold">
-        {mine.streak.current} <span className="text-lg font-medium text-on-dark-muted">{unit}</span>
+        <Bump value={mine.streak.current}>{mine.streak.current}</Bump>{" "}
+        <span className="text-lg font-medium text-on-dark-muted">{unit}</span>
       </span>
       <span className="text-sm text-on-dark-muted">
         ถึงเป้าติดกัน · ยาวสุด {mine.streak.longest} {unit}
@@ -33,10 +35,10 @@ export function StreakCard({ progress }: StreakCardProps) {
       <span className="text-[13px] text-on-dark-muted">{thisPeriod(mine.goalType)}ของฉัน</span>
       <div className="rounded-full bg-ink-raised p-[5px]">
         <div
-          className="min-w-fit rounded-full bg-apricot px-3 py-1.5 text-center text-[13px] font-bold whitespace-nowrap text-ink-strong"
+          className="min-w-fit rounded-full bg-apricot px-3 py-1.5 text-center text-[13px] font-bold whitespace-nowrap text-ink-strong transition-[width] duration-[600ms] ease-bar"
           style={{ width: `${String(Math.max(progressPercent(mine.count, mine.target), 1))}%` }}
         >
-          {mine.count} / {mine.target} ครั้ง
+          <Bump value={mine.count}>{mine.count}</Bump> / {mine.target} ครั้ง
         </div>
       </div>
       {best ? (

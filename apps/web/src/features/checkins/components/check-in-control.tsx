@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { CelebrationBurst } from "@/components/celebration-burst";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { cn } from "@/lib/utils";
 import { formatThaiTime } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 import { CancelCheckInDialog } from "./cancel-check-in-dialog";
@@ -25,6 +28,11 @@ export interface CheckInControlProps {
 
 type Open = "check-in" | "edit" | "cancel" | "photo" | null;
 
+/** M1 ends within 1.2 seconds (PRD 7.1). */
+const CELEBRATION_MS = 1200;
+/** How long to wait for the saved check-in to reach the screen before giving up on playing. */
+const CELEBRATION_WAIT_MS = 5000;
+
 /**
  * "✓ Check-in วันนี้" before, "✅ ทำแล้ว เมื่อ HH:MM น." with edit and cancel
  * after (PRD 6.2, Look D error-and-special-states.dc.html). The button opens the sheet; the sheet's
@@ -32,6 +40,26 @@ type Open = "check-in" | "edit" | "cancel" | "photo" | null;
  */
 export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: CheckInControlProps) {
   const [open, setOpen] = useState<Open>(null);
+  // M1 (PRD 7.1): set when this tab saved the check-in, so the celebration
+  // plays for it and not for one that was already there or came from elsewhere.
+  const [celebrating, setCelebrating] = useState(false);
+  const reduced = useReducedMotion();
+  // Whether it is there, not which object: a refetch gives a new object and must not restart the timer.
+  const saved = checkIn !== null;
+  const celebrate = celebrating && saved && !reduced;
+  useEffect(() => {
+    if (!celebrating) return;
+    // The page refreshes first, so the new state may arrive after the sheet closes.
+    const timer = setTimeout(
+      () => {
+        setCelebrating(false);
+      },
+      saved ? CELEBRATION_MS : CELEBRATION_WAIT_MS,
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [celebrating, saved]);
   const close = useCallback(() => {
     setOpen(null);
   }, []);
@@ -54,15 +82,25 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
           type="button"
           aria-haspopup="dialog"
           onClick={onOpen}
-          className="inline-flex min-h-12 items-center gap-1.5 self-start rounded-full bg-success-soft px-4 text-sm font-bold text-success-ink hover:bg-success-soft/70"
+          className={cn(
+            "relative inline-flex min-h-12 items-center gap-1.5 self-start rounded-full bg-success-soft px-4 text-sm font-bold text-success-ink hover:bg-success-soft/70",
+            celebrate && "animate-pop",
+          )}
         >
-          ✅ ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
+          {celebrate ? <CelebrationBurst /> : null}✅ ทำแล้ว เมื่อ{" "}
+          {formatThaiTime(new Date(checkIn.createdAt))}
           <span aria-hidden="true" className="text-base">
             ›
           </span>
         </button>
       ) : checkIn ? (
-        <div className="flex items-start gap-3 rounded-input bg-success-soft p-3">
+        <div
+          className={cn(
+            "relative flex items-start gap-3 rounded-input bg-success-soft p-3",
+            celebrate && "animate-pop",
+          )}
+        >
+          {celebrate ? <CelebrationBurst /> : null}
           {checkIn.hasPhoto ? (
             <button
               type="button"
@@ -127,7 +165,14 @@ export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: Ch
         </Button>
       )}
       {open === "check-in" ? (
-        <CheckInDialog clubId={clubId} onClose={close} onChanged={onChanged} />
+        <CheckInDialog
+          clubId={clubId}
+          onClose={close}
+          onChanged={onChanged}
+          onCreated={() => {
+            setCelebrating(true);
+          }}
+        />
       ) : null}
       {open === "edit" && checkIn ? (
         <EditMessageDialog
