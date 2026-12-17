@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/avatar";
+import { Bump } from "@/components/bump";
 import { cn } from "@/lib/utils";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import type { PeriodProgress } from "@/types/progress";
@@ -43,7 +44,7 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
       </div>
       <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] bg-subtle px-3 py-2.5">
         <span className="text-[22px] font-extrabold">
-          {progress.reachedCount}/{progress.memberCount}
+          <Bump value={progress.reachedCount}>{progress.reachedCount}</Bump>/{progress.memberCount}
         </span>
         <span className="text-[13px] font-semibold">คนถึงเป้าแล้ว</span>
         {notStarted > 0 ? (
@@ -74,7 +75,7 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
                         <span className="sr-only">{badge.label} </span>
                       </>
                     ) : null}
-                    {p.count}/{p.target}
+                    <Bump value={p.count}>{p.count}</Bump>/{p.target}
                   </span>
                 </span>
                 <span
@@ -82,13 +83,18 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
                   className="block h-2 overflow-hidden rounded-full bg-line-soft"
                 >
                   <span
-                    className={cn("block h-2 rounded-full", barColor(p))}
+                    className={cn(
+                      "block h-2 rounded-full transition-[width,background-color] duration-[600ms] ease-bar",
+                      barColor(p),
+                    )}
                     style={{ width: `${String(progressPercent(p.count, p.target))}%` }}
                   />
                 </span>
               </span>
               <span className="w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
-                <span aria-hidden="true">🔥 {p.streak.current}</span>
+                <span aria-hidden="true">
+                  🔥 <Bump value={p.streak.current}>{p.streak.current}</Bump>
+                </span>
                 <span className="sr-only">
                   Streak {p.streak.current} {periodUnit(p.streak.goalType)}
                 </span>
