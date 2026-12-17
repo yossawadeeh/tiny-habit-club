@@ -49,3 +49,4 @@ prd: [US-4.2, US-5.2, US-4.3]
 - Test ใหม่ `TestJoinWaitingOnAResetFailsWithTheOldToken`: ถือ lock ด้วย transaction ที่เปลี่ยน token → Join รอ → commit → `ErrNotFound` และไม่มีแถว `club_members` · ตรวจแล้วว่า Fail เมื่อเอาเงื่อนไข token ออก
 - ผลตรวจ: `pnpm test:api` 205 pass · `pnpm test:api:integration` 237 pass · `pnpm lint:api` และ `go vet -tags integration ./...` ผ่าน
 - ไม่มีจุดที่ผู้ใช้เห็นเปลี่ยน (ข้อความ error เดิม) จึงไม่มี "รอคุณยืนยัน"
+- ตรวจแบบอิสระ (Opus high, ศ. 18 ธ.ค. 2569): ไม่พบ BLOCKER · แก้ SHOULD-FIX (Test Remove+Join พร้อมกันทั้งสองลำดับ) และ NIT 2–3 แล้ว · ข้อสังเกต 4 (Join ที่แทรกก่อน Remove ได้ 200 แล้วถูกลบทันที) ไม่แก้ เพราะไม่มีแถวสมาชิกเกิดขึ้น

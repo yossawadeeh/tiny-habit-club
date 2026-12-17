@@ -94,6 +94,25 @@ func TestBadLinksAllGiveTheSameMessage(t *testing.T) {
 	}
 }
 
+// A reset that lands after the link was looked up but before the join is
+// written still turns the join down (task 031, US-4.2 AC1).
+func TestJoinFailsWhenTheLinkIsResetDuringTheJoin(t *testing.T) {
+	e := newClubEnv(t)
+	id, token := clubWithInvite(t, e)
+	ctx := context.Background()
+	e.clubs.afterInviteLookup = func() {
+		e.clubs.afterInviteLookup = nil
+		if _, err := e.uc.ResetInvite(ctx, 7, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := e.uc.Join(ctx, 9, token)
+	wantCode(t, err, "INVITE_INVALID")
+	if _, err := e.uc.Get(ctx, 9, id); err == nil {
+		t.Fatal("joined through a link that was reset mid-join")
+	}
+}
+
 func TestResetKeepsExistingMembersAndIsOwnerOnly(t *testing.T) {
 	e := newClubEnv(t)
 	id, token := clubWithInvite(t, e)

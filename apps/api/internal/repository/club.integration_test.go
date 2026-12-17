@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
+	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/shared/utils"
@@ -242,12 +245,18 @@ func TestInviteTokenLookupAndReset(t *testing.T) {
 	}
 }
 
-// A Join that started with the old link must not succeed once a reset that
-// was holding the club row commits (US-4.2 AC1, US-5.2 AC4).
-func TestJoinWaitingOnAResetFailsWithTheOldToken(t *testing.T) {
+// joinRace is an owner's club plus a friend who is not in it yet.
+type joinRace struct {
+	db     *repo.DB
+	clubs  repository.ClubRepository
+	club   *models.Club
+	friend *models.User
+}
+
+func newJoinRace(t *testing.T) joinRace {
+	t.Helper()
 	db := openMigratedDB(t)
 	users := repository.NewUserRepository(db)
-	clubs := repository.NewClubRepository(db)
 	ctx := context.Background()
 	owner := newUser("own-" + utils.NewPublicID() + "@x.com")
 	friend := newUser("join-" + utils.NewPublicID() + "@x.com")
@@ -258,44 +267,197 @@ func TestJoinWaitingOnAResetFailsWithTheOldToken(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		db.Exec("DELETE FROM clubs WHERE owner_id = ?", owner.ID)
-		db.Delete(&models.User{}, owner.ID)
-		db.Delete(&models.User{}, friend.ID)
+		db.Delete(&models.User{}, []uint{owner.ID, friend.ID})
 	})
+	r := joinRace{db: db, clubs: repository.NewClubRepository(db), friend: friend}
 	c, g := newClub(owner.ID, time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC))
-	if err := clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
+	if err := r.clubs.CreateForOwner(ctx, c, g, time.Now(), 20); err != nil {
 		t.Fatal(err)
 	}
-	oldToken := c.InviteToken
+	r.club = c
+	return r
+}
+
+// begin opens a transaction that is rolled back at the end of the test if it
+// was not committed, so a failed test never leaves a lock behind.
+func (r joinRace) begin(t *testing.T) *gorm.DB {
+	t.Helper()
+	tx := r.db.Begin()
+	if tx.Error != nil {
+		t.Fatal(tx.Error)
+	}
+	t.Cleanup(func() { tx.Rollback() })
+	return tx
+}
+
+func (r joinRace) join(token string) <-chan error {
+	done := make(chan error, 1)
+	go func() {
+		done <- r.clubs.Join(context.Background(), r.club.ID, r.friend.ID, token, time.Now(), 30, 20)
+	}()
+	return done
+}
+
+func (r joinRace) activeRows(t *testing.T) int64 {
+	t.Helper()
+	var n int64
+	if err := r.db.Model(&models.ClubMember{}).
+		Where("club_id = ? AND user_id = ? AND left_at IS NULL", r.club.ID, r.friend.ID).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func backendPID(t *testing.T, tx *gorm.DB) int {
+	t.Helper()
+	var pid int
+	if err := tx.Raw("SELECT pg_backend_pid()").Scan(&pid).Error; err != nil {
+		t.Fatal(err)
+	}
+	return pid
+}
+
+// waitBlockedBy polls pg_stat_activity until some backend is waiting on a lock
+// that the backend holder holds, and returns that backend's pid. This proves
+// the other side really is blocked rather than just slow.
+func waitBlockedBy(t *testing.T, db *repo.DB, holder int) int {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var pids []int
+		if err := db.Raw(`SELECT pid FROM pg_stat_activity
+			WHERE wait_event_type = 'Lock' AND ?::int = ANY(pg_blocking_pids(pid))`, holder).Scan(&pids).Error; err != nil {
+			t.Fatal(err)
+		}
+		if len(pids) > 0 {
+			return pids[0]
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("nothing got blocked on a lock held by backend %d", holder)
+	return 0
+}
+
+// result waits for a call that was blocked to finish, failing fast on a hang.
+func result(t *testing.T, done <-chan error, what string) error {
+	t.Helper()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s still blocked 5s after the lock was released", what)
+		return nil
+	}
+}
+
+// A Join that started with the old link must not succeed once a reset that
+// was holding the club row commits (US-4.2 AC1, US-5.2 AC4).
+func TestJoinWaitingOnAResetFailsWithTheOldToken(t *testing.T) {
+	r := newJoinRace(t)
+	ctx := context.Background()
+	oldToken := r.club.InviteToken
 
 	// wrong token: not found, nothing joined
-	if err := clubs.Join(ctx, c.ID, friend.ID, "nope", time.Now(), 30, 20); !errors.Is(err, repository.ErrNotFound) {
+	if err := r.clubs.Join(ctx, r.club.ID, r.friend.ID, "nope", time.Now(), 30, 20); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("wrong token err = %v, want ErrNotFound", err)
 	}
 
-	reset := db.Begin()
-	if err := reset.Exec("UPDATE clubs SET invite_token = ? WHERE id = ?", utils.NewPublicID(), c.ID).Error; err != nil {
-		reset.Rollback()
+	reset := r.begin(t)
+	if err := reset.Exec("UPDATE clubs SET invite_token = ? WHERE id = ?", utils.NewPublicID(), r.club.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- clubs.Join(ctx, c.ID, friend.ID, oldToken, time.Now(), 30, 20) }()
-	select {
-	case err := <-done:
-		reset.Rollback()
-		t.Fatalf("join finished while the reset held the lock: %v", err)
-	case <-time.After(300 * time.Millisecond):
-	}
+	done := r.join(oldToken)
+	waitBlockedBy(t, r.db, backendPID(t, reset))
 	if err := reset.Commit().Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; !errors.Is(err, repository.ErrNotFound) {
+	if err := result(t, done, "join"); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("join with the reset token err = %v, want ErrNotFound", err)
 	}
 	var n int64
-	db.Model(&models.ClubMember{}).Where("club_id = ? AND user_id = ?", c.ID, friend.ID).Count(&n)
+	r.db.Model(&models.ClubMember{}).Where("club_id = ? AND user_id = ?", r.club.ID, r.friend.ID).Count(&n)
 	if n != 0 {
 		t.Fatalf("friend joined with a reset link (%d rows)", n)
 	}
+}
+
+// Remove member with "reset the link" (US-5.2 AC4) while the removed member
+// joins again with the old link: whichever takes the club row first, the
+// member must end up out of the club.
+func TestRemovedMemberCannotRejoinWithTheOldLinkDuringRemove(t *testing.T) {
+	newMember := func(t *testing.T) joinRace {
+		r := newJoinRace(t)
+		if err := r.clubs.Join(context.Background(), r.club.ID, r.friend.ID, r.club.InviteToken, time.Now(), 30, 20); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	wantJoinRefused := func(t *testing.T, err error) {
+		t.Helper()
+		if !errors.Is(err, repository.ErrNotFound) && !errors.Is(err, repository.ErrAlreadyMember) {
+			t.Fatalf("join with the old link err = %v, want ErrNotFound or ErrAlreadyMember", err)
+		}
+	}
+
+	t.Run("remove holds the club row first", func(t *testing.T) {
+		r := newMember(t)
+		oldToken := r.club.InviteToken
+		now := time.Now()
+		// the statements of membershipRepository.Remove, held open
+		rm := r.begin(t)
+		res := rm.Exec("UPDATE club_members SET left_at = ? WHERE club_id = ? AND user_id = ? AND left_at IS NULL AND role = ?",
+			now, r.club.ID, r.friend.ID, models.RoleMember)
+		if res.Error != nil || res.RowsAffected != 1 {
+			t.Fatalf("leave: %v rows=%d", res.Error, res.RowsAffected)
+		}
+		if err := rm.Exec("UPDATE clubs SET invite_token = ?, updated_at = ? WHERE id = ?", utils.NewPublicID(), now, r.club.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		done := r.join(oldToken)
+		waitBlockedBy(t, r.db, backendPID(t, rm))
+		if err := rm.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		wantJoinRefused(t, result(t, done, "join"))
+		if n := r.activeRows(t); n != 0 {
+			t.Fatalf("removed member is still active (%d rows)", n)
+		}
+	})
+
+	t.Run("join holds the club row first", func(t *testing.T) {
+		r := newMember(t)
+		oldToken := r.club.InviteToken
+		newToken := utils.NewPublicID()
+		// Join locks the club row and then the user row: holding the user row
+		// parks Join right after it has taken the club row.
+		hold := r.begin(t)
+		if err := hold.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", r.friend.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		joined := r.join(oldToken)
+		joinPID := waitBlockedBy(t, r.db, backendPID(t, hold))
+
+		removed := make(chan error, 1)
+		go func() {
+			removed <- repository.NewMembershipRepository(r.db).Remove(context.Background(), r.club.ID, r.friend.ID, time.Now(), newToken)
+		}()
+		waitBlockedBy(t, r.db, joinPID) // Remove waits for the club row Join holds
+		if err := hold.Commit().Error; err != nil {
+			t.Fatal(err)
+		}
+		wantJoinRefused(t, result(t, joined, "join"))
+		if err := result(t, removed, "remove"); err != nil {
+			t.Fatalf("remove: %v", err)
+		}
+		if n := r.activeRows(t); n != 0 {
+			t.Fatalf("removed member is still active (%d rows)", n)
+		}
+		var token string
+		r.db.Model(&models.Club{}).Select("invite_token").Where("id = ?", r.club.ID).Scan(&token)
+		if token != newToken {
+			t.Fatalf("invite token = %q, want the reset one", token)
+		}
+	})
 }
 
 // The batched Home list (task 029) gives every club exactly what the single

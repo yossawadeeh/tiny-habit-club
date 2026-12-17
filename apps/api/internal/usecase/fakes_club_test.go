@@ -18,6 +18,9 @@ type fakeClubs struct {
 	clubs   map[uint]*models.Club
 	members []*models.ClubMember
 	goals   []*models.ClubGoal
+	// afterInviteLookup, when set, runs once FindByInviteToken has returned a
+	// club, to let a test change the club before the usecase calls Join.
+	afterInviteLookup func()
 }
 
 func newFakeClubs() *fakeClubs { return &fakeClubs{clubs: map[uint]*models.Club{}} }
@@ -140,6 +143,14 @@ func (f *fakeClubs) addMemberAt(clubID, userID uint, at time.Time) {
 }
 
 func (f *fakeClubs) FindByInviteToken(_ context.Context, token string, today time.Time) (*composeModel.ClubSummary, error) {
+	s, err := f.findByInviteToken(token, today)
+	if err == nil && f.afterInviteLookup != nil {
+		f.afterInviteLookup()
+	}
+	return s, err
+}
+
+func (f *fakeClubs) findByInviteToken(token string, today time.Time) (*composeModel.ClubSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, c := range f.clubs {
