@@ -11,7 +11,7 @@ touches:
   ]
 status: todo
 week: 5
-estimate: 1.5d
+estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
 depends_on: [012, 015, 024, 025, 026]
 branch: feat/activity-sse-stream
@@ -54,7 +54,7 @@ prd:
   - Heartbeat (comment) ทุก ~25 วินาที (RT-S6)
   - Session ถูก revoke (Logout, เปลี่ยนรหัสผ่าน) → ปิด Stream ของ Session นั้นทันทีผ่าน `shared/events.SessionRevocations` ที่มีอยู่ (US-1.2 AC4) · Session หมดอายุ → ปิด Stream (RT-S7)
 - [ ] เหตุการณ์ Check-in: `checkin.created` (รวมย้อนหลัง), `checkin.deleted`, `checkin.updated` (แก้ข้อความ ไม่สร้าง Activity ใหม่ — US-6.1 AC1.4) จาก usecase ของ 012–014
-- [ ] **ตัดสิทธิ์ทันที** (ต่อยอด 024–026 ซึ่งทำเสร็จก่อนแล้วและตอนนี้ใช้ 404 ที่ request ถัดไปแทน):
+- [ ] **ตัดสิทธิ์ทันที → ย้ายไป Task 049** (ต่อยอด 024–026 ซึ่งทำเสร็จก่อนแล้วและตอนนี้ใช้ 404 ที่ request ถัดไปแทน):
   - event ในโปรเซส เช่น `shared/events.MembershipRevoked{clubID, userID, reason: left|removed}` และ `ClubDeleted{clubID}` ที่ usecase ของ 024 (ออก), 025 (ลบสมาชิก) และ 026 (ลบ Club) publish หลัง commit ออกแบบให้ WebSocket (F10/F11 สัปดาห์ 4) subscribe ต่อได้
   - คนที่ออกหรือถูกลบ: ทุก Stream ของผู้ใช้นั้นใน Club นั้นได้ `access.revoked` แล้วปิดทันที (US-5.1 AC3, US-5.2 AC2, PRD 10)
   - สมาชิกที่เหลือได้ `member.left` / `member.removed` ผ่าน log (refetch การ์ดวันนี้และเป้าของรอบ — US-5.1 AC5)
@@ -85,7 +85,7 @@ prd:
 - [ ] **Integration:** สมาชิก 2 คนเปิด Stream → ลบ Club (026) → ได้ `club.deleted` แล้วปิด · ต่อใหม่ได้ 404
 - [ ] Heartbeat ถูกส่งเมื่อเงียบ (ใช้ `utils.Clock` / interval ที่ฉีดได้ ไม่ sleep จริง)
 - [ ] Web: ตัวเชื่อม Stream ต่อใหม่พร้อม `lastEventId` ล่าสุด, เว้นระยะเพิ่มขึ้น, `reset` แล้ว refetch, แถบ "กำลังเชื่อมต่อใหม่…" แสดงและหาย, `access.revoked` / `club.deleted` แล้วไป Home
-- [ ] **E2E (Playwright):** B เปิดหน้า Club → Owner ลบ Club → B เห็น "Club นี้ถูกลบแล้ว" และไปหน้า Home ภายใน 2 วินาที (E6)
+- [ ] ~~E2E E6~~ → ย้ายไป 049 · **E2E (Playwright):** ตั้งค่า Playwright และ smoke 1 เคส (B เห็น Check-in ของ A ภายใน 2 วินาที) · เดิม: B เปิดหน้า Club → Owner ลบ Club → B เห็น "Club นี้ถูกลบแล้ว" และไปหน้า Home ภายใน 2 วินาที (E6)
 
 ## นอก Scope
 
@@ -109,3 +109,11 @@ prd:
   - อายุการเก็บ `club_events`: อย่างน้อย 10 นาที หรือ 100 รายการล่าสุดต่อ Club (ลบเก่าเป็นระยะ หรือปล่อยไว้ก่อนใน MVP)
 - E2E ต้องมี `docker compose up`, API และ Web รันอยู่ ให้ระบุวิธีรันไว้ใน `CLAUDE.md` ส่วนคำสั่ง
 - กู้คืนเมื่อ พ. 18 ธ.ค. 2569 จากบันทึกของ Agent ที่เขียนร่างไว้ (ร่างเดิมใน worktree ที่ยังไม่ commit หายไปตอนจัดโครงสร้างเอกสาร 033) เนื้อหาเป็นของวันที่ 13 ธ.ค. ให้ตรวจกับ PRD ล่าสุด ([C #37]–[C #52]) ตอนวางแผน
+- **แผนอนุมัติแล้ว (ผู้ใช้, พ. 18 ธ.ค. 2569):**
+  - **แยก Task:** ส่วน "ตัดสิทธิ์ทันที" (MembershipRevoked/ClubDeleted, `access.revoked`, `club.deleted`, `member.left/removed`, Dialog และ E2E E6) ย้ายไป **049** · 020 เหลือ Stream, Resume, เหตุการณ์ Check-in, Session revoke, ตัวเชื่อม Web, แถบเชื่อมต่อใหม่ และตั้งค่า Playwright
+  - **ตาราง:** ชื่อ `club_stream_events` (ไม่ใช่ `club_events`) เป็นข้อมูล replay ชั่วคราว แยกจาก `activities` ถาวรของ 021
+  - **`seq`:** นับต่อ Club จาก `clubs.event_seq` ใต้ row lock ใน transaction เดียวกับการเปลี่ยนแปลง
+  - **เก็บ 24 ชม.:** ticker ใน API (ไม่ใช่ cron) ลบแถวเก่าทุก 1 ชม. ใช้ `utils.Clock` ใช้รูปแบบ background job ของ 032 ถ้าเข้ากันได้
+  - **Web:** fetch-based reader (ไม่ใช้ `EventSource`) เพื่อแยก 401/404 · วางที่ `src/service/` · เหตุการณ์แค่ invalidate query
+  - **สิ่งที่ผู้ใช้เห็น:** แถบ "กำลังเชื่อมต่อใหม่…" แสดงเมื่อหลุดเกิน 2 วินาที · `reset` refetch เงียบ ๆ · รายการใหม่ใน Feed ขึ้นบนสุดทันที
+  - **Session ตรวจซ้ำทุก Heartbeat:** CLI รีเซ็ตรหัสของ 043 รันคนละโปรเซส publish `SessionsRevoked` เข้า bus ไม่ได้ Stream จึงต้องตรวจว่า Session ยังใช้ได้ทุก Heartbeat (และปฏิเสธ Session ที่ต้องเปลี่ยนรหัส)

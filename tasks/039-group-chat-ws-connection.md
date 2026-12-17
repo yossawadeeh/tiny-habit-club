@@ -9,7 +9,7 @@ status: todo
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
-depends_on: [020]
+depends_on: [020, 049]
 branch: feat/group-chat-ws-connection
 prd: [US-10.1, RT-W1, RT-W2, RT-W7, RT-W9, RT-W10, E5, E7, E12, E17, PRD-10]
 ---
@@ -45,3 +45,5 @@ prd: [US-10.1, RT-W1, RT-W2, RT-W7, RT-W9, RT-W10, E5, E7, E12, E17, PRD-10]
 - ส่งข้อความ (040), Typing (041), Presence (042)
 
 ## Notes
+
+- **แผนอนุมัติแล้ว (ผู้ใช้, พ. 18 ธ.ค. 2569):** library `coder/websocket` (ใช้ `context` ตรง, เขียนพร้อมกันได้ปลอดภัย, มี `Ping(ctx)`) · ping ทุก 20 วินาที ไม่ได้ pong ใน 30 วินาทีปิด (clock ฉีดได้) · ตรวจ Session ซ้ำทุก Heartbeat ปิดช่องโหว่ CLI ของ 043 และปฏิเสธ Session ที่ต้องเปลี่ยนรหัส · ตัดสิทธิ์ผ่าน event เดียวกับ 049 · ตัวเชื่อม Web ที่ `src/service/` · 401 → ต่ออายุแล้วต่อใหม่ ไม่ได้ไป Login (E7) · ไม่มีข้อความใหม่ที่ผู้ใช้เห็น
