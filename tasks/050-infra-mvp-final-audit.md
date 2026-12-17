@@ -27,7 +27,6 @@ depends_on:
     045,
     046,
     047,
-    048,
   ]
 branch: chore/infra-mvp-final-audit
 prd: [PRD-4, PRD-6.2, PRD-7, PRD-8, PRD-9]
