@@ -25,8 +25,9 @@ test.describe("club deleted while open (E6)", () => {
     const clubLinks = page.getByRole("link", { name: E2E_CLUB_NAME });
     await expect(clubLinks.first()).toBeVisible();
 
-    await deleteE2EClubs(owner.request);
+    // The 2 seconds include the DELETE round trip.
     const startedAt = Date.now();
+    await deleteE2EClubs(owner.request);
     const dialog = page.getByRole("dialog", { name: "Club นี้ถูกลบแล้ว" });
     await expect(dialog).toBeVisible({ timeout: 2000 });
     expect(Date.now() - startedAt).toBeLessThan(2000);

@@ -20,10 +20,10 @@ export type StreamEndReason =
   "not-found" | "forbidden" | "unauthenticated" | "revoked" | "club-deleted";
 
 /** Events after which the server closes the stream: access is gone (task 049). */
-const ACCESS_LOST: Record<string, StreamEndReason | undefined> = {
-  "access.revoked": "revoked",
-  "club.deleted": "club-deleted",
-};
+const ACCESS_LOST = new Map<string, StreamEndReason>([
+  ["access.revoked", "revoked"],
+  ["club.deleted", "club-deleted"],
+]);
 
 export interface ClubStreamOptions {
   clubId: string;
@@ -104,7 +104,7 @@ export function openClubStream(o: ClubStreamOptions): () => void {
   const handle = (m: SseMessage, resumedFrom: string | null, offlineMs: number) => {
     if (state.closed) return;
     if (m.id !== null) lastEventId = m.id;
-    const lost = ACCESS_LOST[m.event];
+    const lost = ACCESS_LOST.get(m.event);
     if (lost) {
       // No reconnect: it would only get 404.
       end(lost);

@@ -267,3 +267,21 @@ describe("club stream: access lost (US-5.1 AC3, US-5.3 AC3, task 049)", () => {
     expect(s.onEnd).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("club stream: event names", () => {
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "passes on an event named %s instead of ending",
+    async (name) => {
+      const server = fakeServer();
+      const s = open(server);
+      await flush();
+      server.connections[0]?.push(
+        `id: 3\nevent: ready\ndata: {}\n\nid: 4\nevent: ${name}\ndata: {}\n\n`,
+      );
+      await flush();
+      expect(s.onEnd).not.toHaveBeenCalled();
+      expect(s.events).toEqual([{ id: "4", type: name, data: {} }]);
+      s.close();
+    },
+  );
+});
