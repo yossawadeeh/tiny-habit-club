@@ -9,7 +9,7 @@ touches:
     "US-9.1 ส่วน Stream: AC3–AC7 (Feed UI อยู่ 021)",
     "US-5.1 AC3, US-5.2 AC2, US-5.3 AC3 ส่วน Real-time",
   ]
-status: todo
+status: in-progress
 week: 5
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
