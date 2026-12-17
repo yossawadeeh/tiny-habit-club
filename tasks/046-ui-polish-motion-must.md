@@ -3,7 +3,7 @@ id: 046
 title: Animation M1–M3 (Check-in สำเร็จ, Activity ใหม่, สถานะวันนี้) และโหมดลดการเคลื่อนไหว
 feature: ui-polish
 kind: story
-status: review
+status: done
 week: 6
 estimate: 1d
 risk: medium
