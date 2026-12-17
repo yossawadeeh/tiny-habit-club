@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import type { ReactionGroup } from "../api/activity-api";
 import { REACTION_EMOJIS, REACTION_LABEL, reactorNames } from "../utils/reactions";
@@ -16,6 +16,27 @@ export const LONG_PRESS_MS = 450;
 /** A who-gave-it list opened by a long press stays this long. */
 const WHO_SHOWN_MS = 4000;
 
+/** Width of the five choices (5 × 44px, 4 gaps of 4px, 2 × 6px padding) and the room to keep from the screen's edge. */
+const MENU_WIDTH = 248;
+const MENU_ROOM = 72;
+const EDGE = 8;
+
+/**
+ * Where the choices open: fixed to the screen, above ＋ and kept inside the
+ * screen, or below it when there is no room above (a scrolling feed would
+ * cut off a menu that is positioned inside it).
+ */
+function popupPlacement(anchor: DOMRect, width: number, room: number, gap: number): CSSProperties {
+  const left = Math.max(EDGE, Math.min(anchor.left, window.innerWidth - width - EDGE));
+  return anchor.top >= room
+    ? { left, bottom: window.innerHeight - anchor.top + gap }
+    : { left, top: anchor.bottom + gap };
+}
+
+const menuPlacement = (plus: DOMRect) => popupPlacement(plus, MENU_WIDTH, MENU_ROOM, EDGE);
+/** Who gave it: a short line, up to 224px wide (max-w-56). */
+const whoPlacement = (chip: DOMRect) => popupPlacement(chip, 224, 48, 4);
+
 const PILL =
   "inline-flex min-h-[34px] cursor-pointer items-center rounded-full border-0 px-3 py-1 text-sm font-bold";
 
@@ -27,37 +48,46 @@ const PILL =
  * on it, lists who gave it (AC6).
  */
 export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps) {
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<CSSProperties | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   const close = (refocus: boolean) => {
-    setPicking(false);
+    setPicking(null);
     if (refocus) plus.current?.focus();
   };
 
   // Escape, or pressing outside, closes the choices.
+  const isPicking = picking !== null;
   useEffect(() => {
-    if (!picking) return;
+    if (!isPicking) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        setPicking(false);
+        setPicking(null);
         plus.current?.focus();
       }
     };
     const onDown = (e: PointerEvent) => {
-      if (e.target instanceof Node && !root.current?.contains(e.target)) setPicking(false);
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setPicking(null);
+    };
+    // The choices are fixed to the screen: follow ＋ when the page moves.
+    const onMove = () => {
+      if (plus.current) setPicking(menuPlacement(plus.current.getBoundingClientRect()));
     };
     // Capture: a dialog behind this also listens for Escape, and must not close with it.
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
     return () => {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
     };
-  }, [picking]);
+  }, [isPicking]);
 
   return (
     <div ref={root} className="relative flex flex-wrap items-center gap-1.5">
@@ -76,15 +106,17 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
         type="button"
         aria-label="เพิ่ม Reaction"
         aria-haspopup="menu"
-        aria-expanded={picking}
-        aria-controls={picking ? menuId : undefined}
+        aria-expanded={isPicking}
+        aria-controls={isPicking ? menuId : undefined}
         className={cn(
           PILL,
           "border-[1.5px] border-dashed border-line bg-card text-muted hover:text-ink",
-          picking && "border-solid border-ink-strong text-ink",
+          isPicking && "border-solid border-ink-strong text-ink",
         )}
-        onClick={() => {
-          setPicking((p) => !p);
+        onClick={(e) => {
+          // Read before setting: currentTarget is gone once React runs the updater.
+          const placement = menuPlacement(e.currentTarget.getBoundingClientRect());
+          setPicking((p) => (p ? null : placement));
         }}
       >
         ＋
@@ -94,7 +126,20 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
           id={menuId}
           role="menu"
           aria-label="เลือก Reaction"
-          className="absolute bottom-full left-0 z-10 mb-2 flex gap-1 rounded-full bg-card p-1.5 shadow-pop"
+          tabIndex={-1}
+          style={picking}
+          // A menu is walked with the arrow keys (Tab works too).
+          onKeyDown={(e) => {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+            if (step === undefined) return;
+            e.preventDefault();
+            const items = [
+              ...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitemradio]"),
+            ];
+            const at = items.findIndex((b) => b === document.activeElement);
+            items[(at + step + items.length) % items.length]?.focus();
+          }}
+          className="fixed z-[60] flex gap-1 rounded-full bg-card p-1.5 shadow-pop"
         >
           {REACTION_EMOJIS.map((emoji, i) => (
             <button
@@ -130,8 +175,10 @@ interface ReactionChipProps {
 }
 
 function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
-  const [who, setWho] = useState(false);
+  // Where the who-gave-it list is, while it is shown.
+  const [who, setWho] = useState<CSSProperties | null>(null);
   const whoId = useId();
+  const chipButton = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const longPressed = useRef(false);
   const names = reactorNames(group.members);
@@ -144,20 +191,32 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
   );
 
   // A long press stays open for a while, closed by the next touch elsewhere.
+  const showing = who !== null;
   useEffect(() => {
-    if (!who) return;
+    if (!showing) return;
+    const hide = () => {
+      setWho(null);
+    };
+    // The list is fixed to the screen: follow the chip when the page moves.
+    const follow = () => {
+      if (chipButton.current) setWho(whoPlacement(chipButton.current.getBoundingClientRect()));
+    };
     const onDown = (e: PointerEvent) => {
       if (
         !(e.target instanceof Element) ||
         !e.target.closest(`[data-reaction-chip="${group.emoji}"]`)
       )
-        setWho(false);
+        hide();
     };
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
     return () => {
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
     };
-  }, [who, group.emoji]);
+  }, [showing, group.emoji]);
 
   const cancelPress = () => {
     window.clearTimeout(timer.current);
@@ -166,10 +225,11 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
   return (
     <span data-reaction-chip={group.emoji} className="relative inline-flex">
       <button
+        ref={chipButton}
         type="button"
         aria-pressed={mine}
         aria-label={`${group.emoji} ${String(group.count)} คน: ${names}${mine ? " (กดอีกครั้งเพื่อยกเลิก)" : ""}`}
-        aria-describedby={who ? whoId : undefined}
+        aria-describedby={showing ? whoId : undefined}
         className={cn(
           PILL,
           mine ? "bg-ink-strong text-white" : "bg-subtle text-ink",
@@ -184,28 +244,31 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
           onPress();
         }}
         onPointerEnter={(e) => {
-          if (e.pointerType === "mouse") setWho(true);
+          if (e.pointerType === "mouse")
+            setWho(whoPlacement(e.currentTarget.getBoundingClientRect()));
         }}
         onPointerLeave={(e) => {
           cancelPress();
-          if (e.pointerType === "mouse") setWho(false);
+          if (e.pointerType === "mouse") setWho(null);
         }}
         onFocus={(e) => {
           // Keyboard focus shows it too; a pressed chip keeps focus without needing it.
-          if (e.currentTarget.matches(":focus-visible")) setWho(true);
+          if (e.currentTarget.matches(":focus-visible"))
+            setWho(whoPlacement(e.currentTarget.getBoundingClientRect()));
         }}
         onBlur={() => {
-          setWho(false);
+          setWho(null);
         }}
         onPointerDown={(e) => {
           longPressed.current = false;
           if (e.pointerType === "mouse") return;
           cancelPress();
+          const chip = e.currentTarget;
           timer.current = window.setTimeout(() => {
             longPressed.current = true;
-            setWho(true);
+            setWho(whoPlacement(chip.getBoundingClientRect()));
             timer.current = window.setTimeout(() => {
-              setWho(false);
+              setWho(null);
             }, WHO_SHOWN_MS);
           }, LONG_PRESS_MS);
         }}
@@ -222,7 +285,8 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
         <span
           id={whoId}
           role="tooltip"
-          className="absolute bottom-full left-0 z-10 mb-1 w-max max-w-56 rounded-input bg-ink-strong px-3 py-1.5 text-xs font-bold break-words text-white shadow-pop"
+          style={who}
+          className="fixed z-[60] w-max max-w-56 rounded-input bg-ink-strong px-3 py-1.5 text-xs font-bold break-words text-white shadow-pop"
         >
           {group.emoji} {names}
         </span>

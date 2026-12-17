@@ -195,6 +195,23 @@ describe("giving, changing and taking back a reaction (US-8.1 AC3)", () => {
     expect(document.activeElement).toBe(plus);
   });
 
+  it("walks the choices with the arrow keys and picks with Enter", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page([checkInItem()]));
+    vi.mocked(reactionApi.setReaction).mockResolvedValue({ reactions: [], myReaction: "💪" });
+    vi.mocked(activityApi.getActivity).mockResolvedValue(checkInItem());
+    renderFeed();
+    await screen.findByText("แฟน");
+    const user = userEvent.setup();
+    await user.click(within(feedItem("5")).getByRole("button", { name: "เพิ่ม Reaction" }));
+    expect(document.activeElement?.textContent).toBe("🔥");
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(document.activeElement?.textContent).toBe("💪");
+    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    expect(document.activeElement?.textContent).toBe("🎉"); // wraps round
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{Enter}");
+    expect(reactionApi.setReaction).toHaveBeenCalledWith("c1", "ci5", "💪");
+  });
+
   it("shows my reaction at once, then what the server says", async () => {
     vi.mocked(activityApi.getActivities).mockResolvedValue(page([checkInItem([group("🔥", ton)])]));
     let answer: (v: { reactions: ReactionGroup[]; myReaction: string }) => void = () => undefined;

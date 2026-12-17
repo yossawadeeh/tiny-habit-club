@@ -53,7 +53,7 @@
 
 ## F8 · Reaction — 🟡 in progress
 
-- 🟡 **US-8.1** ในฐานะสมาชิก ฉันต้องการส่ง Reaction ให้การ Check-in ของเพื่อนเพื่อให้กำลังใจ — in progress · [023](../../tasks/023-reaction-checkin.md) in-progress
+- 🟡 **US-8.1** ในฐานะสมาชิก ฉันต้องการส่ง Reaction ให้การ Check-in ของเพื่อนเพื่อให้กำลังใจ — in progress · [023](../../tasks/023-reaction-checkin.md) review
 
 ## F9 · Live Activity (SSE) — ✅ done
 
