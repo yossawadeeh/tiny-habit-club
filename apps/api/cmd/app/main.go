@@ -17,7 +17,7 @@ func main() {
 		Use:   "app",
 		Short: "Tiny Habit Club API",
 	}
-	root.AddCommand(newServeCmd(), newMigrateCmd())
+	root.AddCommand(newServeCmd(), newMigrateCmd(), newAdminCmd())
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
 	}

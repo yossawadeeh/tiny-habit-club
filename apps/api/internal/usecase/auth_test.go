@@ -45,6 +45,7 @@ func newAuthEnv(t *testing.T) *authEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
+	env.users.sessions = env.sessions
 	return env
 }
 

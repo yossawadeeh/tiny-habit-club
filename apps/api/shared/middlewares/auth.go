@@ -6,6 +6,7 @@ import (
 
 	"tiny-habit-club/api/internal/engine"
 	"tiny-habit-club/api/shared/constants"
+	apperror "tiny-habit-club/api/shared/error"
 	"tiny-habit-club/api/shared/response"
 	"tiny-habit-club/api/shared/utils"
 )
@@ -35,9 +36,25 @@ func NewRequireAuth(auth Authenticator) RequireAuth {
 			response.Fail(c, err)
 			return
 		}
+		if p.MustChangePassword && !allowedBeforePasswordChange[c.FullPath()] {
+			response.Fail(c, ErrPasswordChangeRequired)
+			return
+		}
 		c.Set(principalKey, p)
 		c.Next()
 	}
+}
+
+// ErrPasswordChangeRequired: the user logged in with an admin's temporary
+// password and must set a new one first (US-12.1 AC4).
+var ErrPasswordChangeRequired = apperror.Forbidden("PASSWORD_CHANGE_REQUIRED",
+	"กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งานต่อ")
+
+// allowedBeforePasswordChange are the routes behind RequireAuth that a user
+// with a temporary password may call (logout needs no RequireAuth).
+var allowedBeforePasswordChange = map[string]bool{
+	"/api/auth/me":       true,
+	"/api/auth/password": true,
 }
 
 // OptionalAuth sets the caller when a valid session is present and lets the

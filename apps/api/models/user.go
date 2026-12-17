@@ -11,6 +11,8 @@ type User struct {
 	DisplayName       string
 	AvatarKey         *string
 	PasswordChangedAt time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// MustChangePassword: logged in with an admin's temporary password (US-12.1 AC4).
+	MustChangePassword bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }

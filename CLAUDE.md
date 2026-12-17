@@ -85,6 +85,9 @@ pnpm test:api               # unit test
 pnpm test:api:integration   # รวม test ที่ต่อ Postgres จริง (ต้อง docker compose up)
 pnpm lint:api               # go vet + gofmt
 
+# ผู้ดูแลรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม (US-12.1): พิมพ์รหัสชั่วคราวครั้งเดียว, Logout ทุก Session, บังคับตั้งรหัสใหม่หลัง Login
+go -C apps/api run ./cmd/app admin reset-password --email <email>
+
 # ทำงานใน apps/api
 banana list                 # template ที่มีและที่ติดตั้งแล้ว
 banana install <template>   # ติดตั้งแล้ว go mod tidy และ commit banana.yaml

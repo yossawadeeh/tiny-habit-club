@@ -92,5 +92,6 @@ func UserResponseOf(ctx context.Context, profile usecase.ProfileUsecase, u *mode
 	if err != nil {
 		return responseForm.UserResponse{}, err
 	}
-	return responseForm.UserResponse{ID: u.PublicID, Email: u.Email, DisplayName: u.DisplayName, AvatarURL: url}, nil
+	return responseForm.UserResponse{ID: u.PublicID, Email: u.Email, DisplayName: u.DisplayName, AvatarURL: url,
+		MustChangePassword: u.MustChangePassword}, nil
 }

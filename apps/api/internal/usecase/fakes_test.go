@@ -20,6 +20,7 @@ type fakeUsers struct {
 
 	failSetAvatar bool // next SetAvatarKey fails (simulated DB error)
 	outbox        *fakeOutbox
+	sessions      *fakeSessions // revoked by ResetToTemporary, when set
 }
 
 func newFakeUsers() *fakeUsers {
@@ -72,6 +73,22 @@ func (f *fakeUsers) UpdatePassword(_ context.Context, id uint, hash string, at t
 	}
 	x.PasswordHash = hash
 	x.PasswordChangedAt = at
+	x.MustChangePassword = false
+	return nil
+}
+
+// ResetToTemporary mimics the transaction: the sessions (if linked) are
+// revoked along with the password and flag.
+func (f *fakeUsers) ResetToTemporary(ctx context.Context, id uint, hash string, at time.Time) error {
+	if err := f.UpdatePassword(ctx, id, hash, at); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	f.byID[id].MustChangePassword = true
+	f.mu.Unlock()
+	if f.sessions != nil {
+		_, _ = f.sessions.RevokeAllExcept(ctx, id, 0, at)
+	}
 	return nil
 }
 

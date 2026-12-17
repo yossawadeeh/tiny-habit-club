@@ -40,6 +40,19 @@ describe("signed-in layout", () => {
   });
 });
 
+describe("temporary password (US-12.1 AC4)", () => {
+  it("does not load the club list while a new password must be set", async () => {
+    getMock.mockImplementation(() =>
+      Promise.resolve({
+        data: { apiVersion: "1.0.0", data: { item: { ...me, mustChangePassword: true } } },
+      }),
+    );
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    expect(await screen.findByRole("heading", { name: "🔑 ตั้งรหัสผ่านใหม่" })).toBeTruthy();
+    expect(getMock.mock.calls.map(([url]) => url as string)).not.toContain("/clubs");
+  });
+});
+
 describe("public pages", () => {
   it("renders login without the app navigation", async () => {
     getMock.mockRejectedValue(makeApiError(401, "UNAUTHENTICATED", "x"));
