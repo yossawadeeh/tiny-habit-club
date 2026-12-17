@@ -3,7 +3,7 @@ id: 036
 title: บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ
 feature: infrastructure
 kind: chore
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low # low | medium | high (high = รอผู้ใช้โอเคแผนก่อนลงมือ)

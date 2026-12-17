@@ -3,7 +3,7 @@ id: 033
 title: จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks
 feature: infrastructure
 kind: chore
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low # low | medium | high (high = รอผู้ใช้โอเคแผนก่อนลงมือ)

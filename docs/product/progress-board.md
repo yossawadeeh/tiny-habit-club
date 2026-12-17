@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 25 | 2 | 5 |
+| Task | 27 | 0 | 5 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -83,5 +83,5 @@
 - ✅ [017](../../tasks/017-infra-minio-storage.md) MinIO (build จาก source) สำหรับ Dev และ Integration test แทน gofakes3 — done
 - ✅ [018](../../tasks/018-client-web-env-base-url.md) VITE_API_BASE_URL ค่าว่างต้องใช้ /api (env และโค้ด) — done
 - ⬜ [032](../../tasks/032-storage-orphan-cleanup.md) ลบรูปใน Storage ให้ไม่ตกค้าง (Outbox ของการลบ + Job เก็บกวาด Object ที่ไม่มีแถว files) — todo
-- 🟡 [033](../../tasks/033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — review
-- 🟡 [036](../../tasks/036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — review
+- ✅ [033](../../tasks/033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — done
+- ✅ [036](../../tasks/036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — done
