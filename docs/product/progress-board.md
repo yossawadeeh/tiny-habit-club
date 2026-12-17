@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 4 | 5 | 5 |
 | User Story | 16 | 3 | 5 |
-| Task | 27 | 0 | 5 |
+| Task | 27 | 1 | 5 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -48,7 +48,7 @@
 ## F7 · Progress Tracking — ✅ done
 
 - ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md)
-- ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md)
+- ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md) review
 
 ## F8 · Reaction — ⬜ todo
 

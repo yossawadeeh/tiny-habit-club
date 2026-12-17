@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
+import { Dialog } from "@/components/dialog";
 import { cn } from "@/lib/utils";
 import { formatThaiDate, formatThaiMonth, formatThaiTime, parseAppDate } from "@/lib/thai-date";
 import { progressPercent } from "@/lib/progress";
@@ -184,28 +185,36 @@ export function HistoryCalendar({
         })}
       </ul>
 
-      {chosen ? (
+      {chosen && hasContent(chosen.checkIn) ? (
+        <DayPopup
+          clubId={clubId}
+          date={chosen.date}
+          state={chosen.state}
+          checkIn={chosen.checkIn}
+          owner={history.member.isMe ? "ฉัน" : history.member.displayName}
+          onCancel={
+            canCancel
+              ? (checkIn) => {
+                  setSelected(null);
+                  onCancelCheckIn(checkIn);
+                }
+              : undefined
+          }
+          onClose={() => {
+            setSelected(null);
+          }}
+        />
+      ) : chosen ? (
         <div
           role="group"
           aria-label={`รายละเอียด ${formatThaiDate(parseAppDate(chosen.date))}`}
           className="flex flex-wrap items-center gap-2.5 rounded-input border border-line-soft bg-card px-3 py-2.5 shadow-pop"
         >
-          <div className="flex min-w-0 flex-[1_1_140px] flex-col">
-            {/* Only the short date + state line is announced on each tap; the message and photo are read on demand. */}
-            <div role="status" className="flex flex-col">
-              <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
-              <span className="text-xs text-muted-strong">
-                {dayDetail(chosen.state, chosen.checkIn)}
-              </span>
-            </div>
-            {chosen.checkIn?.message ? (
-              <p className="m-0 mt-1 text-sm break-words whitespace-pre-line text-ink-strong">
-                “{chosen.checkIn.message}”
-                {chosen.checkIn.editedAt ? (
-                  <span className="text-xs text-muted"> · แก้ไขแล้ว</span>
-                ) : null}
-              </p>
-            ) : null}
+          <div role="status" className="flex min-w-0 flex-[1_1_140px] flex-col">
+            <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
+            <span className="text-xs text-muted-strong">
+              {dayDetail(chosen.state, chosen.checkIn)}
+            </span>
           </div>
           {canCancel && chosen.checkIn ? (
             <button
@@ -218,23 +227,77 @@ export function HistoryCalendar({
               ยกเลิก
             </button>
           ) : null}
-          {chosen.checkIn?.hasPhoto ? (
-            <CheckInPhotoImage
-              // A new day is a new image: don't carry the last one's failure over.
-              key={chosen.checkIn.id}
-              clubId={clubId}
-              checkInId={chosen.checkIn.id}
-              alt={`รูป Check-in ของ${history.member.isMe ? "ฉัน" : history.member.displayName} ${formatThaiDate(parseAppDate(chosen.date))}`}
-              fallback="โหลดรูปไม่ได้"
-              className="max-h-72 min-h-24 w-full rounded-input bg-subtle object-contain"
-            />
-          ) : null}
         </div>
       ) : null}
 
       <Legend />
       <PeriodResults periods={history.periods} month={month} lead={lead} />
     </div>
+  );
+}
+
+/** A check-in worth a popup: it has words or a photo ([C #51]). */
+function hasContent(checkIn: CheckIn | null): checkIn is CheckIn {
+  return checkIn !== null && (checkIn.message !== null || checkIn.hasPhoto);
+}
+
+/**
+ * A tapped day with a message or photo ([C #50], [C #51]): a popup instead of
+ * a box that grows under the calendar. It can sit over a friend's calendar
+ * modal; Escape closes only this one.
+ */
+function DayPopup({
+  clubId,
+  date,
+  state,
+  checkIn,
+  owner,
+  onCancel,
+  onClose,
+}: {
+  clubId: string;
+  date: string;
+  state: DayState;
+  checkIn: CheckIn;
+  /** "ฉัน" or the friend's name, for the photo's alt text. */
+  owner: string;
+  /** My yesterday only ([C #42]). */
+  onCancel?: (checkIn: CheckIn) => void;
+  onClose: () => void;
+}) {
+  const day = formatThaiDate(parseAppDate(date));
+  return (
+    <Dialog title={day} description={dayDetail(state, checkIn)} onClose={onClose} closeOnBackdrop>
+      {/* Focus lands here, not on ยกเลิก, so a stray Enter doesn't start a cancel. */}
+      <div data-autofocus tabIndex={-1} className="flex flex-col gap-3 outline-none">
+        {checkIn.message ? (
+          <p className="m-0 break-words whitespace-pre-line text-ink-strong">
+            “{checkIn.message}”
+            {checkIn.editedAt ? <span className="text-xs text-muted"> · แก้ไขแล้ว</span> : null}
+          </p>
+        ) : null}
+        {checkIn.hasPhoto ? (
+          <CheckInPhotoImage
+            clubId={clubId}
+            checkInId={checkIn.id}
+            alt={`รูป Check-in ของ${owner} ${day}`}
+            fallback="โหลดรูปไม่ได้"
+            className="max-h-[60dvh] min-h-40 w-full rounded-input bg-subtle object-contain"
+          />
+        ) : null}
+      </div>
+      {onCancel ? (
+        <button
+          type="button"
+          onClick={() => {
+            onCancel(checkIn);
+          }}
+          className="min-h-touch self-start rounded-full bg-danger-soft px-4 text-sm font-bold text-danger-ink hover:bg-danger-soft/70"
+        >
+          ยกเลิก
+        </button>
+      ) : null}
+    </Dialog>
   );
 }
 

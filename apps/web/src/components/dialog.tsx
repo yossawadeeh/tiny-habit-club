@@ -14,6 +14,9 @@ export interface DialogProps {
   className?: string;
 }
 
+/** Open dialogs, oldest first: only the top one answers Escape, so a popup over another closes alone. */
+const openDialogs: symbol[] = [];
+
 /**
  * Modal shell: a bottom sheet on mobile, centred on wider screens. Escape and
  * the ✕ button close it; focus moves into it and back to where it was.
@@ -42,12 +45,16 @@ export function Dialog({
         "[data-autofocus], textarea:not(:disabled), input:not(:disabled), button:not([data-close]):not(:disabled)",
       ) ?? panelRef.current?.querySelector<HTMLElement>("[data-close]");
     first?.focus();
+    const me = Symbol("dialog");
+    openDialogs.push(me);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
+      if (e.key !== "Escape" || openDialogs.at(-1) !== me) return;
+      if (!busyRef.current) onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      openDialogs.splice(openDialogs.indexOf(me), 1);
       previous?.focus();
     };
   }, []);
