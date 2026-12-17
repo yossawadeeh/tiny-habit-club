@@ -87,13 +87,24 @@ prd: [US-9.1, US-6.1, US-6.2, US-6.3, US-5.1, E10, E13, E17, PRD-6.2, PRD-7.3]
 - **สรุป:** Ready to Merge · Scope 7/7, AC 5/5 · Test coverage Good (feature 28 tests, หน้า Club +2, E2E 2 เคส) · ไม่พบ 🔴
 - **แก้แล้วระหว่างรีวิว:** แผงของแท็บใส่ `role="tabpanel"` (เดิมมี `aria-labelledby` บน div ธรรมดา)
 - **Edge case ที่ตรวจ:** รายการว่าง / 30 พอดี (Server ส่ง `nextBefore` null), ชื่อ/ข้อความไทยยาว (`break-words`), เหตุการณ์ซ้ำ / สลับลำดับ / ยกเลิกก่อนดึง (มี test), โหลดหน้าเก่าล้มเหลว (ปุ่มลองใหม่ ข้อมูลเดิมยังอยู่), Stream เปิดระหว่างโหลด (แก้แล้ว), คนนอก/ออกแล้ว 404 (Server), XSS (React escape ข้อความ)
-- 🟢 follow-up: ยังไม่มี unit test ของการโหลดอัตโนมัติเมื่อเลื่อน (jsdom ไม่มี IntersectionObserver; ปุ่ม "ดูรายการเก่ากว่า" มี test) และของการกด "✅ ทำแล้ว" แล้วสลับไปแท็บวันนี้ · เวลาสัมพัทธ์ใช้นาฬิกาเครื่อง (แค่แสดงผล ถ้านาฬิกาเครื่องเพี้ยนมากจะเพี้ยนตาม)
+- 🟢 follow-up: ยังไม่มี unit test ของการกด "✅ ทำแล้ว" แล้วสลับไปแท็บวันนี้ (การโหลดอัตโนมัติเมื่อเลื่อนมี test แล้วหลังรีวิว) · เวลาสัมพัทธ์ใช้นาฬิกาเครื่อง (แค่แสดงผล ถ้านาฬิกาเครื่องเพี้ยนมากจะเพี้ยนตาม)
 
-### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_021`)
+### แก้ตามรีวิวอิสระ (พ. 18 ธ.ค. 2569)
 
-- `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package (handler 9.8s, repository 6.5s, usecase 10.6s) · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` exit 0 · `go test -race ./internal/usecase/` ผ่าน · `go test ./internal/engine/... ./internal/repo/...` ผ่าน
-- `pnpm test:web` 36 files / 295 tests ผ่าน · `pnpm typecheck:web` exit 0 (รวม `e2e/`) · `pnpm lint:web` exit 0
-- `pnpm test:e2e:web` (`E2E_API_PORT=18021 E2E_WEB_PORT=15021`) 4 passed: Feed ภายใน 2 วินาที, หลุดแล้วต่อใหม่, E6 ของ 049, live check-in ของ 020
+- **รายการสดหายเมื่อโหลดหน้าเก่าพร้อมกัน:** `fetchNextPage` สร้างผลจากหน้าที่มีตอนเริ่มโหลด จึงทับรายการที่ใส่ระหว่างนั้น · แก้: ก่อนแก้ cache ทุกครั้ง (`set` ใน `use-activities.ts`) ถ้า Feed กำลังโหลดอยู่ ให้โหลดใหม่แทน · test "keeps a live item that arrives while an older page is loading" (fail ก่อนแก้)
+- **โหลดหน้าเก่าเคยยกเลิกการโหลดใหม่ที่ค้าง:** ใช้ `fetchNextPage({ cancelRefetch: false })` ทั้งปุ่มและ observer และ `canAutoLoad` รอ `!isFetching` เพื่อให้ observer ตั้งใหม่หลังโหลดเสร็จ · test 2 ข้อ (ปุ่ม / observer ด้วย IntersectionObserver ปลอม) fail ก่อนแก้ทีละข้อ · เพิ่ม test โหลดอัตโนมัติเมื่อเลื่อนถึงท้าย
+- **Integration:** สมาชิก Club X ขอ `GET /clubs/X/activities/<id ของ Club Y>` → 404 `ACTIVITY_NOT_FOUND` (และกลับกัน)
+- **Migration:** เพิ่ม index ธรรมดา `activities (check_in_id)` และ `activities (actor_id)` สำหรับ cascade delete · ลอง down/up ใน `thc_lane_021` แล้ว
+- **ตรวจสมาชิกแบบเบา:** เพิ่ม `ClubRepository.MemberClubID` (query เดียว คืน id ของ Club ถ้าเป็นสมาชิก active) ใน `internal/repository` (ไม่ใช่ `internal/repo`) แทน `FindForMember` + summarize · `NewActivityUsecase` ไม่รับ `cfg` / `clock` แล้ว
+- **E2E:** `openClub` รอจนหน้าได้รับ `ready` จริง (นับจาก fetch ที่ห่อด้วย `tee()` ใน init script) และการโหลด Feed ทั้งหมดรวมที่ `ready` สั่งเสร็จและเงียบ 300ms ก่อนเริ่มตรวจ · เปลี่ยน `not.toContainText("กดผิด")` (ไม่มีทาง fail เพราะ Feed ไม่เคยแสดงข้อความนั้นหากไม่ได้รับเหตุการณ์) เป็นนับรายการผ่าน API ก่อน/หลังยกเลิก (ลด 1) และใน Feed เหลือ 1 รายการที่เป็นของเจ้าของ
+- **แท็บมือถือ:** จาก md ขึ้นไป (แท็บซ่อน) แผงไม่มี `role="tabpanel"` / `aria-labelledby` (hook ใหม่ `hooks/use-media-query.ts`) · เพิ่มปุ่ม Home / End · มี test
+- **ข้ามตามที่ตกลง:** ช่องว่างตอน rolling deploy (มี Server เดียว: migrate แล้ว restart), `rootMargin` ของ IntersectionObserver ในกล่องเลื่อนบน Desktop (ปุ่ม "ดูรายการเก่ากว่า" ยังใช้ได้), เวลาสัมพัทธ์ขยับช้าสุด 60 วินาที (เล็กน้อย)
+
+### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_021`, หลังแก้ตามรีวิว)
+
+- `pnpm test:api` exit 0 · `pnpm test:api:integration` exit 0 ทุก package (handler 9.0s, repository 4.9s, usecase 9.2s) · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` exit 0 · `go test -race ./internal/usecase/` ผ่าน · `go test ./internal/engine/... ./internal/repo/...` ผ่าน
+- `pnpm test:web` 36 files / 300 tests ผ่าน · `pnpm typecheck:web` exit 0 (รวม `e2e/`) · `pnpm lint:web` exit 0
+- `pnpm test:e2e:web` (`E2E_API_PORT=18021 E2E_WEB_PORT=15021`) 4 passed: Feed ภายใน 2 วินาที, หลุดแล้วต่อใหม่, E6 ของ 049, live check-in ของ 020 · `activity-feed.spec.ts --repeat-each=3` 6 passed
 
 ### วิธีลอง
 
@@ -116,4 +127,4 @@ prd: [US-9.1, US-6.1, US-6.2, US-6.3, US-5.1, E10, E13, E17, PRD-6.2, PRD-7.3]
 5. **เกิน 24 ชม. แสดงแค่วันที่** ("พ. 25 พ.ย. 2569" ไม่มีเวลา) ชี้เมาส์เห็นวันที่+เวลาเต็ม
 6. **โหลดเก่ากว่า:** เลื่อนใกล้ท้ายแล้วโหลดเอง และมีปุ่ม "ดูรายการเก่ากว่า" (สำหรับคีย์บอร์ด) · ล้มเหลว: "โหลดรายการเก่ากว่าไม่สำเร็จ" + "ลองใหม่"
 7. **Empty / Error:** "ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!" + ปุ่ม "🔗 คัดลอก Invite Link" (Toast "คัดลอกลิงก์แล้ว") · "โหลด Activity ไม่สำเร็จ: …" + "ลองใหม่"
-8. **คนที่ออกแล้วกลับเข้ามา:** ป้าย "ออกจาก Club แล้ว" บนรายการเก่าของเขาหายเมื่อ Feed โหลดใหม่ (Refresh / กลับมาที่แท็บ) เพราะยังไม่มีเหตุการณ์ "เข้าร่วม" ใน Stream จนกว่า 022
+8. **คนที่ออกแล้วกลับเข้ามา:** ป้าย "ออกจาก Club แล้ว" บนรายการเก่าของเขา**ไม่**หายเมื่อสลับกลับมาที่แท็บ (`refetchOnWindowFocus` ปิดอยู่) จะหายเมื่อ Refresh หน้า หรือ Stream `resync` เท่านั้น จนกว่า 022 จะเพิ่มเหตุการณ์ "เข้าร่วม"
