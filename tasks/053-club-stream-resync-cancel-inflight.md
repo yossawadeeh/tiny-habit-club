@@ -5,7 +5,7 @@ feature: live-activity
 kind: fix
 covers: []
 touches: []
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: medium
