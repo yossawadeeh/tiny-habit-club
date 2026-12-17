@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test-utils";
@@ -407,8 +407,8 @@ describe("cancelling yesterday from my calendar ([C #42])", () => {
     await user.click(
       within(calendar).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }),
     );
-    const detail = within(calendar).getByRole("status");
-    expect(detail.textContent).toContain("อ. 24 พ.ย. 2569");
+    const detail = within(calendar).getByRole("group", { name: "รายละเอียด อ. 24 พ.ย. 2569" });
+    expect(within(detail).getByRole("status").textContent).toContain("อ. 24 พ.ย. 2569");
     expect(detail.textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
     await user.click(within(detail).getByRole("button", { name: "ยกเลิก" }));
     expect(onCancelCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "ci-2026-11-24" }));
@@ -543,11 +543,19 @@ describe("what a check-in said on a tapped day ([C #50])", () => {
   it("shows a friend's message and photo for the day", async () => {
     const { dialog, user } = await openFriend();
     await user.click(within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
-    const detail = within(dialog).getByRole("status");
+    const detail = within(dialog).getByRole("group", { name: "รายละเอียด อ. 24 พ.ย. 2569" });
+    expect(within(detail).getByRole("status").textContent).not.toContain("วิ่ง");
     expect(detail.textContent).toContain("“วิ่ง 5 กม. 🏃”");
     expect(detail.textContent).toContain("แก้ไขแล้ว");
     const photo = within(detail).getByRole("img", { name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569" });
     expect(photo.getAttribute("src")).toContain("ci-2026-11-24");
+
+    fireEvent.error(photo);
+    expect(
+      within(detail).getByRole("img", {
+        name: "รูป Check-in ของต้น อ. 24 พ.ย. 2569 (โหลดรูปไม่ได้)",
+      }),
+    ).toBeTruthy();
   });
 
   it("shows the message of a backdated day", async () => {
@@ -555,8 +563,9 @@ describe("what a check-in said on a tapped day ([C #50])", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "จ. 23 พ.ย. 2569 Check-in ย้อนหลัง" }),
     );
-    const detail = within(dialog).getByRole("status");
+    const detail = within(dialog).getByRole("group", { name: "รายละเอียด จ. 23 พ.ย. 2569" });
     expect(detail.textContent).toContain("“ลืมกดเมื่อวาน”");
+    expect(detail.textContent).not.toContain("แก้ไขแล้ว");
     expect(within(detail).queryByRole("img")).toBeNull();
   });
 
@@ -564,7 +573,7 @@ describe("what a check-in said on a tapped day ([C #50])", () => {
     const { calendar } = await renderMyCalendar();
     const user = userEvent.setup();
     await user.click(within(calendar).getByRole("button", { name: "จ. 2 พ.ย. 2569 Check-in แล้ว" }));
-    const detail = within(calendar).getByRole("status");
+    const detail = within(calendar).getByRole("group", { name: "รายละเอียด จ. 2 พ.ย. 2569" });
     expect(detail.textContent).not.toContain("“");
     expect(within(detail).queryByRole("img")).toBeNull();
   });

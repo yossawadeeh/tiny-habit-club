@@ -186,16 +186,20 @@ export function HistoryCalendar({
 
       {chosen ? (
         <div
-          role="status"
+          role="group"
+          aria-label={`รายละเอียด ${formatThaiDate(parseAppDate(chosen.date))}`}
           className="flex flex-wrap items-center gap-2.5 rounded-input border border-line-soft bg-card px-3 py-2.5 shadow-pop"
         >
           <div className="flex min-w-0 flex-[1_1_140px] flex-col">
-            <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
-            <span className="text-xs text-muted-strong">
-              {dayDetail(chosen.state, chosen.checkIn)}
-            </span>
+            {/* Only the short date + state line is announced on each tap; the message and photo are read on demand. */}
+            <div role="status" className="flex flex-col">
+              <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
+              <span className="text-xs text-muted-strong">
+                {dayDetail(chosen.state, chosen.checkIn)}
+              </span>
+            </div>
             {chosen.checkIn?.message ? (
-              <p className="m-0 mt-1 text-sm break-words text-ink-strong">
+              <p className="m-0 mt-1 text-sm break-words whitespace-pre-line text-ink-strong">
                 “{chosen.checkIn.message}”
                 {chosen.checkIn.editedAt ? (
                   <span className="text-xs text-muted"> · แก้ไขแล้ว</span>

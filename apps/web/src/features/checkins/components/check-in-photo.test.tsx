@@ -226,7 +226,9 @@ describe("seeing the photo", () => {
     renderWithProviders(<CheckInControl clubId="c1" checkIn={withPhoto} onChanged={vi.fn()} />);
 
     fireEvent.error(screen.getByRole("img", { name: "รูป Check-in" }));
-    expect(screen.getByRole("img", { name: "รูป Check-in" }).textContent).toContain("🖼️");
+    expect(screen.getByRole("img", { name: "รูป Check-in (โหลดรูปไม่ได้)" }).textContent).toContain(
+      "🖼️",
+    );
 
     await user.click(screen.getByRole("button", { name: "ดูรูป Check-in" }));
     const viewer = await screen.findByRole("dialog", { name: "ดูรูป Check-in" });
