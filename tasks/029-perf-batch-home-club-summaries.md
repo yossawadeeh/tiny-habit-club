@@ -4,7 +4,7 @@ title: รวม Query สรุป Club ของหน้า Home ให้ไ
 feature: club
 kind: perf
 touches: [US-3.3]
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low
@@ -50,3 +50,5 @@ prd: [US-3.3]
 - Test ใหม่เพิ่มสมาชิกด้วยการ insert แถว `club_members` ตรง ๆ (ไม่เรียก `Join`) เพื่อไม่ชนกับ signature ใหม่ของ 031
 - ยังไม่ได้ทำเรื่อง Streak โหลด Check-in ทั้งหมด (ใน Notes ด้านบน) เพราะไม่อยู่ใน Scope/AC ของ Task นี้
 - ไม่มีจุดที่ผู้ใช้เห็นเปลี่ยน จึงไม่มี "รอคุณยืนยัน"
+
+- **ตรวจแบบอิสระ (Sonnet medium, ศ. 18 ธ.ค. 2569):** ไม่พบ BLOCKER/SHOULD-FIX · แก้ NIT 1 แล้ว: เพิ่มกรณีสมาชิกที่ออกไปแล้ว และ Check-in ของเพื่อนวันเดียวกัน ใน `TestListForUserMatchesFindForMember` · ไม่แก้ NIT 2 (ErrNotFound ไม่บอก Club — พฤติกรรมเดิม) และ NIT 3 (ดึงเป้าทั้งหมด — ผู้ใช้มีไม่เกิน 20 Club ยอมรับได้ใน MVP)

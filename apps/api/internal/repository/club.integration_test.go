@@ -285,6 +285,18 @@ func TestListForUserMatchesFindForMember(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// club 1: the friend joined and left (must not be counted) · club 2: the friend checked in today (must not show as mine)
+	left := time.Now()
+	if err := db.Gorm().Create(&models.ClubMember{ClubID: mine[1].ID, UserID: friend.ID, Role: models.RoleMember, JoinedAt: left.Add(-time.Hour), LeftAt: &left}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Gorm().Create(&models.ClubMember{ClubID: mine[2].ID, UserID: friend.ID, Role: models.RoleMember, JoinedAt: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := checkIns.CreateOnce(ctx, &models.CheckIn{PublicID: utils.NewPublicID(), ClubID: mine[2].ID, UserID: friend.ID, CheckDate: day, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
 	list, err := clubs.ListForUser(ctx, me.ID, day)
 	if err != nil || len(list) != 3 {
 		t.Fatalf("list = %d %v", len(list), err)
@@ -301,7 +313,8 @@ func TestListForUserMatchesFindForMember(t *testing.T) {
 			t.Fatalf("club %d: list %+v\nwant %+v", i, got, *want)
 		}
 	}
-	if list[0].MemberCount != 2 || list[0].PendingGoal == nil || list[1].MyCheckIn == nil || list[2].Goal.GoalType != models.GoalMonthly {
+	if list[0].MemberCount != 2 || list[0].PendingGoal == nil || list[1].MyCheckIn == nil || list[2].Goal.GoalType != models.GoalMonthly ||
+		list[1].MemberCount != 1 || list[2].MyCheckIn != nil {
 		t.Fatalf("setup not reflected: %+v", list)
 	}
 }
