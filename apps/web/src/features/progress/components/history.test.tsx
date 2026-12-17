@@ -72,19 +72,25 @@ const checkIn = (date: string, createdAt: string, isBackdated = false): CheckIn 
 
 /** November 2026 (1 Nov is a Sunday) with every day state; today is Wed 25. */
 function november(who: MemberSummary, overrides: Partial<MemberHistory> = {}): MemberHistory {
-  const special: Partial<Record<number, { state: DayState; checkIn: CheckIn | null }>> = {
+  const special: Partial<
+    Record<number, { state: DayState; checkIn: CheckIn | null; overGoal?: boolean }>
+  > = {
     2: { state: "checked_in", checkIn: checkIn("2026-11-02", "2026-11-02T00:10:00Z") },
     9: { state: "backdated", checkIn: checkIn("2026-11-09", "2026-11-10T03:00:00Z", true) },
     23: { state: "backdated", checkIn: checkIn("2026-11-23", "2026-11-24T03:00:00Z", true) },
-    24: { state: "checked_in", checkIn: checkIn("2026-11-24", "2026-11-24T00:10:00Z") },
+    24: {
+      state: "checked_in",
+      checkIn: checkIn("2026-11-24", "2026-11-24T00:10:00Z"),
+      overGoal: true,
+    },
     25: { state: "today", checkIn: null },
   };
   const days = Array.from({ length: 30 }, (_, i): HistoryDay => {
     const n = i + 1;
     const date = `2026-11-${String(n).padStart(2, "0")}`;
     const s = special[n];
-    if (s) return { date, ...s };
-    return { date, state: n > 25 ? "future" : "missed", checkIn: null };
+    if (s) return { date, overGoal: false, ...s };
+    return { date, state: n > 25 ? "future" : "missed", checkIn: null, overGoal: false };
   });
   const week = (
     start: string,
@@ -123,6 +129,7 @@ function october(who: MemberSummary): MemberHistory {
   const days = Array.from({ length: 31 }, (_, i): HistoryDay => ({
     date: `2026-10-${String(i + 1).padStart(2, "0")}`,
     state: i < 20 ? "not_member" : "missed",
+    overGoal: false,
     checkIn: null,
   }));
   return { ...november(who), month: "2026-10", days, periods: [] };
@@ -256,6 +263,7 @@ describe("my history calendar", () => {
       days: Array.from({ length: 31 }, (_, i): HistoryDay => ({
         date: `2026-12-${String(i + 1).padStart(2, "0")}`,
         state: i === 8 ? "today" : i > 8 ? "future" : "missed",
+        overGoal: false,
         checkIn: null,
       })),
       periods: [
@@ -336,6 +344,7 @@ describe("my history calendar", () => {
       days: Array.from({ length: 28 }, (_, i): HistoryDay => ({
         date: `2027-02-${String(i + 1).padStart(2, "0")}`,
         state: i === 9 ? "today" : i > 9 ? "future" : "missed",
+        overGoal: false,
         checkIn: null,
       })),
     };
@@ -407,7 +416,8 @@ describe("cancelling and editing from my calendar's popup ([C #42], [C #52])", (
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
     const popup = await screen.findByRole("dialog", { name: "อ. 24 พ.ย. 2569" });
-    expect(popup.textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
+    // US-6.1 AC3: the 24th came after the week's goal was reached.
+    expect(popup.textContent).toContain("✅ Check-in เมื่อ 07:10 น. · เกินเป้า ✨");
     expect(within(popup).queryByRole("button", { name: "✏️ แก้ข้อความ" })).toBeNull();
     await user.click(within(popup).getByRole("button", { name: "ยกเลิก Check-in" }));
     expect(onCancelCheckIn).toHaveBeenCalledWith(
@@ -536,6 +546,8 @@ describe("a friend's calendar ([C #34])", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
     expect(within(dialog).getByRole("status").textContent).toContain("✅ Check-in เมื่อ 07:10 น.");
+    await user.click(within(dialog).getByRole("button", { name: "จ. 2 พ.ย. 2569 Check-in แล้ว" }));
+    expect(within(dialog).getByRole("status").textContent).not.toContain("เกินเป้า");
     expect(within(dialog).queryByRole("button", { name: "ยกเลิก" })).toBeNull();
 
     await user.keyboard("{Escape}");

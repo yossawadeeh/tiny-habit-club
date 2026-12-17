@@ -36,6 +36,8 @@ type MemberResponse struct {
 type CheckedInMemberResponse struct {
 	Member  MemberResponse  `json:"member"`
 	CheckIn CheckInResponse `json:"checkIn"`
+	// OverGoal: the check-in came after this period's goal was reached ("เกินเป้า ✨", US-6.1 AC3).
+	OverGoal bool `json:"overGoal" example:"false"`
 }
 
 // MemberProgressResponse is one row of the "🎯 เป้าของรอบนี้" box.
@@ -79,6 +81,8 @@ type HistoryDayResponse struct {
 	// missed (a member, no check-in), future.
 	State   string           `json:"state" enums:"checked_in,backdated,today,not_member,missed,future" example:"checked_in"`
 	CheckIn *CheckInResponse `json:"checkIn"`
+	// OverGoal: the day's check-in came after its period's goal was reached ("เกินเป้า ✨", US-6.1 AC3).
+	OverGoal bool `json:"overGoal" example:"false"`
 }
 
 // HistoryPeriodResponse is one goal period overlapping the month, judged by

@@ -257,3 +257,26 @@ func TestHomeSortsAtRiskThenNotCheckedIn(t *testing.T) {
 		t.Errorf("done club: mine=%+v checkedInCount=%d", last.Mine.Current, last.CheckedInCount)
 	}
 }
+
+// US-6.1 AC3: today's check-in is "เกินเป้า" once the week's goal was already reached.
+func TestClubTodayMarksTodaysCheckInOverGoal(t *testing.T) {
+	e := newProgressEnv(t)
+	club := e.weeklyClub(t, 8) // 3 per week, today is Wed 25 Nov
+	for _, d := range []string{"2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25"} {
+		e.checkIn(club, 7, bkkAt(d, "07:00")) // 4th this week
+	}
+	for _, d := range []string{"2026-11-23", "2026-11-24", "2026-11-25"} {
+		e.checkIn(club, 8, bkkAt(d, "08:00")) // exactly the 3rd
+	}
+	p, err := e.uc.ClubToday(context.Background(), 7, club)
+	if err != nil {
+		t.Fatal(err)
+	}
+	over := map[string]bool{}
+	for _, m := range p.CheckedIn {
+		over[m.Member.DisplayName] = m.TodayOverGoal
+	}
+	if len(over) != 2 || !over["มายด์"] || over["ต้น"] {
+		t.Fatalf("over goal today = %v, want มายด์ only", over)
+	}
+}

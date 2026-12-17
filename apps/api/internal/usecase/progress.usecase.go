@@ -16,6 +16,9 @@ type MemberProgress struct {
 	IsMe         bool
 	Progress     utils.Progress
 	TodayCheckIn *models.CheckIn
+	// TodayOverGoal: today's check-in came after this period's goal was
+	// reached, shown as "เกินเป้า ✨" (US-6.1 AC3).
+	TodayOverGoal bool
 }
 
 // ClubProgress is the club page's "วันนี้ของ Club" card and "🎯 เป้าของรอบนี้"

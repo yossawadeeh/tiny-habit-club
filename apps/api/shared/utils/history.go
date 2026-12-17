@@ -47,6 +47,9 @@ type HistoryInput struct {
 type HistoryDay struct {
 	Date  time.Time
 	State DayState
+	// OverGoal: the check-in on this day came after its period's goal was
+	// reached (US-6.1 AC3).
+	OverGoal bool
 }
 
 // History is the result of MonthHistory.
@@ -138,6 +141,7 @@ func MonthHistory(in HistoryInput) History {
 		out.Days = append(out.Days, HistoryDay{Date: day, State: state})
 	}
 
+	over := map[time.Time]bool{}
 	for i, s := range spans {
 		var days []time.Time
 		for day := range byDay {
@@ -149,6 +153,9 @@ func MonthHistory(in HistoryInput) History {
 			Goals: in.Goals, MemberSince: s.m.JoinedAt, CheckIns: days, Today: today, Location: loc,
 		})
 		for _, per := range p.Periods {
+			for _, day := range per.OverGoal {
+				over[day] = true
+			}
 			if !s.to.IsZero() && per.End.After(s.to) {
 				continue // cut short by leaving
 			}
@@ -168,6 +175,9 @@ func MonthHistory(in HistoryInput) History {
 		if i == len(spans)-1 && s.to.IsZero() {
 			out.Streak = p.Streak
 		}
+	}
+	for i := range out.Days {
+		out.Days[i].OverGoal = over[out.Days[i].Date]
 	}
 	sort.SliceStable(out.Periods, func(i, j int) bool { return out.Periods[i].Start.Before(out.Periods[j].Start) })
 	return out

@@ -35,7 +35,7 @@ func (h *ProgressHandler) ClubToday(c *engine.Context) {
 	}
 	for _, m := range cp.CheckedIn {
 		out.CheckedIn = append(out.CheckedIn, responseForm.CheckedInMemberResponse{
-			Member: toMemberResponse(m), CheckIn: ToCheckInResponse(m.TodayCheckIn),
+			Member: toMemberResponse(m), CheckIn: ToCheckInResponse(m.TodayCheckIn), OverGoal: m.TodayOverGoal,
 		})
 	}
 	for _, m := range cp.NotCheckedIn {
@@ -73,7 +73,7 @@ func (h *ProgressHandler) MemberHistory(c *engine.Context) {
 		Streak:  toStreak(mh.History.Streak),
 	}
 	for _, d := range mh.History.Days {
-		day := responseForm.HistoryDayResponse{Date: d.Date.Format(dateLayout), State: string(d.State)}
+		day := responseForm.HistoryDayResponse{Date: d.Date.Format(dateLayout), State: string(d.State), OverGoal: d.OverGoal}
 		if ci := mh.CheckIns[day.Date]; ci != nil {
 			r := ToCheckInResponse(ci)
 			day.CheckIn = &r

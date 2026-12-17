@@ -7,6 +7,7 @@ import { progressPercent, thisPeriod } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { ClubProgress } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
+import { OVER_GOAL } from "./history-calendar";
 
 export interface TodayCardProps {
   clubId: string;
@@ -65,7 +66,7 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
               tabIndex={0}
               className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1"
             >
-              {progress.checkedIn.map(({ member, checkIn }) => (
+              {progress.checkedIn.map(({ member, checkIn, overGoal }) => (
                 <li key={member.id} className="flex min-h-11 items-center gap-2.5">
                   <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -73,6 +74,7 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
                     <span className="text-xs text-warn-ink">
                       ทำแล้ว เมื่อ {formatThaiTime(new Date(checkIn.createdAt))}
                       {checkIn.isBackdated ? " · ย้อนหลัง" : ""}
+                      {overGoal ? ` · ${OVER_GOAL}` : ""}
                     </span>
                   </span>
                   {checkIn.hasPhoto ? (
