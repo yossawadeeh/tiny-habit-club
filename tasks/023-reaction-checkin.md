@@ -43,7 +43,6 @@ prd: [US-8.1, BR-R, US-9.1, US-6.1, US-6.3, E10, RT-S2, PRD-6.2]
 - [x] **Integration:** PUT พร้อมกัน 5 request → 1 แถว
 - [x] E10: ยกเลิก Check-in ที่มี Reaction → Reaction และ Activity ของ Reaction ถูกลบ
 - [x] Activity: กดครั้งแรก 1 รายการ · เปลี่ยน Emoji ยังมี 1 รายการ (Emoji ใหม่) · ยกเลิกแล้วไม่มีรายการ · กดให้ตัวเองไม่มีรายการ
-- [x] Activity: กดครั้งแรก 1 รายการ · เปลี่ยน Emoji ยังมี 1 รายการ (Emoji ใหม่) · ยกเลิกแล้วไม่มีรายการ · กดให้ตัวเองไม่มีรายการ
 - [x] Web: ตัวเลือก 5 แบบ, เปลี่ยน, กดซ้ำเพื่อยกเลิก, จำนวนและรายชื่อ, รับ `reaction.set` จากคนอื่นแล้วตัวเลขเปลี่ยน
 
 ## นอก Scope
@@ -59,6 +58,7 @@ prd: [US-8.1, BR-R, US-9.1, US-6.1, US-6.3, E10, RT-S2, PRD-6.2]
 
 - **ผลการตรวจ (รันจริงใน worktree `thc-wt-023`, DB `thc_lane_023`):** `pnpm test:api` ok ทุกแพ็กเกจ · `pnpm test:api:integration` ok ทุกแพ็กเกจ (handler/repository/usecase) · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` exit 0 · `pnpm test:web` 37 ไฟล์ 340 test ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0 · `pnpm test:e2e:web` 7 passed (รวม `reactions.spec.ts` 2 test, รันซ้ำ `--repeat-each=3` ผ่าน 6/6)
 - **การตัดสินทางเทคนิค:** เขียน Reaction ภายใน `ClubEventLog.Record` (ล็อกแถว `clubs` ก่อน, Transaction เดียว, publish หลัง commit) และตรวจสมาชิก + Check-in ซ้ำภายใน Lock (ไม่มีช่องว่างแบบ task 052) · Upsert ด้วย `INSERT … ON CONFLICT (check_in_id, user_id) DO UPDATE` · Event ใน Stream พก id เท่านั้น (`checkInId`, `activityId`, `checkInActivityId`) Web ดึงข้อมูลจาก API แล้ว upsert ตาม id · E10 ใช้ FK cascade (`reactions` และ `activities` cascade จาก `check_ins`) และ Web ลบ Item ของ Reaction ตาม `checkInId` เมื่อได้ `checkin.deleted` · Web ใช้คิวต่อ Club (`feed-sync.ts`) ร่วมกับ listener เดิม ทำ optimistic update แล้ว refetch Item ของ Check-in ผ่านคิวเดียวกัน · Migration `20261218060000_create_reactions` (+ `activities.reaction_id` FK cascade) ทดสอบ down/up แล้ว · ไม่แก้ `internal/engine` และ `internal/repo`
+- **แก้ตามรีวิว:** Tooltip แตะค้างมี Timer ซ่อนแยกจาก Timer แตะค้าง (ปล่อยนิ้วแล้วยังซ่อนใน 4 วินาที) · Event `reaction.set` ที่ตามหลัง PUT ของฉันจะไม่ทำให้ดึง Item ของ Check-in ใหม่ขณะที่ยังมี Request ของฉันค้างอยู่ (`pendingReactions` ใน `feed-sync.ts`) การดึงครั้งสุดท้ายหลัง Request สุดท้ายครอบคลุมให้ · Response ของ PUT/DELETE สร้าง summary ภายใน Lock และ Transaction เดียวกับการเขียน · เมนูโฟกัส Emoji ที่เลือกไว้ก่อน
 - **Integration test ของ 026 (ลบ Club):** เพิ่มตาราง `reactions` และ Activity ของ Reaction ใน `internal/repository/club_delete.integration_test.go` แล้ว
 - **frontend-review:** ไม่พบ 🔴 · 🟡 เพิ่มการเลื่อนด้วยลูกศรในเมนู Reaction พร้อม test แล้ว · 🟢 ค้างไว้: ยังไม่มี unit test ของการคำนวณตำแหน่งเมนู/tooltip · Reaction ยังไม่แสดงใน PhotoViewer ที่เปิดจาก Today card / popup Check-in (feature อื่น)
 - **ลองอย่างไร:** `docker compose up -d --wait`, `pnpm migrate:api up`, `pnpm dev:api`, `pnpm dev:web` เปิด 2 บัญชีใน Club เดียวกัน, ให้คนหนึ่ง Check-in แล้วอีกคนกด ＋ เลือก Emoji (Hover ที่ชิปดูว่าใครกด) · เปลี่ยน Emoji / กดชิปเดิมซ้ำเพื่อยกเลิก · ยกเลิก Check-in แล้วดูว่า Reaction และ Item หายจากหน้าอีกคน · Refresh แล้วต้องเห็นเหมือนเดิม

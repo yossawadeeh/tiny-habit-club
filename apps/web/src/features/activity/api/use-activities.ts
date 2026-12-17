@@ -4,7 +4,7 @@ import { useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-str
 import { activityIdOf, removeActivity, removeCheckInActivities, streamIdOf } from "../utils/feed";
 import { getActivities } from "./activity-api";
 import { activityKeys } from "./activity-keys";
-import { feedSync } from "./feed-sync";
+import { feedSync, pendingReactions } from "./feed-sync";
 
 /** The club's feed, 30 a page newest first; fetchNextPage loads older ones (US-9.1 AC2). */
 export function useActivityFeed(clubId: string) {
@@ -57,6 +57,7 @@ export function useActivityLiveUpdates(clubId: string): void {
         // The reaction's own item (none for a reaction to one's own check-in),
         // and the check-in's item, whose counts and names changed.
         const checkInItem = streamIdOf(data, "checkInActivityId");
+        const checkInId = streamIdOf(data, "checkInId");
         sync.run(async () => {
           if (!sync.canPatch()) {
             await sync.reload();
@@ -66,7 +67,14 @@ export function useActivityLiveUpdates(clubId: string): void {
             if (type === "reaction.deleted") await sync.set((d) => removeActivity(d, id));
             else await sync.fetchItem(id, { insert: true });
           }
-          if (checkInItem !== undefined) await sync.fetchItem(checkInItem, { insert: false });
+          // A reaction of mine on this check-in is still on its way (a quick
+          // 🔥 then 💪): this answer may be older than my last tap, and the fetch
+          // after my last request shows everything, so leave the counts to it.
+          const mineOnItsWay =
+            checkInId !== undefined && pendingReactions(qc, clubId).has(checkInId);
+          if (checkInItem !== undefined && !mineOnItsWay) {
+            await sync.fetchItem(checkInItem, { insert: false });
+          }
         });
         return;
       }

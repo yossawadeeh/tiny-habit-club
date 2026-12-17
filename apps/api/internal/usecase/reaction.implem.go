@@ -42,12 +42,15 @@ func (u *reactionUsecase) Set(ctx context.Context, userID uint, clubPublicID, ch
 		return nil, err
 	}
 	now := u.clock.Now()
+	var sum *ReactionSummary
 	err = u.stream.Record(ctx, clubID, func(ctx context.Context) (*StreamChange, error) {
 		if c, err = u.recheck(ctx, clubID, userID, checkInPublicID); err != nil {
 			return nil, err
 		}
 		if cur, err := u.reactions.Find(ctx, c.ID, userID); err == nil && cur.Emoji == emoji {
-			return nil, nil // nothing to change, nothing to tell
+			// Nothing to change, nothing to tell.
+			sum, err = u.summary(ctx, c.ID, userID)
+			return nil, err
 		} else if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return nil, err
 		}
@@ -76,12 +79,15 @@ func (u *reactionUsecase) Set(ctx context.Context, userID uint, clubPublicID, ch
 		if err := u.addCheckInItem(ctx, c.ID, fields); err != nil {
 			return nil, err
 		}
+		if sum, err = u.summary(ctx, c.ID, userID); err != nil {
+			return nil, err
+		}
 		return &StreamChange{Type: models.StreamReactionSet, ActorID: userID, Fields: fields}, nil
 	})
 	if err != nil {
 		return nil, mapReactionErr(err)
 	}
-	return u.summary(ctx, c.ID, userID)
+	return sum, nil
 }
 
 func (u *reactionUsecase) Remove(ctx context.Context, userID uint, clubPublicID, checkInPublicID string) (*ReactionSummary, error) {
@@ -89,13 +95,16 @@ func (u *reactionUsecase) Remove(ctx context.Context, userID uint, clubPublicID,
 	if err != nil {
 		return nil, err
 	}
+	var sum *ReactionSummary
 	err = u.stream.Record(ctx, clubID, func(ctx context.Context) (*StreamChange, error) {
 		if c, err = u.recheck(ctx, clubID, userID, checkInPublicID); err != nil {
 			return nil, err
 		}
 		r, err := u.reactions.Find(ctx, c.ID, userID)
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil // already taken back (another tab): nothing changed
+			// Already taken back (another tab): nothing changed.
+			sum, err = u.summary(ctx, c.ID, userID)
+			return nil, err
 		}
 		if err != nil {
 			return nil, err
@@ -114,12 +123,15 @@ func (u *reactionUsecase) Remove(ctx context.Context, userID uint, clubPublicID,
 		if err := u.addCheckInItem(ctx, c.ID, fields); err != nil {
 			return nil, err
 		}
+		if sum, err = u.summary(ctx, c.ID, userID); err != nil {
+			return nil, err
+		}
 		return &StreamChange{Type: models.StreamReactionDeleted, ActorID: userID, Fields: fields}, nil
 	})
 	if err != nil {
 		return nil, mapReactionErr(err)
 	}
-	return u.summary(ctx, c.ID, userID)
+	return sum, nil
 }
 
 // addCheckInItem names the check-in's own feed item, the one whose reaction
@@ -181,10 +193,12 @@ func mapReactionErr(err error) error {
 	return mapStreamErr(err)
 }
 
+// summary is read inside the club's lock, in the transaction that made the
+// change, so a response shows exactly this request's result (no later change).
 func (u *reactionUsecase) summary(ctx context.Context, checkInID, userID uint) (*ReactionSummary, error) {
 	rows, err := u.reactions.ListForCheckIns(ctx, []uint{checkInID})
 	if err != nil {
-		return nil, apperror.Internal(err)
+		return nil, err
 	}
 	s := SummarizeReactions(rows, userID)
 	return &s, nil

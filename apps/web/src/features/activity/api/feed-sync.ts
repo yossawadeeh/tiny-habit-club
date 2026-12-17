@@ -9,6 +9,25 @@ import { activityKeys } from "./activity-keys";
 // later fetch never brings back an older state (task 021).
 const chains = new WeakMap<QueryClient, Map<string, Promise<void>>>();
 
+// Check-ins whose reaction of mine is still on its way, per club: what the
+// stream says about their counts is left to the fetch that follows my last tap.
+const pending = new WeakMap<QueryClient, Map<string, Set<string>>>();
+
+/** The check-ins of a club that have a reaction request of mine in flight. */
+export function pendingReactions(qc: QueryClient, clubId: string): Set<string> {
+  let byClub = pending.get(qc);
+  if (!byClub) {
+    byClub = new Map();
+    pending.set(qc, byClub);
+  }
+  let set = byClub.get(clubId);
+  if (!set) {
+    set = new Set();
+    byClub.set(clubId, set);
+  }
+  return set;
+}
+
 /**
  * How the loaded feed of a club is kept in step with the server: shared by
  * the stream listener and my own reactions, so both go through the same

@@ -3,7 +3,7 @@ import { useCallback, useRef } from "react";
 import { useToast } from "@/components/toast";
 import { applyMyReaction, type Feed } from "../utils/feed";
 import type { ReactionMember } from "./activity-api";
-import { feedSync } from "./feed-sync";
+import { feedSync, pendingReactions } from "./feed-sync";
 import { removeReaction, setReaction } from "./reaction-api";
 
 /** A check-in item of the feed: what a reaction is about. */
@@ -34,6 +34,10 @@ export function useReact(clubId: string, me: Pick<ReactionMember, "id" | "displa
       const { activityId, checkInId } = target;
       const mine: ReactionMember = { ...meRef.current, isMe: true };
       qc.setQueryData<Feed>(sync.key, (d) => applyMyReaction(d, checkInId, emoji, mine));
+      // While a request of mine is on its way the stream must not put an older
+      // answer over this tap: the fetch after the last request covers it.
+      const inFlight = pendingReactions(qc, clubId);
+      inFlight.add(checkInId);
 
       const request = () =>
         emoji === null ? removeReaction(clubId, checkInId) : setReaction(clubId, checkInId, emoji);
@@ -50,7 +54,11 @@ export function useReact(clubId: string, me: Pick<ReactionMember, "id" | "displa
           // earlier answer would undo a tap that is still on its way.
           if (lastRequest.current.get(checkInId) === next) {
             lastRequest.current.delete(checkInId);
-            sync.run(() => sync.fetchItem(activityId, { insert: false }));
+            sync.run(async () => {
+              // Taken off in the queue, after the stream events that came before it.
+              inFlight.delete(checkInId);
+              await sync.fetchItem(activityId, { insert: false });
+            });
           }
         });
       lastRequest.current.set(checkInId, next);

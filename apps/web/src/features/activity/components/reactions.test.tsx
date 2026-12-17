@@ -163,6 +163,12 @@ describe("reaction chips (US-8.1 AC2, AC6)", () => {
     fireEvent.pointerUp(button, { pointerType: "touch" });
     fireEvent.click(button);
     expect(reactionApi.setReaction).not.toHaveBeenCalled();
+    // Letting go does not keep it open for good: it goes after a few seconds.
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.queryByRole("tooltip")).toBeNull();
     // A quick touch is a tap and reacts.
     vi.mocked(reactionApi.setReaction).mockResolvedValue({ reactions: [], myReaction: "🔥" });
     vi.mocked(activityApi.getActivity).mockResolvedValue(checkInItem([group("🔥", ton, me)], "🔥"));
@@ -334,6 +340,68 @@ describe("giving, changing and taking back a reaction (US-8.1 AC3)", () => {
       expect(activityApi.getActivity).toHaveBeenCalledTimes(1);
     });
     expect(chipText(feedItem("5"))).toEqual([]);
+  });
+
+  it("keeps my newest tap when the stream echoes an older one", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page([checkInItem()]));
+    const release: (() => void)[] = [];
+    vi.mocked(reactionApi.setReaction).mockImplementation(async (_c, _ci, emoji) => {
+      await new Promise<void>((resolve) => {
+        release.push(resolve);
+      });
+      return { reactions: [], myReaction: emoji };
+    });
+    // What the server has at each moment: the answer to the first tap, then both.
+    vi.mocked(activityApi.getActivity).mockResolvedValue(checkInItem([group("🔥", me)], "🔥"));
+    renderFeed();
+    await screen.findByText("แฟน");
+    const user = userEvent.setup();
+    const plus = () => within(feedItem("5")).getByRole("button", { name: "เพิ่ม Reaction" });
+    await user.click(plus());
+    await user.click(screen.getByRole("menuitemradio", { name: "ไฟ" }));
+    await user.click(plus());
+    await user.click(screen.getByRole("menuitemradio", { name: "กล้าม" }));
+    expect(chip(feedItem("5"), "💪").getAttribute("aria-pressed")).toBe("true");
+    // The echo of the first request arrives while the second is waiting.
+    send("reaction.set", { checkInId: "ci5", memberId: "me", checkInActivityId: "5" });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(release).toHaveLength(1);
+    });
+    expect(activityApi.getActivity).not.toHaveBeenCalled();
+    expect(chip(feedItem("5"), "💪").getAttribute("aria-pressed")).toBe("true");
+    // Both are answered: one fetch, and it is the final state.
+    vi.mocked(activityApi.getActivity).mockResolvedValue(checkInItem([group("💪", me)], "💪"));
+    await act(async () => {
+      release[0]();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(release).toHaveLength(2);
+    });
+    await act(async () => {
+      release[1]();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(activityApi.getActivity).toHaveBeenCalledTimes(1);
+    });
+    expect(chip(feedItem("5"), "💪").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: /^🔥/ })).toBeNull();
+  });
+
+  it("opens the picker on the emoji I gave", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(
+      page([checkInItem([group("💪", me)], "💪")]),
+    );
+    renderFeed();
+    await screen.findByText("แฟน");
+    await userEvent
+      .setup()
+      .click(within(feedItem("5")).getByRole("button", { name: "เพิ่ม Reaction" }));
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "กล้าม" }));
   });
 
   it("tells me when it fails and shows what the server has", async () => {

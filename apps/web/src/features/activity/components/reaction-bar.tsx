@@ -141,7 +141,7 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
           }}
           className="fixed z-[60] flex gap-1 rounded-full bg-card p-1.5 shadow-pop"
         >
-          {REACTION_EMOJIS.map((emoji, i) => (
+          {REACTION_EMOJIS.map((emoji) => (
             <button
               key={emoji}
               type="button"
@@ -149,7 +149,7 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
               aria-checked={emoji === myReaction}
               aria-label={REACTION_LABEL[emoji]}
               // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus={i === 0}
+              autoFocus={emoji === (myReaction ?? REACTION_EMOJIS[0])}
               className={cn(
                 "flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-2xl hover:bg-subtle",
                 emoji === myReaction && "scale-110 bg-sun",
@@ -180,12 +180,15 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
   const whoId = useId();
   const chipButton = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Hides a list opened by a long press: not the press timer, which letting go cancels.
+  const hideTimer = useRef<number | undefined>(undefined);
   const longPressed = useRef(false);
   const names = reactorNames(group.members);
 
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);
+      window.clearTimeout(hideTimer.current);
     },
     [],
   );
@@ -267,7 +270,8 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
           timer.current = window.setTimeout(() => {
             longPressed.current = true;
             setWho(whoPlacement(chip.getBoundingClientRect()));
-            timer.current = window.setTimeout(() => {
+            window.clearTimeout(hideTimer.current);
+            hideTimer.current = window.setTimeout(() => {
               setWho(null);
             }, WHO_SHOWN_MS);
           }, LONG_PRESS_MS);
