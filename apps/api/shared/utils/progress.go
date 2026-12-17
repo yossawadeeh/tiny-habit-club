@@ -60,6 +60,9 @@ type Period struct {
 	Reached    bool
 	ReachedOn  *time.Time
 	Status     PeriodStatus
+	// OverGoal are the check-in days after Count reached Target, shown as
+	// "เกินเป้า ✨" (US-6.1 AC3). A daily period never has any.
+	OverGoal []time.Time
 }
 
 // Streak is the streak of one goal type.
@@ -200,6 +203,9 @@ func buildPeriod(g GoalChange, start, end, today time.Time, checked map[time.Tim
 		if p.Count == p.Target {
 			reachedOn := day
 			p.ReachedOn = &reachedOn
+		}
+		if p.Count > p.Target {
+			p.OverGoal = append(p.OverGoal, day)
 		}
 	}
 	p.Reached = p.Count >= p.Target

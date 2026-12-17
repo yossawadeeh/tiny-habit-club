@@ -20,8 +20,11 @@ export interface ClubProgress {
   daysLeft: number;
   memberCount: number;
   reachedCount: number;
-  /** In check-in order, each with today's check-in. */
-  checkedIn: { member: MemberSummary; checkIn: CheckIn }[];
+  /**
+   * In check-in order, each with today's check-in. overGoal: it came after this
+   * period's goal was reached, shown as "เกินเป้า ✨" (US-6.1 AC3).
+   */
+  checkedIn: { member: MemberSummary; checkIn: CheckIn; overGoal: boolean }[];
   /** By name. */
   notCheckedIn: MemberSummary[];
   /** Most check-ins still missing first, then by name ([C #33]). */
@@ -68,7 +71,8 @@ export interface MemberHistory {
   /** The calendar moves between firstMonth and lastMonth (this month). */
   firstMonth: string;
   lastMonth: string;
-  days: { date: string; state: DayState; checkIn: CheckIn | null }[];
+  /** overGoal: the day's check-in came after its period's goal was reached (US-6.1 AC3). */
+  days: { date: string; state: DayState; checkIn: CheckIn | null; overGoal: boolean }[];
   /** Goal periods overlapping the month, each judged by its own goal (AC3.1). */
   periods: HistoryPeriod[];
   /** Since the latest join (E13). */

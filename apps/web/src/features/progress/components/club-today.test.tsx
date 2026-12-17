@@ -54,8 +54,8 @@ const base: ClubProgress = {
   memberCount: 4,
   reachedCount: 1,
   checkedIn: [
-    { member: ton, checkIn: checkIn("c1", "2026-11-24T23:31:00Z", true) },
-    { member: fan, checkIn: checkIn("c2", "2026-11-24T23:58:00Z") },
+    { member: ton, checkIn: checkIn("c1", "2026-11-24T23:31:00Z", true), overGoal: true },
+    { member: fan, checkIn: checkIn("c2", "2026-11-24T23:58:00Z"), overGoal: false },
   ],
   notCheckedIn: [june, mind],
   members: [
@@ -105,6 +105,9 @@ describe("club today", () => {
     expect(today.textContent).toContain("ทำแล้ววันนี้");
     expect(today.textContent).toContain("ต้นทำแล้ว เมื่อ 06:31 น.");
     expect(today.textContent).toContain("แฟนทำแล้ว เมื่อ 06:58 น.");
+    // US-6.1 AC3: only the check-in past the week's goal says so.
+    expect(today.textContent).toContain("ต้นทำแล้ว เมื่อ 06:31 น. · เกินเป้า ✨");
+    expect(today.textContent.match(/เกินเป้า/g)).toHaveLength(1);
     expect(within(today).getByRole("img", { name: "จูน" })).toBeTruthy();
     expect(within(today).getByRole("img", { name: "มายด์" })).toBeTruthy();
     expect(today.textContent).toContain("🎯 ถึงเป้าสัปดาห์นี้ 1/4 คน · เหลือ 4 วัน");
@@ -173,7 +176,7 @@ describe("club today", () => {
         ...base,
         checkedIn: [
           ...base.checkedIn,
-          { member: mind, checkIn: checkIn("c3", "2026-11-25T02:00:00Z") },
+          { member: mind, checkIn: checkIn("c3", "2026-11-25T02:00:00Z"), overGoal: false },
         ],
         notCheckedIn: [june],
       });

@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 4 | 5 | 5 |
-| User Story | 16 | 3 | 5 |
-| Task | 33 | 0 | 17 |
+| Feature | 5 | 4 | 5 |
+| User Story | 17 | 2 | 5 |
+| Task | 34 | 0 | 16 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -39,9 +39,9 @@
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md)
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
 
-## F6 · Check-in — 🟡 in progress
+## F6 · Check-in — ✅ done
 
-- 🟡 **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — in progress · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md) todo, [038](../../tasks/038-check-in-card-layout.md) · ⚠️ ขาดป้ายเกินเป้า ✨ (AC3) ดู Task 035
+- ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](../../tasks/012-checkin-today.md), [014](../../tasks/014-checkin-backdate.md), [016](../../tasks/016-progress-history-calendar.md), [032](../../tasks/032-storage-orphan-cleanup.md), [038](../../tasks/038-check-in-card-layout.md)
 

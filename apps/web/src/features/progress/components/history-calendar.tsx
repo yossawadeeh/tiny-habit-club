@@ -7,6 +7,7 @@ import { progressPercent } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { DayState, HistoryPeriod, MemberHistory } from "../api/progress-api";
 import { addDays, addMonths, dayOfMonth, weekdayOf } from "../utils/calendar";
+import { OVER_GOAL } from "../utils/over-goal";
 
 export interface HistoryCalendarProps {
   clubId: string;
@@ -48,13 +49,14 @@ const CELL: Record<DayState, string> = {
 };
 
 /** What a tapped day says (Look D club-updates.dc.html B4). */
-function dayDetail(state: DayState, checkIn: CheckIn | null): string {
+function dayDetail(state: DayState, checkIn: CheckIn | null, overGoal = false): string {
+  const extra = checkIn && overGoal ? ` · ${OVER_GOAL}` : "";
   if (checkIn && (state === "checked_in" || state === "today")) {
-    return `✅ Check-in เมื่อ ${formatThaiTime(new Date(checkIn.createdAt))}`;
+    return `✅ Check-in เมื่อ ${formatThaiTime(new Date(checkIn.createdAt))}${extra}`;
   }
   switch (state) {
     case "backdated":
-      return "↩ Check-in ย้อนหลัง";
+      return `↩ Check-in ย้อนหลัง${extra}`;
     case "today":
       return "⏳ วันนี้ยังไม่ได้ Check-in";
     case "not_member":
@@ -197,6 +199,7 @@ export function HistoryCalendar({
           date={chosen.date}
           state={chosen.state}
           checkIn={chosen.checkIn}
+          overGoal={chosen.overGoal}
           owner={history.member.isMe ? "ฉัน" : history.member.displayName}
           onCancel={
             canCancel
@@ -227,7 +230,7 @@ export function HistoryCalendar({
           <div role="status" className="flex min-w-0 flex-[1_1_140px] flex-col">
             <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
             <span className="text-xs text-muted-strong">
-              {dayDetail(chosen.state, chosen.checkIn)}
+              {dayDetail(chosen.state, chosen.checkIn, chosen.overGoal)}
             </span>
           </div>
         </div>
@@ -254,6 +257,7 @@ function DayPopup({
   date,
   state,
   checkIn,
+  overGoal,
   owner,
   onCancel,
   onEdit,
@@ -263,6 +267,7 @@ function DayPopup({
   date: string;
   state: DayState;
   checkIn: CheckIn;
+  overGoal: boolean;
   /** "ฉัน" or the friend's name, for the photo's alt text. */
   owner: string;
   /** My today or yesterday ([C #42], [C #52]). */
@@ -273,7 +278,12 @@ function DayPopup({
 }) {
   const day = formatThaiDate(parseAppDate(date));
   return (
-    <Dialog title={day} description={dayDetail(state, checkIn)} onClose={onClose} closeOnBackdrop>
+    <Dialog
+      title={day}
+      description={dayDetail(state, checkIn, overGoal)}
+      onClose={onClose}
+      closeOnBackdrop
+    >
       {/* Focus lands here, not on ยกเลิก, so a stray Enter doesn't start a cancel. */}
       <div data-autofocus tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {checkIn.message ? (

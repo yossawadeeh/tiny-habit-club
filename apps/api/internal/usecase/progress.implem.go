@@ -94,6 +94,9 @@ func (u *progressUsecase) ClubToday(ctx context.Context, userID uint, clubPublic
 			mp.AvatarURL = &url
 		}
 		if cur := mp.Progress.Current; cur != nil {
+			for _, day := range cur.OverGoal {
+				mp.TodayOverGoal = mp.TodayOverGoal || day.Equal(today)
+			}
 			if cur.Reached {
 				out.ReachedCount++
 			}
