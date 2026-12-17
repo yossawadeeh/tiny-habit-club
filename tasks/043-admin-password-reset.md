@@ -5,7 +5,7 @@ feature: admin-password-reset
 kind: story
 covers: [US-12.1]
 touches: []
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: medium
