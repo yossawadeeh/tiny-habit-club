@@ -90,9 +90,7 @@ func (u *profileUsecase) SetAvatar(ctx context.Context, userID uint, data []byte
 		u.deleteQuietly(ctx, key)
 		return nil, apperror.Internal(err)
 	}
-	if user.AvatarKey != nil {
-		u.deleteQuietly(ctx, *user.AvatarKey)
-	}
+	// The replaced avatar was queued for deletion with the update (task 032).
 	return u.reload(ctx, userID)
 }
 
@@ -104,11 +102,10 @@ func (u *profileUsecase) RemoveAvatar(ctx context.Context, userID uint) (*models
 	if user.AvatarKey == nil {
 		return user, nil
 	}
-	old := *user.AvatarKey
+	// The old object is queued for deletion with the update (task 032).
 	if err := u.users.SetAvatarKey(ctx, userID, nil, u.clock.Now()); err != nil {
 		return nil, apperror.Internal(err)
 	}
-	u.deleteQuietly(ctx, old)
 	return u.reload(ctx, userID)
 }
 

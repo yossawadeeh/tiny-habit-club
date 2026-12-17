@@ -91,11 +91,11 @@ type fakeMembership struct {
 	files    *fakeFiles
 }
 
-func (f *fakeMembership) DeleteClub(_ context.Context, clubID uint) ([]string, error) {
+func (f *fakeMembership) DeleteClub(ctx context.Context, clubID uint, at time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.clubs[clubID]; !ok {
-		return nil, repository.ErrNotFound
+		return repository.ErrNotFound
 	}
 	delete(f.clubs, clubID)
 	keptMembers := f.members[:0]
@@ -132,7 +132,7 @@ func (f *fakeMembership) DeleteClub(_ context.Context, clubID uint) ([]string, e
 	f.checkIns.rows = keptCheckIns
 	f.files.mu.Unlock()
 	f.checkIns.mu.Unlock()
-	return keys, nil
+	return f.files.outbox.Enqueue(ctx, keys, models.DeletionClubDeleted, at)
 }
 
 // failingStorage fails to delete the given keys.
@@ -167,17 +167,4 @@ type panickingStorage struct{ *fakeStorage }
 
 func (panickingStorage) DeleteMany(context.Context, []string) ([]storage.DeleteFailure, error) {
 	panic("boom")
-}
-
-// cancelAfterDelete cancels the request context as soon as the club rows are
-// deleted: the owner's tab closed or the client gave up.
-type cancelAfterDelete struct {
-	*fakeMembership
-	cancel context.CancelFunc
-}
-
-func (f *cancelAfterDelete) DeleteClub(ctx context.Context, clubID uint) ([]string, error) {
-	keys, err := f.fakeMembership.DeleteClub(ctx, clubID)
-	f.cancel()
-	return keys, err
 }

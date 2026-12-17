@@ -224,6 +224,7 @@ func TestCheckInPhotoEndToEnd(t *testing.T) {
 	if st, code := send(t, owner, http.MethodDelete, srv.URL+"/api/clubs/"+club.ID+"/check-ins/"+ci.ID, "", nil, nil); st != 200 {
 		t.Fatalf("cancel: %d %s", st, code)
 	}
+	runCleanupFor(t, loc) // the worker's next round (task 032)
 	if gone, _ := http.Get(loc); gone.StatusCode != http.StatusNotFound {
 		t.Fatalf("photo still in storage after cancel: %d", gone.StatusCode)
 	}

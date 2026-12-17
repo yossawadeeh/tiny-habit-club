@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"tiny-habit-club/api/internal/repository"
+	"tiny-habit-club/api/models"
 	"tiny-habit-club/api/third-party/storage"
 )
 
@@ -35,6 +37,9 @@ func (f *fakeUsers) SetAvatarKey(_ context.Context, id uint, key *string, at tim
 	x, ok := f.byID[id]
 	if !ok {
 		return repository.ErrNotFound
+	}
+	if old := x.AvatarKey; old != nil && (key == nil || *key != *old) {
+		_ = f.outbox.Enqueue(context.Background(), []string{*old}, models.DeletionAvatarReplaced, at)
 	}
 	x.AvatarKey = key
 	x.UpdatedAt = at
@@ -123,6 +128,18 @@ func (f *fakeStorage) DeleteMany(ctx context.Context, keys []string) ([]storage.
 		delete(f.objects, k)
 	}
 	return nil, nil
+}
+
+func (f *fakeStorage) List(_ context.Context, prefix string) ([]storage.Object, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []storage.Object
+	for k := range f.objects {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, storage.Object{Key: k, LastModified: time.Time{}})
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeStorage) PresignGet(_ context.Context, key string, ttl time.Duration) (string, error) {

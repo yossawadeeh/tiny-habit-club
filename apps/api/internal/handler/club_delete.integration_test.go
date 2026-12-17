@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDeleteClubEndToEndUS53E21(t *testing.T) {
@@ -105,16 +104,11 @@ func TestDeleteClubEndToEndUS53E21(t *testing.T) {
 	if left != 0 {
 		t.Fatalf("%d club/file rows left", left)
 	}
-	// E21: the photos are gone from storage too, deleted in the background
-	// right after the response.
+	// E21: the photos were queued with the delete, and the storage cleanup
+	// worker removes them on its next round (task 032).
+	runCleanupFor(t, photoURLs...)
 	for _, u := range photoURLs {
-		deadline := time.Now().Add(10 * time.Second)
-		st := objectStatus(u)
-		for st != http.StatusNotFound && time.Now().Before(deadline) {
-			time.Sleep(50 * time.Millisecond)
-			st = objectStatus(u)
-		}
-		if st != http.StatusNotFound {
+		if st := objectStatus(u); st != http.StatusNotFound {
 			t.Fatalf("photo object after delete: %d, want 404", st)
 		}
 	}

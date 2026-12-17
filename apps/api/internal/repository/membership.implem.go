@@ -76,25 +76,23 @@ func (r *membershipRepository) Remove(ctx context.Context, clubID, userID uint, 
 // on the missing club (ErrClubGone). The check-ins and their files go in one
 // statement before the club, so the cascade can't take a check-in whose photo
 // key was not collected.
-func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint) ([]string, error) {
-	var keys []string
-	err := r.db.InTx(ctx, func(ctx context.Context) error {
+func (r *membershipRepository) DeleteClub(ctx context.Context, clubID uint, at time.Time) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
 		var club models.Club
 		if err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
 			Select("id").Where("id = ?", clubID).Take(&club).Error; err != nil {
 			return mapErr(err)
 		}
-		if err := r.db.Conn(ctx).Raw(`WITH gone AS (DELETE FROM check_ins WHERE club_id = ? RETURNING file_id)
-			DELETE FROM files WHERE id IN (SELECT file_id FROM gone WHERE file_id IS NOT NULL)
-			RETURNING storage_key`, clubID).Scan(&keys).Error; err != nil {
+		if err := r.db.Conn(ctx).Exec(`WITH gone AS (DELETE FROM check_ins WHERE club_id = ? RETURNING file_id),
+			photos AS (DELETE FROM files WHERE id IN (SELECT file_id FROM gone WHERE file_id IS NOT NULL)
+				RETURNING storage_key)
+			INSERT INTO storage_deletions (storage_key, reason, attempts, created_at, next_attempt_at)
+			SELECT storage_key, ?, 0, ?, ? FROM photos
+			ON CONFLICT (storage_key) DO NOTHING`, clubID, models.DeletionClubDeleted, at, at).Error; err != nil {
 			return err
 		}
 		return r.db.Conn(ctx).Delete(&models.Club{}, clubID).Error
 	})
-	if err != nil {
-		return nil, err
-	}
-	return keys, nil
 }
 
 // mapClubWriteErr is mapErr for inserts of rows that belong to a club: a

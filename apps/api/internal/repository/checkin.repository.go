@@ -22,7 +22,7 @@ type CheckInRepository interface {
 	// UpdateMessage sets the message (nil = none) and when it was edited.
 	UpdateMessage(ctx context.Context, id uint, message *string, editedAt time.Time) error
 	// Delete removes the check-in and its file row in one transaction, for
-	// good (US-6.3 AC2). It returns the photo's storage key (nil if none) so
-	// the caller can delete the object after the commit.
-	Delete(ctx context.Context, c *models.CheckIn) (photoKey *string, err error)
+	// good (US-6.3 AC2), and queues the photo object for deletion in that
+	// same transaction (task 032).
+	Delete(ctx context.Context, c *models.CheckIn, at time.Time) error
 }

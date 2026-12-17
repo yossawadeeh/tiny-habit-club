@@ -160,6 +160,7 @@ func TestProfileAvatarEndToEnd(t *testing.T) {
 	if b := decode(t, res); res.StatusCode != 200 || b.Data.Item.AvatarURL != nil {
 		t.Fatalf("delete: %d %+v", res.StatusCode, b.Data.Item)
 	}
+	runCleanupFor(t, *up.Data.Item.AvatarURL) // the worker's next round (task 032)
 	if gone, _ := http.Get(*up.Data.Item.AvatarURL); gone.StatusCode != 404 {
 		t.Fatalf("old avatar still served: %d", gone.StatusCode)
 	}

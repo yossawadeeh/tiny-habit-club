@@ -3,6 +3,7 @@ package usecase_test
 import (
 	"context"
 	"sync"
+	"time"
 
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/models"
@@ -16,10 +17,11 @@ type fakeFiles struct {
 	rows       map[uint]*models.File
 	checkIns   *fakeCheckIns
 	failCreate bool
+	outbox     *fakeOutbox
 }
 
 func newFakeFiles(checkIns *fakeCheckIns) *fakeFiles {
-	f := &fakeFiles{rows: map[uint]*models.File{}, checkIns: checkIns}
+	f := &fakeFiles{rows: map[uint]*models.File{}, checkIns: checkIns, outbox: newFakeOutbox()}
 	checkIns.files = f
 	return f
 }
@@ -64,11 +66,15 @@ func (f *fakeFiles) FindByID(_ context.Context, id uint) (*models.File, error) {
 	return &cp, nil
 }
 
-func (f *fakeFiles) Delete(_ context.Context, id uint) error {
+func (f *fakeFiles) delete(id uint) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.rows, id)
-	return nil
+}
+
+func (f *fakeFiles) DeleteUnused(ctx context.Context, file *models.File, at time.Time) error {
+	f.delete(file.ID)
+	return f.outbox.Enqueue(ctx, []string{file.StorageKey}, models.DeletionUnusedUpload, at)
 }
 
 func (f *fakeFiles) count() int {

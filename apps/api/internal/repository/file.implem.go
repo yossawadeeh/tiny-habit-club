@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"tiny-habit-club/api/internal/repo"
 	"tiny-habit-club/api/models"
@@ -38,6 +39,11 @@ func (r *fileRepository) FindByID(ctx context.Context, id uint) (*models.File, e
 	return f, mapErr(err)
 }
 
-func (r *fileRepository) Delete(ctx context.Context, id uint) error {
-	return r.files.DeleteByID(ctx, id)
+func (r *fileRepository) DeleteUnused(ctx context.Context, f *models.File, at time.Time) error {
+	return r.db.InTx(ctx, func(ctx context.Context) error {
+		if err := r.db.Conn(ctx).Delete(&models.File{}, f.ID).Error; err != nil {
+			return err
+		}
+		return enqueueDeletions(r.db.Conn(ctx), []string{f.StorageKey}, models.DeletionUnusedUpload, at)
+	})
 }

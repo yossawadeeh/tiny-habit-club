@@ -15,6 +15,12 @@ type DeleteFailure struct {
 	Reason string
 }
 
+// Object is a stored object's key and when it was last written.
+type Object struct {
+	Key          string
+	LastModified time.Time
+}
+
 // Storage stores private objects.
 type Storage interface {
 	Put(ctx context.Context, key string, data []byte, contentType string) error
@@ -25,6 +31,8 @@ type Storage interface {
 	// the storage refused, and every key of a call that failed as a whole (err
 	// is then that call's error). Missing keys are not failures.
 	DeleteMany(ctx context.Context, keys []string) (failed []DeleteFailure, err error)
+	// List returns every object whose key starts with prefix.
+	List(ctx context.Context, prefix string) ([]Object, error)
 	// PresignGet returns a URL that can read key until ttl passes.
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
 }

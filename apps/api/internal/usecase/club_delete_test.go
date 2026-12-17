@@ -13,6 +13,7 @@ import (
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
 	apperror "tiny-habit-club/api/shared/error"
+	"tiny-habit-club/api/shared/utils"
 )
 
 // withPhotos gives the club an owner check-in with a photo and a friend
@@ -38,7 +39,6 @@ func TestOwnerDeletesTheClubWithAllItsDataUS53E21(t *testing.T) {
 	if err := e.members.DeleteClub(ctx, e.ownerID, e.clubID, "  วิ่งเช้า 3 กม.  "); err != nil {
 		t.Fatalf("delete with the name padded by spaces ([C #39]): %v", err)
 	}
-	usecase.WaitForStorageCleanup(e.members)
 	for _, id := range []uint{e.ownerID, friendID} {
 		_, err := e.clubUC.Get(ctx, id, e.clubID)
 		wantAppError(t, err, usecase.ErrClubNotFound)
@@ -49,6 +49,7 @@ func TestOwnerDeletesTheClubWithAllItsDataUS53E21(t *testing.T) {
 	if e.checkIns.count() != 0 || e.files.count() != 0 || len(e.clubs.memberRows(1, friendID)) != 0 {
 		t.Fatalf("left behind: check-ins=%d files=%d", e.checkIns.count(), e.files.count())
 	}
+	runCleanup(t, e.files.outbox, e.storage)
 	if keys := e.storage.keys(); len(keys) != 0 {
 		t.Fatalf("photos left in storage: %v (E21)", keys)
 	}
@@ -83,66 +84,97 @@ func TestOnlyTheOwnerDeletesTheClubPRD10(t *testing.T) {
 	}
 }
 
-func TestFailedPhotoDeleteIsLoggedAndDoesNotRollBack(t *testing.T) {
+func TestDeleteClubQueuesThePhotosInTheSameStepE21(t *testing.T) {
+	e := newMembershipEnv(t)
+	key := e.withPhotos(t)
+
+	if err := e.members.DeleteClub(context.Background(), e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
+		t.Fatal(err)
+	}
+	// The request does not touch storage: the worker does, even after a restart.
+	if q := e.files.outbox.queued(); len(q) != 1 || q[0] != key {
+		t.Fatalf("queued = %v, want the club's photo %s", q, key)
+	}
+	if keys := e.storage.keys(); len(keys) != 1 {
+		t.Fatalf("storage = %v, want the photo still there until the worker runs", keys)
+	}
+	runCleanup(t, e.files.outbox, e.storage)
+	if keys, q := e.storage.keys(), e.files.outbox.queued(); len(keys) != 0 || len(q) != 0 {
+		t.Fatalf("after the worker: storage=%v queued=%v, want both empty", keys, q)
+	}
+}
+
+func TestFailedPhotoDeleteStaysQueuedAndIsRetried(t *testing.T) {
 	e := newMembershipEnv(t)
 	ctx := context.Background()
 	key := e.withPhotos(t)
-	core, logs := observer.New(zap.WarnLevel)
-	st := &failingStorage{fakeStorage: e.storage, fail: map[string]bool{key: true}}
-	uc := usecase.NewMembershipUsecase(testConfig(t), e.clubs, e.repo, st, e.clock, zap.New(core))
-
-	if err := uc.DeleteClub(ctx, e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
-		t.Fatalf("a storage failure must not fail the delete: %v", err)
+	if err := e.members.DeleteClub(ctx, e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
+		t.Fatal(err)
 	}
-	usecase.WaitForStorageCleanup(uc)
 	_, err := e.clubUC.Get(ctx, e.ownerID, e.clubID)
-	wantAppError(t, err, usecase.ErrClubNotFound)
-	if e.checkIns.count() != 0 || e.files.count() != 0 {
-		t.Fatalf("data rolled back: check-ins=%d files=%d", e.checkIns.count(), e.files.count())
+	wantAppError(t, err, usecase.ErrClubNotFound) // the data is gone whatever storage does
+
+	core, logs := observer.New(zap.WarnLevel)
+	clock := &utils.FixedClock{T: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)}
+	st := &failingStorage{fakeStorage: e.storage, fail: map[string]bool{key: true}}
+	worker := usecase.NewStorageCleanupUsecase(e.files.outbox, st, clock, zap.New(core))
+
+	if n, err := worker.RunOnce(ctx); err != nil || n != 1 {
+		t.Fatalf("first round handled %d (%v), want 1", n, err)
 	}
-	orphans := logs.FilterMessage("orphan storage object").All()
-	if len(orphans) != 1 {
-		t.Fatalf("orphan logs = %+v, want one", orphans)
+	rows, _ := e.files.outbox.Pending(ctx, []string{key})
+	if len(rows) != 1 || rows[0].Attempts != 1 || !rows[0].NextAttemptAt.Equal(clock.T.Add(time.Minute)) {
+		t.Fatalf("after a failure = %+v, want attempts 1 and a retry in a minute", rows)
 	}
-	if f := orphans[0].ContextMap(); f["key"] != key || f["club"] != e.clubID || f["reason"] != "AccessDenied: denied" {
-		t.Fatalf("orphan log fields = %v, want key %s, club %s and the reason", f, key, e.clubID)
+	got := logs.FilterMessage("storage delete failed, will retry").All()
+	if len(got) != 1 || got[0].ContextMap()["key"] != key || got[0].ContextMap()["reason"] != "AccessDenied: denied" {
+		t.Fatalf("logs = %+v, want the key and the reason only", got)
+	}
+	if n, _ := worker.RunOnce(ctx); n != 0 {
+		t.Fatalf("retried before the backoff: %d rows", n)
+	}
+
+	clock.Advance(time.Minute)
+	delete(st.fail, key) // storage is back
+	if n, err := worker.RunOnce(ctx); err != nil || n != 1 {
+		t.Fatalf("retry handled %d (%v), want 1", n, err)
+	}
+	if keys, q := e.storage.keys(), e.files.outbox.queued(); len(keys) != 0 || len(q) != 0 {
+		t.Fatalf("storage=%v queued=%v, want both empty after the retry", keys, q)
 	}
 }
 
-func TestPhotosAreDeletedEvenIfTheRequestIsCancelledE21(t *testing.T) {
+func TestCleanupBackoffDoublesUpToSixHours(t *testing.T) {
+	for attempts, want := range map[int]time.Duration{1: time.Minute, 2: 2 * time.Minute, 4: 8 * time.Minute, 30: 6 * time.Hour} {
+		if got := usecase.CleanupBackoff(attempts); got != want {
+			t.Errorf("backoff(%d) = %v, want %v", attempts, got, want)
+		}
+	}
+}
+
+func TestAPanicInStorageCleanupIsLoggedNotACrash(t *testing.T) {
 	e := newMembershipEnv(t)
 	e.withPhotos(t)
+	if err := e.members.DeleteClub(context.Background(), e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
+		t.Fatal(err)
+	}
+	core, logs := observer.New(zap.WarnLevel)
+	worker := usecase.NewStorageCleanupUsecase(e.files.outbox, panickingStorage{e.storage}, e.clock, zap.New(core))
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	core, logs := observer.New(zap.WarnLevel)
-	uc := usecase.NewMembershipUsecase(testConfig(t), e.clubs, &cancelAfterDelete{fakeMembership: e.repo, cancel: cancel},
-		e.storage, e.clock, zap.New(core))
-
-	if err := uc.DeleteClub(ctx, e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
-		t.Fatal(err)
+	done := make(chan struct{})
+	go func() { defer close(done); worker.Run(ctx) }() // the test binary would die here without recover
+	deadline := time.Now().Add(2 * time.Second)
+	for logs.FilterMessage("storage cleanup failed").Len() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
-	usecase.WaitForStorageCleanup(uc)
-	if keys := e.storage.keys(); len(keys) != 0 {
-		t.Fatalf("photos left after the request was cancelled: %v", keys)
-	}
-	if n := logs.Len(); n != 0 {
-		t.Fatalf("%d warnings, want none", n)
-	}
-}
-
-func TestAPanicInPhotoCleanupIsLoggedNotACrash(t *testing.T) {
-	e := newMembershipEnv(t)
-	e.withPhotos(t)
-	core, logs := observer.New(zap.WarnLevel)
-	uc := usecase.NewMembershipUsecase(testConfig(t), e.clubs, e.repo, panickingStorage{e.storage}, e.clock, zap.New(core))
-
-	if err := uc.DeleteClub(context.Background(), e.ownerID, e.clubID, "วิ่งเช้า 3 กม."); err != nil {
-		t.Fatal(err)
-	}
-	usecase.WaitForStorageCleanup(uc) // the test binary would die here without recover
-	got := logs.FilterMessage("photo cleanup panicked").All()
-	if len(got) != 1 || got[0].Level != zap.ErrorLevel || got[0].ContextMap()["club"] != e.clubID {
+	cancel()
+	<-done
+	got := logs.FilterMessage("storage cleanup failed").All()
+	if len(got) != 1 || got[0].Level != zap.ErrorLevel {
 		t.Fatalf("panic logs = %+v", got)
+	}
+	if len(e.files.outbox.queued()) != 1 {
+		t.Fatal("the photo must stay queued after a panic")
 	}
 }
 
