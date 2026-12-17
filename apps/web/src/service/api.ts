@@ -39,19 +39,32 @@ declare module "axios" {
 // Single-flight refresh: concurrent 401s share one refresh round-trip.
 // Uses a bare axios call (not `api`) so a failing refresh can't recurse
 // through this same interceptor.
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RefreshResult> | null = null;
 
-/** Renews the access token with the refresh cookie; false when the session is dead. */
-export async function refreshSession(): Promise<boolean> {
+/**
+ * How a session refresh went: ok, unauthenticated (the refresh endpoint said
+ * 401: the session is dead) or failed (network error, 5xx: try again later).
+ */
+export type RefreshResult = "ok" | "unauthenticated" | "failed";
+
+/** Renews the access token with the refresh cookie and says why it failed, if it did. */
+export async function refreshSessionResult(): Promise<RefreshResult> {
   refreshPromise ??= axios
     // Backend refresh endpoint: POST /api/auth/refresh (task 005).
     .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
-    .then(() => true)
-    .catch(() => false)
+    .then((): RefreshResult => "ok")
+    .catch((err: unknown): RefreshResult =>
+      axios.isAxiosError(err) && err.response?.status === 401 ? "unauthenticated" : "failed",
+    )
     .finally(() => {
       refreshPromise = null;
     });
   return refreshPromise;
+}
+
+/** Renews the access token with the refresh cookie; false when it didn't work. */
+export async function refreshSession(): Promise<boolean> {
+  return (await refreshSessionResult()) === "ok";
 }
 
 const PUBLIC_PATHS = ["/", "/login", "/register"];

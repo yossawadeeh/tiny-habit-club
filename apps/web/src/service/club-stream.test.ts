@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   openClubStream,
+  RESYNC_AFTER_OFFLINE_MS,
   STREAM_STALE_MS,
   type ClubStreamOptions,
   type StreamMessage,
@@ -58,7 +59,7 @@ function open(server: ReturnType<typeof fakeServer>, extra: Partial<ClubStreamOp
     clubId: "c1",
     baseURL: "/api",
     fetch: server.fetch,
-    refreshSession: () => Promise.resolve(false),
+    refreshSession: () => Promise.resolve("unauthenticated" as const),
     onEvent: (e) => events.push(e),
     onStatus: (s) => statuses.push(s),
     onResync,
@@ -152,6 +153,29 @@ describe("club stream: reconnecting (US-9.1 AC5, AC6)", () => {
     s.close();
   });
 
+  it("reloads everything after resuming from more than 10 minutes offline (US-9.1 AC5)", async () => {
+    const server = fakeServer([200, ...Array<Planned>(26).fill("network-error"), 200, 200]);
+    const s = open(server);
+    await flush();
+    server.connections[0]?.push("id: 4\nevent: ready\ndata: {}\n\n");
+    await flush();
+    expect(s.onResync).toHaveBeenCalledTimes(1);
+    server.connections[0]?.end();
+    await vi.advanceTimersByTimeAsync(RESYNC_AFTER_OFFLINE_MS + 62_000);
+    expect(server.connections).toHaveLength(2);
+    server.connections[1]?.push("id: 4\nevent: ready\ndata: {}\n\n");
+    await flush();
+    expect(server.connections[1]?.lastEventId).toBe("4");
+    expect(s.onResync).toHaveBeenCalledTimes(2);
+
+    server.connections[1]?.end();
+    await vi.advanceTimersByTimeAsync(500);
+    server.connections[2]?.push("id: 4\nevent: ready\ndata: {}\n\n");
+    await flush();
+    expect(s.onResync).toHaveBeenCalledTimes(2);
+    s.close();
+  });
+
   it("stops reconnecting once closed", async () => {
     const server = fakeServer(["network-error"]);
     const s = open(server);
@@ -165,13 +189,41 @@ describe("club stream: reconnecting (US-9.1 AC5, AC6)", () => {
 describe("club stream: refused (RT-S7, E12)", () => {
   it("refreshes an expired session and reconnects at once", async () => {
     const server = fakeServer([401, 200]);
-    const refreshSession = vi.fn(() => Promise.resolve(true));
+    const refreshSession = vi.fn(() => Promise.resolve("ok" as const));
     const s = open(server, { refreshSession });
     await flush();
     expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(server.fetch).toHaveBeenCalledTimes(2);
     expect(s.onEnd).not.toHaveBeenCalled();
     s.close();
+  });
+
+  it("keeps reconnecting when the refresh itself fails for another reason (offline, 5xx)", async () => {
+    const server = fakeServer([401, 200]);
+    const refreshSession = vi.fn(() => Promise.resolve("failed" as const));
+    const s = open(server, { refreshSession });
+    await flush();
+    expect(s.onEnd).not.toHaveBeenCalled();
+    expect(s.statuses.at(-1)).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(server.fetch).toHaveBeenCalledTimes(2);
+    s.close();
+  });
+
+  it("does nothing more when closed while the session is being refreshed", async () => {
+    const server = fakeServer([401]);
+    let finish!: (r: "unauthenticated") => void;
+    const refreshSession = () =>
+      new Promise<"unauthenticated">((resolve) => {
+        finish = resolve;
+      });
+    const s = open(server, { refreshSession });
+    await flush();
+    s.close();
+    finish("unauthenticated");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.onEnd).not.toHaveBeenCalled();
+    expect(server.fetch).toHaveBeenCalledTimes(1);
   });
 
   it("ends without retrying when the session can't be refreshed", async () => {

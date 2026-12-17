@@ -22,8 +22,9 @@ const streamBuffer = 64
 // (single server in MVP, PRD 7). Every tab is its own subscription, so all
 // tabs of a user get every event (E17).
 type ClubStreamHub struct {
-	mu    sync.Mutex
-	clubs map[uint]map[*ClubSubscription]struct{}
+	mu     sync.Mutex
+	clubs  map[uint]map[*ClubSubscription]struct{}
+	closed bool // after CloseAll: the server is stopping
 }
 
 // NewClubStreamHub returns an empty hub that closes a session's streams as
@@ -53,6 +54,12 @@ func (h *ClubStreamHub) Subscribe(clubID uint, sessionPublicID string) *ClubSubs
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		// The server is stopping: a quick reconnect must not hold up its
+		// graceful shutdown.
+		s.closeOnce.Do(func() { close(s.closed) })
+		return s
+	}
 	if h.clubs[clubID] == nil {
 		h.clubs[clubID] = map[*ClubSubscription]struct{}{}
 	}
@@ -77,8 +84,11 @@ func (h *ClubStreamHub) Publish(ev ClubEvent) {
 	}
 }
 
-// CloseAll ends every stream (server shutdown).
+// CloseAll ends every stream and refuses new ones (server shutdown).
 func (h *ClubStreamHub) CloseAll() {
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
 	for _, s := range h.matching(func(*ClubSubscription) bool { return true }) {
 		s.Close()
 	}

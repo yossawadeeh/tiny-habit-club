@@ -23,6 +23,11 @@ export const ACCOUNTS = {
     password: "e2e-password-1",
     displayName: "บอส E2E",
   },
+  member: {
+    email: "e2e-member@tiny-habit.test",
+    password: "e2e-password-1",
+    displayName: "จูน E2E",
+  },
 } satisfies Record<string, Account>;
 
 /** Every club the E2E creates has this name, so leftovers can be found and deleted. */

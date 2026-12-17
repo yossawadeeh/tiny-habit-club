@@ -1,4 +1,4 @@
-import { apiBaseURL, refreshSession } from "./api";
+import { apiBaseURL, refreshSessionResult, type RefreshResult } from "./api";
 import { createSseParser, type SseMessage } from "./sse";
 
 /** A change in the club (checkin.created, checkin.updated, checkin.deleted, …). */
@@ -24,12 +24,20 @@ export interface ClubStreamOptions {
   onStatus: (status: StreamStatus) => void;
   onEnd: (reason: StreamEndReason) => void;
   fetch?: typeof fetch;
-  refreshSession?: () => Promise<boolean>;
+  refreshSession?: () => Promise<RefreshResult>;
+  /** Current time in ms (Date.now by default). */
+  now?: () => number;
   baseURL?: string;
 }
 
 /** The server sends a heartbeat every 25 s: this long without a byte means the connection is dead. */
 export const STREAM_STALE_MS = 60_000;
+
+/**
+ * Offline longer than this, the page reloads everything even when the server
+ * could replay what was missed (US-9.1 AC5: "หลุดเกิน 10 นาที").
+ */
+export const RESYNC_AFTER_OFFLINE_MS = 10 * 60_000;
 
 /** Wait before reconnect attempt n (0-based): 0.5 s, 1 s, 2 s, … up to 30 s (NFR Resilience). */
 export function reconnectDelay(failures: number): number {
@@ -45,7 +53,10 @@ export function reconnectDelay(failures: number): number {
  */
 export function openClubStream(o: ClubStreamOptions): () => void {
   const fetchFn = o.fetch ?? ((input, init) => fetch(input, init));
-  const refresh = o.refreshSession ?? refreshSession;
+  const refresh = o.refreshSession ?? refreshSessionResult;
+  const now = o.now ?? (() => Date.now());
+  // When the last byte arrived: how long the client was offline before a resume.
+  let lastByteAt = now();
   const url = `${o.baseURL ?? apiBaseURL}/clubs/${encodeURIComponent(o.clubId)}/stream`;
   // Read through isClosed(): it changes while connect() awaits.
   const state = { closed: false };
@@ -81,13 +92,13 @@ export function openClubStream(o: ClubStreamOptions): () => void {
     failures += 1;
   };
 
-  const handle = (m: SseMessage, resumedFrom: string | null) => {
+  const handle = (m: SseMessage, resumedFrom: string | null, offlineMs: number) => {
     if (m.id !== null) lastEventId = m.id;
     if (m.event === "ready") {
       failures = 0;
       refreshed = false;
       o.onStatus("open");
-      if (resumedFrom === null) o.onResync();
+      if (resumedFrom === null || offlineMs > RESYNC_AFTER_OFFLINE_MS) o.onResync();
     } else if (m.event === "reset") {
       o.onResync();
     } else {
@@ -118,13 +129,20 @@ export function openClubStream(o: ClubStreamOptions): () => void {
         return;
       }
       if (res.status === 401) {
-        if (!refreshed && (await refresh())) {
+        const result = refreshed ? "unauthenticated" : await refresh();
+        if (isClosed()) return;
+        if (result === "ok") {
           refreshed = true;
           void connect();
           return;
         }
-        end("unauthenticated");
-        return;
+        // Only a 401 from the refresh itself means the session is dead; a
+        // network error or 5xx is tried again like a dropped connection.
+        if (result === "unauthenticated") {
+          end("unauthenticated");
+          return;
+        }
+        throw new Error("session refresh failed");
       }
       if (res.status === 404) {
         end("not-found");
@@ -143,7 +161,11 @@ export function openClubStream(o: ClubStreamOptions): () => void {
         const { done, value } = await reader.read();
         if (done || isClosed()) break;
         armStale();
-        for (const m of parse(decoder.decode(value, { stream: true }))) handle(m, resumedFrom);
+        const offlineMs = now() - lastByteAt;
+        lastByteAt = now();
+        for (const m of parse(decoder.decode(value, { stream: true }))) {
+          handle(m, resumedFrom, offlineMs);
+        }
       }
     } catch {
       // Network error or aborted: reconnect below.

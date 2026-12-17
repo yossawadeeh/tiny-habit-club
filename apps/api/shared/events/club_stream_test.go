@@ -109,3 +109,18 @@ func TestCloseAllEndsEveryStream(t *testing.T) {
 		t.Fatal("streams still open after CloseAll")
 	}
 }
+
+func TestStreamsOpenedAfterCloseAllAreClosedAtOnce(t *testing.T) {
+	hub := events.NewClubStreamHub(events.NewSessionRevocations())
+	hub.CloseAll()
+	late := hub.Subscribe(1, "s") // a quick reconnect while the server stops
+	if !isClosed(late) {
+		t.Fatal("a stream opened during shutdown stays open")
+	}
+	hub.Publish(events.ClubEvent{ClubID: 1, Seq: 1})
+	select {
+	case ev := <-late.Events():
+		t.Fatalf("got %+v", ev)
+	default:
+	}
+}

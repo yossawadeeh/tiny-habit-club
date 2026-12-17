@@ -84,7 +84,7 @@ prd:
 - ~~**Integration:** เปิด Stream 2 แท็บ → ออก (024) → ทั้งสองได้ `access.revoked` แล้วปิด · ต่อใหม่ได้ 404 · สมาชิกอื่นได้ `member.left` · ถูกลบ (025) → แบบเดียวกันและสมาชิกอื่นได้ `member.removed`~~ → 049
 - ~~**Integration:** สมาชิก 2 คนเปิด Stream → ลบ Club (026) → ได้ `club.deleted` แล้วปิด · ต่อใหม่ได้ 404~~ → 049
 - [x] Heartbeat ถูกส่งเมื่อเงียบ (ใช้ `utils.Clock` / interval ที่ฉีดได้ ไม่ sleep จริง)
-- [x] Web: ตัวเชื่อม Stream ต่อใหม่พร้อม `lastEventId` ล่าสุด, เว้นระยะเพิ่มขึ้น, `reset` แล้ว refetch, แถบ "กำลังเชื่อมต่อใหม่…" แสดงและหาย, `access.revoked` / `club.deleted` แล้วไป Home
+- [x] Web: ตัวเชื่อม Stream ต่อใหม่พร้อม `lastEventId` ล่าสุด, เว้นระยะเพิ่มขึ้น, `reset` แล้ว refetch, แถบ "กำลังเชื่อมต่อใหม่…" แสดงและหาย, ~~`access.revoked` / `club.deleted` แล้วไป Home~~ → 049
 - [x] ~~E2E E6~~ → ย้ายไป 049 · **E2E (Playwright):** ตั้งค่า Playwright และ smoke 1 เคส (B เห็น Check-in ของ A ภายใน 2 วินาที) · เดิม: B เปิดหน้า Club → Owner ลบ Club → B เห็น "Club นี้ถูกลบแล้ว" และไปหน้า Home ภายใน 2 วินาที (E6)
 
 ## นอก Scope
@@ -152,8 +152,20 @@ prd:
 2. **"✅ เชื่อมต่อแล้ว" แสดงเฉพาะเมื่อแถบหลุดเคยขึ้นมาแล้ว** (หลุดสั้นกว่า 2 วินาทีจะไม่เห็นอะไรเลย)
 3. **ถูกตัดสิทธิ์/Club ถูกลบระหว่างรอ 049:** ภายใน ~25 วินาที Stream ปิด แล้วหน้าเปลี่ยนเป็น "ไม่พบ Club นี้" (ไม่มี Dialog) จนกว่า 049 จะทำ Dialog ตาม E5/E6
 
+4. **หลุดเกิน 10 นาทีแล้วต่อกลับได้ = โหลดข้อมูลของ Club ใหม่ทั้งหมดแบบเงียบ ๆ** (ไม่มีข้อความแจ้ง) ฝั่ง Client จับเวลาจาก byte สุดท้ายที่ได้รับ ตาม US-9.1 AC5 "หลุดเกิน 10 นาที" ส่วนกฎฝั่ง Server (เหตุการณ์แรกที่พลาดเก่ากว่า 10 นาที) ยังอยู่เป็นตัวกันอีกชั้น
+
+### แก้ตามรีวิว (พ. 18 ธ.ค. 2569)
+
+- **กฎ 10 นาทีฝั่ง Client:** `club-stream.ts` จำเวลา byte สุดท้าย ได้ `ready` หลัง resume ที่หลุดเกิน 10 นาที → `onResync()` (test ด้วย fake timers)
+- **Refresh ล้มเพราะอย่างอื่น ≠ Session ตาย:** เพิ่ม `refreshSessionResult()` ใน `service/api.ts` (`ok` / `unauthenticated` / `failed`) Stream จบด้วย `unauthenticated` เฉพาะเมื่อ `/auth/refresh` ตอบ 401 ถ้า network error/5xx จะต่อใหม่ตาม backoff · ถ้าปิด Stream ระหว่างรอ refresh จะไม่ทำอะไรต่อ (ไม่เรียก `onSessionExpired`)
+- **Shutdown:** หลัง `CloseAll` Hub คืน subscription ที่ปิดแล้วทันที Client ที่ต่อกลับเร็วจึงไม่ค้าง graceful shutdown (มี test)
+- **Write deadline:** ทุกครั้งที่เขียน ตั้ง `SetWriteDeadline(clock.Now()+10 วิ)` ผ่าน `http.ResponseController` (gin writer รองรับ ตรวจแล้ว) Client ที่ไม่อ่านจึงค้าง Stream และการปิดเมื่อ Logout ไม่ได้ · ล้าง deadline เมื่อจบ Stream เพราะ Server ไม่มี WriteTimeout และ connection keep-alive ถูกใช้ต่อ · ไม่มี test อัตโนมัติ (ต้องเขียนจนเต็ม buffer TCP และรอ 10 วิ)
+- **Integration:** `club_delete_race.integration_test.go` ยกเลิก Check-in + Check-in ใหม่ + ลบ Club พร้อมกัน 8 รอบ จบใน 5 วิ ไม่มี 500 (ลองถอด `LockClub` ออกแล้ว test fail จึงจับ deadlock ได้จริง)
+- **E2E:** ใช้ 3 บัญชี Check-in ครั้งที่สองหลังหน้าเสถียรแล้ว จึงพิสูจน์ว่ามาทาง SSE จริง (ครั้งแรกอาจมาจาก refetch ตอน Stream เปิด)
+- **ข้ามไว้ (ตามรีวิว):** กรณี race ที่ส่ง `checkin.deleted` ซ้ำ หรือ `checkin.updated` ของแถวที่ถูกลบไปแล้ว ไม่แก้ เพราะ Client แค่ refetch จาก API ผลจึงถูกเสมอ ไม่มีผลเสีย
+
 ### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_020`)
 
 - `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package · `pnpm lint:api` ผ่าน · `go vet -tags integration ./...` ผ่าน
-- `pnpm test:web` 34 files / 246 tests ผ่าน · `pnpm typecheck:web` ผ่าน (รวม `e2e/`) · `pnpm lint:web` ผ่าน
-- `pnpm test:e2e:web` 1 passed
+- `pnpm test:web` 34 files / 249 tests ผ่าน (หลังแก้ตามรีวิว) · `pnpm typecheck:web` ผ่าน (รวม `e2e/`) · `pnpm lint:web` ผ่าน
+- `pnpm test:e2e:web` 1 passed (3 บัญชี, 2 Check-in)
