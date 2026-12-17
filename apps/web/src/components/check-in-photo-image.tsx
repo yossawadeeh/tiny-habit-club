@@ -24,7 +24,8 @@ export function CheckInPhotoImage({
     return (
       <span
         role="img"
-        aria-label={alt}
+        // Say why there's no photo, not only what it was meant to be.
+        aria-label={alt ? `${alt} (โหลดรูปไม่ได้)` : alt}
         className={cn(
           "flex items-center justify-center bg-subtle p-2 text-center text-sm text-muted-strong",
           className,

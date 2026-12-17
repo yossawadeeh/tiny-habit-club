@@ -46,6 +46,7 @@ export function MemberCalendar({ clubId, memberId, onCancelCheckIn }: MemberCale
   }
   return (
     <HistoryCalendar
+      clubId={clubId}
       history={history.data}
       loadingMonth={history.isPlaceholderData}
       onMonthChange={setMonth}
