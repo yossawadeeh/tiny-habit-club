@@ -10,7 +10,7 @@ touches:
     "US-5.2 AC2 ส่วน Real-time: คนที่ถูกลบถูกตัด Stream ทันที (ส่วน WebSocket อยู่ 039)",
     "US-5.3 AC3 ส่วน Real-time: club.deleted แล้วปิดทุก Stream (ส่วน WebSocket อยู่ 039)",
   ]
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
