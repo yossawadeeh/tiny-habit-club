@@ -44,6 +44,45 @@ describe("Toast", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("sits in a polite live region so a screen reader reads it without moving focus", () => {
+    render(
+      <ToastProvider>
+        <Trigger message="บันทึกแล้ว" />
+      </ToastProvider>,
+    );
+    act(() => {
+      screen.getByRole("button", { name: "show" }).click();
+    });
+    expect(screen.getByRole("status").parentElement?.getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("keeps each toast for its own 3 seconds when two follow each other", () => {
+    render(
+      <ToastProvider>
+        <Trigger message="บันทึกแล้ว" />
+      </ToastProvider>,
+    );
+    const show = () => {
+      act(() => {
+        screen.getByRole("button", { name: "show" }).click();
+      });
+    };
+    show();
+    act(() => {
+      vi.advanceTimersByTime(TOAST_DURATION_MS - 1000);
+    });
+    show();
+    expect(screen.getAllByRole("status")).toHaveLength(2);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    act(() => {
+      vi.advanceTimersByTime(TOAST_DURATION_MS);
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("announces errors as alerts", () => {
     render(
       <ToastProvider>

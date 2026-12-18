@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
+import { useToast } from "@/components/toast";
 import { toApiError } from "@/service/api-error";
 import { useInvitePreview, useJoinClub } from "../api/use-clubs";
 import { goalLabel } from "../utils/goal";
@@ -19,6 +20,7 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
   const preview = useInvitePreview(token);
   const join = useJoinClub();
   const navigate = useNavigate();
+  const toast = useToast();
   const started = useRef(false);
 
   const canAutoJoin =
@@ -28,21 +30,28 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
     started.current = true;
     join.mutate(token, {
       onSuccess: (club) => {
+        toast.show("เข้าร่วม Club แล้ว");
         void navigate(`/clubs/${club.id}`, { replace: true });
       },
     });
-  }, [canAutoJoin, join, navigate, token]);
+  }, [canAutoJoin, join, navigate, toast, token]);
 
-  if (preview.isPending) {
-    return (
-      <div aria-busy="true" aria-label="กำลังโหลด" className="flex flex-col gap-4">
-        <Skeleton className="h-[280px] w-full rounded-frame" />
-        <Skeleton className="h-14 w-full rounded-full" />
-      </div>
-    );
-  }
+  if (preview.isPending) return <JoinSkeleton />;
   if (preview.isError) {
-    return <InviteProblem message={toApiError(preview.error).message} />;
+    const err = toApiError(preview.error);
+    // A dead link stays dead (US-4.3 AC6); anything else (offline, server) may work next time.
+    return (
+      <InviteProblem
+        message={err.message}
+        onRetry={
+          err.code === "INVITE_INVALID"
+            ? undefined
+            : () => {
+                void preview.refetch();
+              }
+        }
+      />
+    );
   }
   const club = preview.data;
   if (signedIn && club.isMember && club.clubId) {
@@ -90,6 +99,7 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
           onClick={() => {
             join.mutate(token, {
               onSuccess: (c) => {
+                toast.show("เข้าร่วม Club แล้ว");
                 void navigate(`/clubs/${c.id}`, { replace: true });
               },
             });
@@ -121,16 +131,29 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
   );
 }
 
-function InviteProblem({ message }: { message: string }) {
+/** The join page while the invite (or the session) loads (PRD 6.2). */
+export function JoinSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="กำลังโหลด" className="flex flex-col gap-4">
+      <Skeleton className="h-[280px] w-full rounded-frame" />
+      <Skeleton className="h-14 w-full rounded-full" />
+    </div>
+  );
+}
+
+function InviteProblem({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <section className="flex flex-col items-start gap-3 rounded-frame bg-card p-6">
       <span aria-hidden="true" className="text-5xl">
         🔗
       </span>
       <h1 className="m-0 text-2xl font-extrabold">{message}</h1>
-      <Link to="/" className={buttonVariants({ intent: "secondary" })}>
-        ไปหน้าแรก
-      </Link>
+      <div className="flex flex-wrap gap-2.5">
+        {onRetry ? <Button onClick={onRetry}>ลองใหม่</Button> : null}
+        <Link to="/" className={buttonVariants({ intent: "secondary" })}>
+          ไปหน้าแรก
+        </Link>
+      </div>
     </section>
   );
 }
