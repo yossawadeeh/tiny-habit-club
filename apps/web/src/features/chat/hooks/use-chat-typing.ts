@@ -16,6 +16,14 @@ export const TYPING_EXPIRE_MS = 5_000;
  */
 export const TYPING_SEND_MS = 3_200;
 
+/**
+ * A chat.typing from a member within this long after their chat.message is
+ * ignored: typing and messages travel on separate channels, so a typing sent
+ * just before the message can arrive just after it and would show them again
+ * for 5 s.
+ */
+export const TYPING_AFTER_MESSAGE_MS = 1_500;
+
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
 }
@@ -37,7 +45,8 @@ function senderOf(m: SocketMessage): string | null {
  * back after a reconnect.
  *
  * - typing: the other members typing, oldest first. One stays for 5 s after
- *   its last chat.typing; it goes at once when their message arrives, when
+ *   its last chat.typing; it goes at once when their message arrives (and a
+ *   chat.typing that overtook the message is ignored for 1.5 s), when
  *   they go offline (presence), or when the socket isn't open any more.
  * - notifyTyping: call on each change of a non-empty box; sends chat.typing
  *   at most once per TYPING_SEND_MS, and only when the socket is open.
@@ -50,6 +59,8 @@ export function useChatTyping(clubId: string, meId: string | undefined) {
   const [typing, setTyping] = useState<string[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const lastSent = useRef<number | null>(null);
+  // When each member's last chat.message arrived (Date.now, so fake timers move it).
+  const lastMessageAt = useRef(new Map<string, number>());
 
   const drop = useCallback((id: string) => {
     clearTimeout(timers.current.get(id));
@@ -66,7 +77,11 @@ export function useChatTyping(clubId: string, meId: string | undefined) {
   // Timers go with the page (and with the club, when it is reused for another).
   useEffect(() => {
     lastSent.current = null;
-    return dropAll;
+    const messages = lastMessageAt.current;
+    return () => {
+      messages.clear();
+      dropAll();
+    };
   }, [clubId, dropAll]);
 
   const onMessage = useCallback(
@@ -74,6 +89,8 @@ export function useChatTyping(clubId: string, meId: string | undefined) {
       if (m.type === "chat.typing") {
         const id = typerOf(m);
         if (id === null || id === meId) return;
+        const at = lastMessageAt.current.get(id);
+        if (at !== undefined && Date.now() - at < TYPING_AFTER_MESSAGE_MS) return;
         clearTimeout(timers.current.get(id));
         timers.current.set(
           id,
@@ -84,7 +101,9 @@ export function useChatTyping(clubId: string, meId: string | undefined) {
         setTyping((ids) => (ids.includes(id) ? ids : [...ids, id]));
       } else if (m.type === "chat.message") {
         const id = senderOf(m);
-        if (id !== null) drop(id);
+        if (id === null) return;
+        lastMessageAt.current.set(id, Date.now());
+        drop(id);
       }
     },
     [meId, drop],

@@ -154,6 +154,27 @@ func TestTypingOfAMemberWhoLeftIsIgnored(t *testing.T) {
 	leaver.nothingWritten(t)
 }
 
+// A typing that was ignored (a leaver, or a check that failed) doesn't use up
+// the member's slot: the next one that can be confirmed goes out at once.
+func TestIgnoredTypingDoesNotUseUpTheSlot(t *testing.T) {
+	e := newSocketEnv(t)
+	typer, _ := e.run(t, e.friend, "tok8")
+	owner, _ := e.run(t, e.owner, "tok7")
+
+	e.clubs.set(func(f *socketClubs) { f.fail = true })
+	typing(t, typer)
+	settle(t, typer)
+	e.clubs.set(func(f *socketClubs) { f.fail = false })
+	e.clubs.setMember(socketClub, 8, false)
+	typing(t, typer)
+	settle(t, typer)
+	owner.nothingWritten(t)
+
+	e.clubs.setMember(socketClub, 8, true)
+	typing(t, typer)
+	wantTyping(t, owner, "u8")
+}
+
 // A failing database check means the typing is dropped, not sent on trust.
 func TestTypingIsDroppedWhenTheMembershipCannotBeChecked(t *testing.T) {
 	e := newSocketEnv(t)

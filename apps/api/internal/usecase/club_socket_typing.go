@@ -16,11 +16,11 @@ type typingPayload struct {
 // typing passes the client's typing on to the club's other members (task 041,
 // RT-W12). It is never stored, and nothing is answered: a typing sent too
 // soon after the member's last one (from any tab) is dropped before it costs
-// a database read, and one from someone who is no longer a member is ignored
+// a database read, and only one that is passed on counts toward the limit, and one from someone who is no longer a member is ignored
 // (checked again every time, E5): the connection closes when the revocation
 // or the next heartbeat reaches it.
 func (s *clubSocket) typing(ctx context.Context) error {
-	if !s.sub.AllowTyping() {
+	if !s.sub.TypingDue() {
 		return nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.u.checkTimeout)
@@ -33,6 +33,7 @@ func (s *clubSocket) typing(ctx context.Context) error {
 		return nil
 	}
 	if ok {
+		// Counted only now: a failed check or a leaver doesn't use up the slot.
 		s.sub.PublishTyping()
 	}
 	return nil

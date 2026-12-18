@@ -9,7 +9,11 @@ import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
 import type { ChatMessage, ChatPage } from "../api/chat-api";
 import { CHAT_ACK_TIMEOUT_MS } from "../api/use-chat-room";
-import { TYPING_EXPIRE_MS, TYPING_SEND_MS } from "../hooks/use-chat-typing";
+import {
+  TYPING_AFTER_MESSAGE_MS,
+  TYPING_EXPIRE_MS,
+  TYPING_SEND_MS,
+} from "../hooks/use-chat-typing";
 import { ChatPanel } from "./chat-panel";
 
 const ME = "u1";
@@ -480,6 +484,18 @@ describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
     socket().say(typed("u3"));
     socket().say({ type: "chat.message", id: "1", payload: msg(1) }); // from u2
     expect(typingLine()).toBe("✍️ แฟนกำลังพิมพ์…");
+  });
+
+  it("a chat.typing that overtakes the member's message doesn't bring the indicator back", async () => {
+    await openTypingRoom();
+    socket().say({ type: "chat.message", id: "1", payload: msg(1) }); // from u2
+    socket().say(typed("u2")); // sent before the message, arrived after it
+    expect(typingLine()).toBe("");
+    socket().say(typed("u3")); // others are not affected
+    expect(typingLine()).toBe("✍️ แฟนกำลังพิมพ์…");
+    ticks(TYPING_AFTER_MESSAGE_MS);
+    socket().say(typed("u2")); // typing the next one
+    expect(typingLine()).toBe("✍️ 2 คนกำลังพิมพ์…");
   });
 
   it("ignores my own typing, and says มีคนกำลังพิมพ์… when it can't name the typer", async () => {
