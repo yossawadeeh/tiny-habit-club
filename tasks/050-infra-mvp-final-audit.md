@@ -65,10 +65,10 @@ prd: [PRD-4, PRD-6.2, PRD-7, PRD-8, PRD-9]
 
 - **ผลรวม:** Test อัตโนมัติครอบคลุมทุก BR และ E1–E21 · บอร์ดเป็น done ครบทั้ง 24 Story · ทุกชุดคำสั่งตรวจผ่าน (ดู "ผลรันจริง")
 - **เจอและแก้ใน Task นี้ (3 เรื่อง):**
-  1. 🔴 **Regression จาก 056:** แถว "🟢 … อยู่ในห้อง" ในหัว Chat ใช้ตัวอักษร 13px ทำให้ E2E `responsive.spec.ts` ที่ 360/390 px ล้ม 2 ข้อ (PRD 7.2 กำหนดให้ตัวหนังสือบนมือถือไม่เล็กกว่า 14px) แก้เป็น `text-sm` (14px) ทุกความกว้าง · Test ที่ล้มก่อนแก้คือ E2E ตัวเดิม
+  1. 🔴 **Regression จาก 056:** แถว "🟢 … อยู่ในห้อง" ในหัว Chat ใช้ตัวอักษร 13px ทำให้ E2E `responsive.spec.ts` ที่ 360/390 px ล้ม 2 ข้อ (PRD 7.2 กำหนดให้ตัวหนังสือบนมือถือไม่เล็กกว่า 14px) แก้เป็น token `text-note` (13px ตั้งแต่ md ขึ้นไปตาม Mockup, 14px บนมือถือตาม PRD 7.2) · Test ที่ล้มก่อนแก้คือ E2E ตัวเดิม
   2. 🟡 **E2 ไม่มี Test ยืนยันว่ากลับมาที่หน้าต่างแล้วจะถาม "วันนี้" ใหม่:** มีแค่ค่าตั้ง `refetchOnWindowFocus: true` เพิ่ม Test `useServerToday › asks the server again when the window regains focus after midnight (E2)` (ลบค่าตั้งแล้ว Test ล้ม ใส่คืนแล้วผ่าน)
-  3. 🟡 **E20 ไม่มี Test ยืนยันว่า Presigned URL ของรูปอายุ 60 วินาที:** เพิ่มการตรวจใน `TestPhotoURLOnlyForActiveMembers` (เปลี่ยนค่าคงที่เป็น 15 นาทีแล้ว Test ล้ม เปลี่ยนคืนแล้วผ่าน)
-- **บัญชีของบอร์ด:** US-3.2 และ US-5.1 ทำครบแล้วแต่ไม่มี Task ใด `covers:` บอร์ดจึงค้าง in progress · ตรวจว่าส่วนที่ขาดทำแล้วจริง แล้วเพิ่ม `covers:` ให้ Task ที่ทำชิ้นสุดท้าย: **022** → US-3.2 (Activity ตอนแก้ Club: `club_activity_test.go` `ActivityClubUpdated`, `TestSettingANewGoalAddsAPendingItemUS32AC2`) และ **039** → US-5.1 (ปิด WebSocket เมื่อออก: `TestALeaverCannotSendE5`, `TestOutsidersAndLeaversCannotSendRTW2`; AC4 ป้าย "ออกจาก Club แล้ว" ใน Feed/Chat มี Test ใน `activity-feed.test.tsx`, `chat-panel.test.tsx`; AC6 `TestLeavingAddsAnItemInTheSameChangeUS51AC6`) · ติ๊กช่อง "ADR 0005 merged" ใน 039 ที่ค้างไว้ (ADR อยู่ใน develop แล้ว)
+  3. ⚪ **E20 (ไม่ใช่ช่องว่าง):** `TestCheckInWithPhoto` (`checkin_photo_test.go`) ตรวจ `ttl=1m0s` อยู่แล้ว · การตรวจที่เพิ่มใน `TestPhotoURLOnlyForActiveMembers` เป็นการตรวจซ้ำเพิ่มเติมเท่านั้น
+- **บัญชีของบอร์ด:** US-3.2 และ US-5.1 ทำครบแล้วแต่ไม่มี Task ใด `covers:` บอร์ดจึงค้าง in progress · ตรวจว่าส่วนที่ขาดทำแล้วจริง แล้วเพิ่ม `covers:` ให้ Task ที่ทำชิ้นสุดท้าย: **022** → US-3.2 (Activity ตอนแก้ Club: `club_activity_test.go` `ActivityClubUpdated`, `TestSettingANewGoalAddsAPendingItemUS32AC2`) และ **039** → US-5.1 (ปิด WebSocket เมื่อออก: `TestLeavingOrBeingRemovedClosesEverySocketOfTheMemberRTW9`, `TestLeavingOrRemovalSendsAccessRevokedThenClosesRTW9`; AC4 ป้าย "ออกจาก Club แล้ว" ใน Feed/Chat มี Test ใน `activity-feed.test.tsx`, `chat-panel.test.tsx`; AC6 `TestLeavingAddsAnItemInTheSameChangeUS51AC6`) · ติ๊กช่อง "ADR 0005 merged" ใน 039 ที่ค้างไว้ (ADR อยู่ใน develop แล้ว)
 - **ไม่ต้องสร้าง Task ใหม่:** ไม่มีช่องว่างที่เป็นงานใหญ่
 
 ### ตาราง Traceability: Business Rule (Section 8) → Test
@@ -116,7 +116,7 @@ Go = `apps/api` (ชื่อฟังก์ชัน), Web = `apps/web` (ชื
 | E2    | `TestTodayReturnsServerDateAndMyCheckIn` · Web: `asks the server for today every time the sheet opens`, **ใหม่** `asks the server again when the window regains focus after midnight (E2)`, `checks my calendar again every minute so yesterday's ยกเลิก goes away after midnight` |
 | E3    | `TestCheckInJustBeforeAndAfterMidnightAreDifferentDaysE3`, `TestBackdateJustAfterMidnightE3`                                                                                                                                                                                     |
 | E4    | `TestConcurrentJoinsNeverExceedTheMemberLimit`, `TestCannotJoinAFullClub` (CLUB_FULL) · Web: `says the club is full and does not join`                                                                                                                                           |
-| E5    | `TestALeaverCannotSendE5`, `TestOutsidersAndLeaversCannotSendRTW2` · Web: `losing access fails what is still on its way (E5)` · E2E `club-socket.spec.ts`                                                                                                                        |
+| E5    | `TestLeavingOrBeingRemovedClosesEverySocketOfTheMemberRTW9`, `TestLeavingOrRemovalSendsAccessRevokedThenClosesRTW9`, `TestALeaverCannotSendE5`, `TestOutsidersAndLeaversCannotSendRTW2` · Web: `losing access fails what is still on its way (E5)` · E2E `club-socket.spec.ts`   |
 | E6    | `TestDeletingTheClubEndsEveryStreamUS53AC3E6` · E2E `club-deleted.spec.ts`                                                                                                                                                                                                       |
 | E7    | `club_socket_test.go` (E7) · Web: `keeps unsent messages across a trip to Login and shows them as failed (E7)`, `club-socket.test.ts`                                                                                                                                            |
 | E8    | `TestReconnectingGetsTheTwentyMissedInOrderE8`, `TestResumeSendsTheMissedThenLiveOnesOnceE8` · E2E `chat.spec.ts`                                                                                                                                                                |
@@ -134,7 +134,7 @@ Go = `apps/api` (ชื่อฟังก์ชัน), Web = `apps/web` (ชื
 | E17   | `TestTwoTabsOfTheSameUserBothGetEventsE17`, `TestEveryStreamOfTheClubGetsTheEventE17` · E2E `presence.spec.ts` (two tabs are one member)                                                                                                                                         |
 | E18   | `TestCheckInPhotoMustBeMyOwnUnusedFile`, `TestUploadCleansUpWhenSavingToDatabaseFails`, `TestCheckInAgainKeepsTheFirstPhoto` (ลองใหม่ไม่สร้างซ้ำ) · Web: `says nothing was saved and retries the same photo`, `can check in without the photo instead`                               |
 | E19   | `checkin_test.go` (E19: วันที่เริ่มกด, ติดป้ายย้อนหลัง) · Web: `says it was saved as backdated when it lands after midnight ([C #43])`                                                                                                                                                    |
-| E20   | `TestAfterLeavingEveryCheckInActionIsNotFoundUS51AC3E20`, `TestPhotoURLOnlyForActiveMembers` (**เพิ่ม** ตรวจอายุ 60 วินาที), `TestBucketIsPrivate`                                                                                                                                    |
+| E20   | `TestAfterLeavingEveryCheckInActionIsNotFoundUS51AC3E20`, `TestPhotoURLOnlyForActiveMembers` (ตรวจอายุ 60 วินาทีซ้ำ; ตัวหลักคือ `TestCheckInWithPhoto`), `TestBucketIsPrivate`                                                                                                          |
 | E21   | `TestDeleteClubQueuesThePhotosInTheSameStepE21`, `TestOwnerDeletesTheClubWithAllItsDataUS53E21`, `TestFailedPhotoDeleteStaysQueuedAndIsRetried`, `TestDeleteClubEndToEndUS53E21`, `TestWritesThatLoseTheRaceWithDeleteAreClubNotFound`                                           |
 
 ### AC ใน Section 4 → Task และสถานะบนบอร์ด
@@ -173,7 +173,7 @@ Go = `apps/api` (ชื่อฟังก์ชัน), Web = `apps/web` (ชื
 
 | ข้อ                                      | ผล                                                                                                                                                                                                                                                                              |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ไม่มี `time.Now()` ฝั่ง API                 | ✅ เหลือแค่ `shared/utils/clock.go` (ตัว `SystemClock`) และ `internal/engine/logger.go` (ของ banana วัดเวลา Request ไม่ใช่ "วันนี้" และห้ามแก้)                                                                                                                                            |
+| ไม่มี `time.Now()` ฝั่ง API                 | ✅ เหลือแค่ `shared/utils/clock.go` (ตัว `SystemClock`) และ `internal/engine/logger.go` (ของ banana วัดเวลา Request ไม่ใช่ "วันนี้" และห้ามแก้) และ `internal/engine/jwt.go:43` (ของ banana ใช้กับวันหมดอายุ Token เท่านั้น)                                                                      |
 | ไม่คำนวณ "วันนี้" จาก Client                | ✅ `new Date()`/`Date.now()` ใน `apps/web/src` ใช้กับเวลาสัมพัทธ์ ("5 นาทีที่แล้ว", Last seen), ตัวจำกัด Typing และเวลาชั่วคราวของข้อความที่กำลังส่งเท่านั้น · "วันนี้" มาจาก `/api/today` (`useServerToday`) และ `/check-ins/today` · คำนวณวันใน `progress/utils/calendar.ts` ทำแบบ UTC บนวันที่จาก Server |
 | ทุก Route มี `.Doc(...)`                  | ✅ ทุก `GET/POST/PUT/PATCH/DELETE` ใน `apps/api/routers` มี `.Doc` (นอกจากนี้ `TestRoutesRecordFullPath`)                                                                                                                                                                           |
 | ตรวจสิทธิ์ฝั่ง Server ทุก Request / Real-time | ✅ ทุก Group ใต้ `/api/clubs`, `/api/files`, `/api/profile` ใส่ `requireAuth` · Stream/Socket ตรวจสมาชิกก่อน byte แรก/ก่อน Upgrade และทุก Heartbeat (E12, RT-W10) · Route สาธารณะมีแค่ register/login/refresh/logout, ดูตัวอย่าง Invite (optionalAuth), `/api/today`, `/health`             |
@@ -188,11 +188,11 @@ Go = `apps/api` (ชื่อฟังก์ชัน), Web = `apps/web` (ชื
 
 ### รอคุณยืนยัน (รวมจากทุก Task ที่ยังไม่มีใน decision-history)
 
-ที่ปิดไปแล้วและไม่นับซ้ำ: 015 → [C #46], 016 → [C #48], 024 → [C #44], 025 → [C #47], 026 → [C #49], 030 → [C #55], 035 → [C #53], 043 → [C #54] · 020 ข้อ 3 และ 021 ข้อ 8 ถูกแทนด้วยงาน 049 / 022 แล้ว
+ที่ปิดไปแล้วและไม่นับซ้ำ: 030 → [C #55], 035 → [C #53], 043 → [C #54] · 020 ข้อ 3 และ 021 ข้อ 8 ถูกแทนด้วยงาน 049 / 022 แล้ว · ส่วน [C #44]–[C #49] มีใน decision-history แล้วแต่ยัง ⏳ รอผู้ใช้ยืนยัน จึงอยู่ในลิสต์ด้านล่าง (ข้อ 1)
 
 ทุกข้อด้านล่างทำตามตัวเลือกที่แนะนำไปแล้ว ถ้าโอเคจะย้ายเข้า decision-history และ PRD
 
-1. **(050) ข้อความ "🟢 … อยู่ในห้อง" ในหัว Chat ใช้ 14px ทุกความกว้าง** (Mockup 13px) เพื่อผ่านกติกา 14px บนมือถือ · ทางเลือก: 14px เฉพาะมือถือ
+1. **[C #44]–[C #49] ที่ยัง ⏳ ใน decision-history:** [C #44] Dialog/Toast ออกจาก Club (024) · [C #45] Landing (028): ใช้คำว่า "ฟรี" ตาม Mockup ซึ่งไม่มีใน PRD และคนที่ Login แล้วถูกพาไป `/home` · [C #46] การ์ดวันนี้ของ Club (015) · [C #47] ส่วนสมาชิกและ Dialog ลบสมาชิก (025) · [C #48] ปฏิทินประวัติ/Streak (016) · [C #49] ส่วนลบ Club (026)
 2. **(020) Stream:** แถบ "📡 กำลังเชื่อมต่อใหม่… ข้อมูลอาจไม่ล่าสุด" ขึ้นตอนเปิดหน้าครั้งแรกด้วยถ้าต่อเกิน 2 วินาที · "✅ เชื่อมต่อแล้ว" แสดงเฉพาะหลังแถบหลุดเคยขึ้น · หลุดเกิน 10 นาทีโหลดใหม่ทั้งหน้าแบบเงียบ
 3. **(021) Activity:** ตำแหน่งบน Desktop, แท็บมือถือ, หน้าตารายการ ("{ชื่อ} Check-in 📸 · 5 นาทีที่แล้ว"), ป้าย "↩️ ย้อนหลัง อ. 24 พ.ย. 2569", เกิน 24 ชม. แสดงแค่วันที่, โหลดเก่ากว่า (เลื่อน + ปุ่ม), ข้อความ Empty/Error (ข้อ 1–7 ใน 021)
 4. **(022) Activity ของ Club:** ไอคอน 👋 🚪 🚫, รายการเป้าใหม่ไม่ระบุชื่อ Owner, รูปแบบ "อย่างน้อย 3 ครั้ง/สัปดาห์", Empty state เฉพาะ Feed ว่างจริง, ป้าย "ออกจาก Club แล้ว" ยกเว้นรายการออก/ถูกลบของเขาเอง, ตั้งเป้าซ้ำค่าเดิมที่รออยู่ไม่สร้างรายการ
@@ -223,3 +223,8 @@ Go = `apps/api` (ชื่อฟังก์ชัน), Web = `apps/web` (ชื
 | `pnpm lint:web`                                 | ✅ exit 0                                                                                                                         |
 | `pnpm test:e2e:web`                             | ❌ รอบแรก 24 ผ่าน / 2 ล้ม (`responsive.spec.ts` club page ที่ 360 และ 390 px: "บอส E2E อยู่ในห้อง" 13px) → ✅ หลังแก้ **26 ผ่าน** (1.0 นาที) |
 | `pnpm tasks:board:check`                        | ✅ exit 0                                                                                                                         |
+
+### หลังรีวิวอิสระ (ศ. 18 ธ.ค. 2569)
+
+- แก้ตามรีวิว: [C #44]–[C #49] ยัง ⏳ ย้ายเข้าลิสต์รอยืนยัน (รวม [C #45] Landing) · หัว Chat ใช้ `text-note` (13px Desktop / 14px มือถือ) และตัดคำถามข้อ 14px ทุกความกว้างออก · E20 เป็นการตรวจซ้ำ ไม่ใช่ช่องว่าง · อ้าง Test ปิด Socket RTW9 · เพิ่ม `jwt.go` ในแถว `time.Now()`
+- รันซ้ำ: `pnpm test:web` 524 ผ่าน · `lint:web` / `typecheck:web` / `tasks:board:check` exit 0 · `go test ./internal/usecase` ok · E2E `responsive.spec.ts` 16 ผ่าน (รวม 360/390 px)
