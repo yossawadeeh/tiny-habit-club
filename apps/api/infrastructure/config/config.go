@@ -33,8 +33,12 @@ type Config struct {
 	// SSEHeartbeat is how often a club stream sends a heartbeat and checks the
 	// session again (RT-S6, default 25s). Shorter only in tests.
 	SSEHeartbeat time.Duration
-	DB           DBConfig
-	Storage      StorageConfig
+	// WSHeartbeat is how often a club WebSocket is pinged and checks the
+	// session again (RT-W7, default 20s); a connection silent for 1.5 times
+	// this (30s) is dropped. Shorter only in tests.
+	WSHeartbeat time.Duration
+	DB          DBConfig
+	Storage     StorageConfig
 }
 
 // DBConfig holds Postgres connection settings.
@@ -132,9 +136,16 @@ func FromEnv(get func(string) string) (*Config, error) {
 			return nil, fmt.Errorf("invalid SSE_HEARTBEAT %q", v)
 		}
 	}
+	wsHeartbeat := 20 * time.Second
+	if v := get("WS_HEARTBEAT"); v != "" {
+		if wsHeartbeat, err = time.ParseDuration(v); err != nil || wsHeartbeat <= 0 {
+			return nil, fmt.Errorf("invalid WS_HEARTBEAT %q", v)
+		}
+	}
 	return &Config{
 		AppEnv:       appEnv,
 		SSEHeartbeat: heartbeat,
+		WSHeartbeat:  wsHeartbeat,
 		JWTSecret:    []byte(secret),
 		CookieSecure: appEnv != "development" && appEnv != "test",
 		HTTPPort:     httpPort,

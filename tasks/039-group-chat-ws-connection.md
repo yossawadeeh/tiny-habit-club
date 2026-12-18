@@ -5,7 +5,7 @@ feature: group-chat
 kind: story
 covers: []
 touches: ["US-10.1 ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)"]
-status: todo
+status: in-progress
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ

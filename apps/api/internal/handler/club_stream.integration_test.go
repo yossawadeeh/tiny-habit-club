@@ -43,6 +43,9 @@ type streamServer struct {
 	srv   *httptest.Server
 	db    *gorm.DB
 	users repository.UserRepository
+	// The club WebSocket (task 039) runs on the same server and buses.
+	socketHub *events.ClubSocketHub
+	sockets   usecase.ClubSocketUsecase
 }
 
 // newStreamServer is the full HTTP stack with the club stream. The server has
@@ -55,6 +58,7 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 		t.Fatal(err)
 	}
 	cfg.SSEHeartbeat = heartbeat
+	cfg.WSHeartbeat = heartbeat
 	if err := database.Migrate(cfg, "up"); err != nil {
 		t.Fatal(err)
 	}
@@ -96,11 +100,18 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	routers.RegisterClubStreamRoutes(r, handler.NewClubStreamHandler(usecase.NewClubStreamUsecase(cfg, clubs, streamLog, hub, auth, clock, zap.NewNop()), clock), requireAuth)
 	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
 		repository.NewMembershipRepository(db), repository.NewActivityRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
+	socketHub := events.NewClubSocketHub(revocations, access)
+	sockets := usecase.NewClubSocketUsecase(cfg, clubs, socketHub, auth, clock, zap.NewNop())
+	routers.RegisterClubSocketRoutes(r, handler.NewClubSocketHandler(sockets, cfg), requireAuth)
 	srv := httptest.NewUnstartedServer(r)
 	srv.Config.ReadTimeout = 300 * time.Millisecond
 	srv.Start()
-	t.Cleanup(srv.Close)
-	return &streamServer{srv: srv, db: db.Gorm(), users: users}
+	// Sockets are hijacked: the server's Close doesn't end them.
+	t.Cleanup(func() {
+		sockets.Shutdown(context.Background())
+		srv.Close()
+	})
+	return &streamServer{srv: srv, db: db.Gorm(), users: users, socketHub: socketHub, sockets: sockets}
 }
 
 // signUpAs registers a user with a known email.

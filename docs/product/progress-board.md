@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 8 | 4 | 2 |
-| User Story | 20 | 2 | 2 |
-| Task | 44 | 0 | 9 |
+| Feature | 8 | 5 | 1 |
+| User Story | 20 | 3 | 1 |
+| Task | 44 | 1 | 8 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -61,9 +61,9 @@
 - ✅ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — done
 - ✅ [053](../../tasks/053-club-stream-resync-cancel-inflight.md) หน้า Club ยกเลิกการโหลดที่ค้างก่อนโหลดใหม่เมื่อ Stream resync (ไม่พลาดการเปลี่ยนแปลงตอนเปิดหน้า) — done
 
-## F10 · Group Chat (WebSocket) — ⬜ todo
+## F10 · Group Chat (WebSocket) — 🟡 in progress
 
-- ⬜ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — todo · [039](../../tasks/039-group-chat-ws-connection.md) todo, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
+- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md) in-progress, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
 
 ## F11 · Online Presence (WebSocket) — ⬜ todo
 

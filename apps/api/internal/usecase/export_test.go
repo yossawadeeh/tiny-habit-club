@@ -30,3 +30,11 @@ func SetCleanupTiming(uc StorageCleanupUsecase, timeout, poll time.Duration) {
 func SetStreamTicker(uc ClubStreamUsecase, f func(time.Duration) (<-chan time.Time, func())) {
 	uc.(*clubStreamUsecase).newTicker = f
 }
+
+// SetSocketTiming replaces the ping ticker and the pong timer so tests drive
+// the heartbeat by hand.
+func SetSocketTiming(uc ClubSocketUsecase, ticker func(time.Duration) (<-chan time.Time, func()),
+	after func(time.Duration) <-chan time.Time) {
+	u := uc.(*clubSocketUsecase)
+	u.newTicker, u.after = ticker, after
+}
