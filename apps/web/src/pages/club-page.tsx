@@ -23,6 +23,7 @@ import { ClubToday, progressKeys } from "@/features/progress";
 import { MobileTabs, type MobileTab } from "@/components/mobile-tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ReconnectBanner } from "@/components/reconnect-banner";
+import { useClubPresenceSync } from "@/hooks/use-club-presence";
 import { useClubSocket } from "@/hooks/use-club-socket";
 import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
 import { useServerToday } from "@/hooks/use-server-today";
@@ -46,7 +47,8 @@ const TABS: MobileTab<ClubTab>[] = [
 /**
  * Club page (Look D club.dc.html). Live updates come over the club's SSE
  * stream (F9): events only invalidate queries, the data comes from the API.
- * The club's WebSocket (task 039) stays open alongside for chat and presence.
+ * The club's WebSocket (task 039) stays open alongside for chat (040) and
+ * presence (042: dots, "ออนไลน์ X คน", last seen).
  * Losing access while the page is open (left in another tab, removed, club
  * deleted) shows a dialog that leads Home (task 049), whichever of the two
  * hears it first. The activity feed
@@ -143,6 +145,8 @@ export function ClubPage() {
   // Ends for the same reasons as the stream, so the same handling applies.
   // The reconnect banner follows the stream only: chat shows its own state (task 040).
   useClubSocket(clubId, { onEnd: onStreamEnd });
+  // Who is online (task 042): the today card and the goal box read it.
+  useClubPresenceSync(clubId);
   const closeDialogs = useCallback(() => {
     setCancelling(null);
     setEditing(null);

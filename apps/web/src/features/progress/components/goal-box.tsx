@@ -1,15 +1,20 @@
 import { Avatar } from "@/components/avatar";
 import { Bump } from "@/components/bump";
+import type { ClubPresence } from "@/hooks/use-club-presence";
+import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import type { PeriodProgress } from "@/types/progress";
 import type { ClubProgress, MemberSummary } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
+import { PresenceLabel } from "./presence-label";
 
 export interface GoalBoxProps {
   progress: ClubProgress;
   /** A friend's row opens their calendar ([C #34]); my own calendar is on the page. */
   onOpenMember?: (member: MemberSummary, progress: PeriodProgress) => void;
+  /** Who is online (task 042): a dot and "🟢 ออนไลน์" / "ออนไลน์ล่าสุด …" by each name. */
+  presence?: ClubPresence;
 }
 
 function barColor(p: PeriodProgress): string {
@@ -21,9 +26,11 @@ function barColor(p: PeriodProgress): string {
 /**
  * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D club.dc.html): the goal, how many
  * reached it, then one row per member, most check-ins missing first
- * ([C #33]). Scrolls inside the box for 30 members (AC5).
+ * ([C #33]). Scrolls inside the box for 30 members (AC5). Each name says
+ * whether they are online or when they last were (US-11.1 AC2, AC5).
  */
-export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
+export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
+  const now = useNow();
   const { goal } = progress;
   const period = thisPeriod(goal.type);
   const notStarted = progress.members.filter((m) => m.progress.badge === "not_started").length;
@@ -62,12 +69,21 @@ export function GoalBox({ progress, onOpenMember }: GoalBoxProps) {
       >
         {progress.members.map(({ member, progress: p }) => {
           const badge = p.badge ? BADGES[p.badge] : null;
+          const seen = presence?.members.get(member.id);
           const row = (
             <>
-              <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+              <Avatar
+                name={member.displayName}
+                src={member.avatarUrl}
+                size="sm"
+                online={seen?.online === true}
+              />
               <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
                 <span className="flex items-baseline justify-between gap-1.5">
-                  <span className="truncate text-sm font-bold">{memberName(member)}</span>
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="truncate text-sm font-bold">{memberName(member)}</span>
+                    {seen ? <PresenceLabel presence={seen} now={now} /> : null}
+                  </span>
                   <span className="text-[13px] font-extrabold whitespace-nowrap">
                     {badge ? (
                       <>

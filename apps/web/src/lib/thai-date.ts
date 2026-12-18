@@ -136,3 +136,16 @@ export function formatRelativeThai(date: Date, now: Date): string {
   if (elapsed < DAY_MS) return `${String(Math.floor(elapsed / HOUR_MS))} ชั่วโมงที่แล้ว`;
   return formatThaiDate(date);
 }
+
+/**
+ * When a member was last online (US-11.1 AC5), after "ออนไลน์ล่าสุด":
+ * "เมื่อสักครู่" under a minute, "15 นาทีที่แล้ว", "2 ชั่วโมงที่แล้ว",
+ * "3 วันที่แล้ว" up to 7 days, then the date ("พ. 18 พ.ย. 2569", PRD 7.3) in
+ * Bangkok time. Unlike formatRelativeThai it keeps counting days for a week.
+ */
+export function formatLastSeenThai(date: Date, now: Date): string {
+  const elapsed = now.getTime() - date.getTime();
+  if (elapsed > 7 * DAY_MS) return formatThaiDate(date);
+  if (elapsed >= DAY_MS) return `${String(Math.floor(elapsed / DAY_MS))} วันที่แล้ว`;
+  return formatRelativeThai(date, now);
+}

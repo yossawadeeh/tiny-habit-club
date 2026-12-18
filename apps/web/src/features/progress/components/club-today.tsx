@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
+import { useClubPresence } from "@/hooks/use-club-presence";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import type { PeriodProgress } from "@/types/progress";
@@ -42,6 +43,7 @@ export function ClubToday({
   openToday,
 }: ClubTodayProps) {
   const progress = useClubProgress(clubId);
+  const presence = useClubPresence(clubId);
   const [friend, setFriend] = useState<{ member: MemberSummary; progress: PeriodProgress } | null>(
     null,
   );
@@ -71,9 +73,10 @@ export function ClubToday({
   const me = progress.data.members.find((m) => m.member.isMe);
   return (
     <div className={GRID}>
-      <TodayCard clubId={clubId} emoji={emoji} progress={progress.data} />
+      <TodayCard clubId={clubId} emoji={emoji} progress={progress.data} presence={presence} />
       <GoalBox
         progress={progress.data}
+        presence={presence}
         onOpenMember={(member, p) => {
           setFriend({ member, progress: p });
         }}

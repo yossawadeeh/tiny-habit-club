@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appDayOf,
+  formatLastSeenThai,
   formatRelativeThai,
   formatThaiDate,
   formatThaiMonth,
@@ -82,5 +83,38 @@ describe("appDayOf", () => {
   it("is the Bangkok calendar day, not the device's", () => {
     expect(appDayOf(new Date("2026-11-24T17:30:00Z"))).toBe("2026-11-25");
     expect(appDayOf(new Date("2026-11-24T16:59:00Z"))).toBe("2026-11-24");
+  });
+});
+
+describe("formatLastSeenThai (US-11.1 AC5: ออนไลน์ล่าสุด …)", () => {
+  const now = new Date("2026-11-25T20:00:00+07:00");
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const MIN = 60_000;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+
+  it("reads เมื่อสักครู่ under a minute, and for a time slightly ahead (clock skew)", () => {
+    expect(formatLastSeenThai(ago(59_000), now)).toBe("เมื่อสักครู่");
+    expect(formatLastSeenThai(ago(-5_000), now)).toBe("เมื่อสักครู่");
+  });
+
+  it("counts whole minutes, then hours", () => {
+    expect(formatLastSeenThai(ago(MIN), now)).toBe("1 นาทีที่แล้ว");
+    expect(formatLastSeenThai(ago(15 * MIN + 30_000), now)).toBe("15 นาทีที่แล้ว");
+    expect(formatLastSeenThai(ago(HOUR - 1), now)).toBe("59 นาทีที่แล้ว");
+    expect(formatLastSeenThai(ago(HOUR), now)).toBe("1 ชั่วโมงที่แล้ว");
+    expect(formatLastSeenThai(ago(2 * HOUR + 59 * MIN), now)).toBe("2 ชั่วโมงที่แล้ว");
+  });
+
+  it("counts days up to 7, unlike Activity which turns to a date after 24 hours", () => {
+    expect(formatLastSeenThai(ago(DAY - 1), now)).toBe("23 ชั่วโมงที่แล้ว");
+    expect(formatLastSeenThai(ago(DAY), now)).toBe("1 วันที่แล้ว");
+    expect(formatLastSeenThai(ago(7 * DAY), now)).toBe("7 วันที่แล้ว");
+  });
+
+  it("shows the date (PRD 7.3) from more than 7 days, in Bangkok time", () => {
+    expect(formatLastSeenThai(ago(7 * DAY + 1), now)).toBe("พ. 18 พ.ย. 2569");
+    // 17 Nov 20:30 UTC is already 18 Nov 03:30 in Bangkok.
+    expect(formatLastSeenThai(new Date("2026-11-17T20:30:00Z"), now)).toBe("พ. 18 พ.ย. 2569");
   });
 });
