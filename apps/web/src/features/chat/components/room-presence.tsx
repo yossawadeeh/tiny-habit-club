@@ -21,11 +21,7 @@ export function RoomPresence({ clubId, members }: RoomPresenceProps) {
   );
   if (text === null) return null;
   return (
-    <span
-      data-testid="chat-presence"
-      role="status"
-      className="min-w-0 truncate text-[13px] text-muted"
-    >
+    <span data-testid="chat-presence" role="status" className="min-w-0 truncate text-sm text-muted">
       <span aria-hidden="true">🟢 </span>
       {text}
     </span>

@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 11 | 3 | 0 |
-| User Story | 22 | 2 | 0 |
-| Task | 54 | 0 | 2 |
+| Feature | 13 | 1 | 0 |
+| User Story | 24 | 0 | 0 |
+| Task | 54 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -20,10 +20,10 @@
 
 - ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](../../tasks/007-profile-name-avatar.md)
 
-## F3 · Club (= Habit) — 🟡 in progress
+## F3 · Club (= Habit) — ✅ done
 
 - ✅ **US-3.1** ในฐานะผู้ใช้ ฉันต้องการสร้าง Club สำหรับ Habit ที่อยากทำ — done · [008](../../tasks/008-club-create-home.md)
-- 🟡 **US-3.2** ในฐานะ Owner ฉันต้องการแก้ไขข้อมูล Club — in progress · [009](../../tasks/009-club-edit-pending-goal.md) · ⚠️ ขาดรายการ Activity ตอนแก้ Club (รอ F9)
+- ✅ **US-3.2** ในฐานะ Owner ฉันต้องการแก้ไขข้อมูล Club — done · [009](../../tasks/009-club-edit-pending-goal.md), [022](../../tasks/022-activity-club-events.md)
 - ✅ **US-3.3** ในฐานะผู้ใช้ ฉันต้องการเห็นรายการ Club ทั้งหมดของฉันพร้อมสถานะวันนี้ (หน้า Home) — done · [008](../../tasks/008-club-create-home.md), [015](../../tasks/015-club-today-and-home-progress.md), [029](../../tasks/029-perf-batch-home-club-summaries.md)
 
 ## F4 · Invite Link — ✅ done
@@ -32,9 +32,9 @@
 - ✅ **US-4.2** ในฐานะ Owner ฉันต้องการรีเซ็ตลิงก์เมื่อลิงก์หลุดไปที่อื่น — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md)
 - ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md)
 
-## F5 · Membership Management — 🟡 in progress
+## F5 · Membership Management — ✅ done
 
-- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [039](../../tasks/039-group-chat-ws-connection.md), [049](../../tasks/049-activity-revoke-access.md) · ⚠️ AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10) · ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049 · AC3 / US-5.2 AC2 / US-5.3 AC3 ส่วน WebSocket: ปิด Connection ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (ส่วน SSE ทำแล้วใน 049) · AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022
+- ✅ **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — done · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [039](../../tasks/039-group-chat-ws-connection.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
@@ -96,4 +96,4 @@
 - ✅ [033](../../tasks/033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — done
 - ✅ [036](../../tasks/036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — done
 - ⬜ [048](../../tasks/048-infra-deploy.md) Deploy Production (Domain, HTTPS, Proxy รองรับ SSE และ WebSocket) — todo
-- ⬜ [050](../../tasks/050-infra-mvp-final-audit.md) ตรวจรวมก่อนปิด MVP (Test ครบ BR/Edge Case, AC ทุกข้อ, จุดตรวจท้ายสัปดาห์) — todo
+- 🟡 [050](../../tasks/050-infra-mvp-final-audit.md) ตรวจรวมก่อนปิด MVP (Test ครบ BR/Edge Case, AC ทุกข้อ, จุดตรวจท้ายสัปดาห์) — review

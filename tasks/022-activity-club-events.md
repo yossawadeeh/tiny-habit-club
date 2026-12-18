@@ -3,7 +3,7 @@ id: 022
 title: Activity สมาชิกเข้า/ออก/ถูกลบ, แก้ข้อมูล Club และเป้าใหม่ที่รอมีผล (อัปเดตสด)
 feature: live-activity
 kind: story
-covers: [US-9.1]
+covers: [US-9.1, US-3.2]
 touches: []
 status: done
 week: 5
