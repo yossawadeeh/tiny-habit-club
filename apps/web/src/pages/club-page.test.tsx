@@ -186,8 +186,48 @@ function fakeStream() {
   };
 }
 
+/** The club's WebSocket (task 039): the latest one the page opened, which the test accepts and speaks through. */
+function fakeSocket() {
+  const sockets: {
+    url: string;
+    onopen: (() => void) | null;
+    onmessage: ((e: { data: string }) => void) | null;
+    onclose: ((e: { code: number }) => void) | null;
+    closed: boolean;
+  }[] = [];
+  class Socket {
+    onopen: (() => void) | null = null;
+    onmessage: ((e: { data: string }) => void) | null = null;
+    onclose: ((e: { code: number }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    closed = false;
+    constructor(readonly url: string) {
+      sockets.push(this);
+    }
+    send() {
+      // The page sends nothing but pings.
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+  vi.stubGlobal("WebSocket", Socket);
+  return {
+    sockets,
+    say: async (m: unknown) => {
+      await waitFor(() => {
+        expect(sockets).toHaveLength(1);
+      });
+      const s = sockets.at(0);
+      s?.onopen?.();
+      s?.onmessage?.({ data: JSON.stringify(m) });
+    },
+  };
+}
+
 beforeEach(() => {
   fakeStream();
+  fakeSocket();
 });
 
 afterEach(() => {
@@ -584,4 +624,38 @@ describe("club page: access lost while it is open (US-5.1 AC3, US-5.3 AC3, E6, t
     expect(screen.getByText("ออกจาก Club แล้ว")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว" })).toBeNull();
   });
+});
+
+describe("club page: the club's WebSocket (task 039)", () => {
+  it("opens one socket for the club and closes it when leaving the page", async () => {
+    fakeApi();
+    const socket = fakeSocket();
+    renderClubPage();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    await waitFor(() => {
+      expect(socket.sockets).toHaveLength(1);
+    });
+    expect(socket.sockets.at(0)?.url).toMatch(/^ws:\/\/[^/]+\/api\/clubs\/c\/ws$/);
+    cleanup();
+    expect(socket.sockets.at(0)?.closed).toBe(true);
+  });
+
+  it.each([
+    ["access.revoked", { reason: "removed" }, "คุณไม่ได้เป็นสมาชิกของ Club นี้แล้ว"],
+    ["club.deleted", {}, "Club นี้ถูกลบแล้ว"],
+  ])(
+    "%s on the socket shows the same dialog as the stream's (RT-W9, E5)",
+    async (type, payload, title) => {
+      fakeApi();
+      const socket = fakeSocket();
+      renderClubPageWithHome();
+      await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+
+      await socket.say({ type, payload });
+
+      const dialog = await screen.findByRole("dialog", { name: title });
+      await userEvent.setup().click(within(dialog).getByRole("button", { name: "ตกลง" }));
+      expect(await screen.findByText("หน้า Home")).toBeTruthy();
+    },
+  );
 });
