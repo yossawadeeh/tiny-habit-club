@@ -15,7 +15,7 @@ export type SocketEndReason = StreamEndReason;
 
 /** The client pings this often (the browser can't see the server's pings, RT-W7). */
 export const SOCKET_PING_MS = 20_000;
-/** Nothing from the server for this long: the connection is dead (RT-W7). */
+/** No reply this long after the last sign of life (a ping unanswered for 10 s): the connection is dead (RT-W7). */
 export const SOCKET_DEAD_MS = 30_000;
 
 /** Messages after which the server closes the socket: access is gone (RT-W9). */
@@ -117,12 +117,15 @@ export function openClubSocket(o: ClubSocketOptions): ClubSocketHandle {
     failures += 1;
   };
 
+  // Armed when a ping goes out, cleared by anything the server sends: a
+  // hidden tab's throttled timers then can't drop a live connection (the
+  // reply arrives as a network event, which isn't throttled).
   const armDead = () => {
     clearTimeout(deadTimer);
     deadTimer = setTimeout(() => {
       drop();
       scheduleReconnect();
-    }, SOCKET_DEAD_MS);
+    }, SOCKET_DEAD_MS - SOCKET_PING_MS);
   };
 
   const send = (m: SocketMessage): boolean => {
@@ -181,14 +184,13 @@ export function openClubSocket(o: ClubSocketOptions): ClubSocketHandle {
       failures = 0;
       refreshed = false;
       o.onStatus("open");
-      armDead();
       pingTimer = setInterval(() => {
         pings += 1;
-        send({ type: "ping", id: `p${String(pings)}` });
+        if (send({ type: "ping", id: `p${String(pings)}` })) armDead();
       }, SOCKET_PING_MS);
     };
     socket.onmessage = (e: MessageEvent) => {
-      armDead();
+      clearTimeout(deadTimer);
       const m = parse(e.data);
       if (!m || m.type === "pong") return;
       const lost = ACCESS_LOST.get(m.type);

@@ -206,7 +206,7 @@ describe("openClubSocket: heartbeat (RT-W7)", () => {
     expect(socket.closedWith).toBeNull();
   });
 
-  it("drops a server silent for 30 s and reconnects", async () => {
+  it("drops a server that doesn't answer a ping within 10 s (30 s after it last spoke) and reconnects", async () => {
     const s = open();
     const socket = latest();
     socket.accept();
