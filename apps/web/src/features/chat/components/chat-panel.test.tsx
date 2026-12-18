@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useClubPresenceSync } from "@/hooks/use-club-presence";
 import { useClubSocket } from "@/hooks/use-club-socket";
 import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
 import type { ChatMessage, ChatPage } from "../api/chat-api";
 import { CHAT_ACK_TIMEOUT_MS } from "../api/use-chat-room";
+import { TYPING_EXPIRE_MS, TYPING_SEND_MS } from "../hooks/use-chat-typing";
 import { ChatPanel } from "./chat-panel";
 
 const ME = "u1";
@@ -399,5 +402,174 @@ describe("chat panel (task 040, US-10.1)", () => {
     expect(screen.getByRole("alert").textContent).toContain("ข้อความยาวเกิน 1,000 ตัวอักษร");
     await user.keyboard("{Backspace}");
     expect((send as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+const MEMBERS = [
+  { id: "u2", displayName: "ต้น" },
+  { id: "u3", displayName: "แฟน" },
+  { id: ME, displayName: "มายด์" },
+];
+
+function TypingHarness({ members = MEMBERS }: { members?: typeof MEMBERS }) {
+  useClubSocket("c");
+  useClubPresenceSync("c");
+  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} members={members} />;
+}
+
+const typingLine = () => document.querySelector("[aria-live='polite']")?.textContent.trim() ?? "";
+const typed = (from: string) => ({ type: "chat.typing", payload: { memberId: from } });
+const ticks = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
+
+async function openTypingRoom(strict = false) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  fakeApi({ "": { items: [], nextBefore: null } });
+  renderWithProviders(
+    strict ? (
+      <StrictMode>
+        <TypingHarness />
+      </StrictMode>
+    ) : (
+      <TypingHarness />
+    ),
+  );
+  socket().open();
+  await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
+}
+
+describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
+  it("shows who is typing under the room and hides it after 5 seconds of silence", async () => {
+    await openTypingRoom();
+    expect(typingLine()).toBe("");
+    socket().say(typed("u2"));
+    expect(typingLine()).toBe("✍️ ต้นกำลังพิมพ์…");
+    ticks(TYPING_EXPIRE_MS - 1);
+    expect(typingLine()).toBe("✍️ ต้นกำลังพิมพ์…");
+    ticks(1);
+    expect(typingLine()).toBe("");
+  });
+
+  it("another typing signal keeps it going for 5 more seconds", async () => {
+    await openTypingRoom();
+    socket().say(typed("u2"));
+    ticks(3_000);
+    socket().say(typed("u2"));
+    ticks(3_000);
+    expect(typingLine()).toBe("✍️ ต้นกำลังพิมพ์…");
+    ticks(2_000);
+    expect(typingLine()).toBe("");
+  });
+
+  it("says how many are typing when more than one is: 2 คนกำลังพิมพ์…", async () => {
+    await openTypingRoom();
+    socket().say(typed("u2"));
+    ticks(2_000);
+    socket().say(typed("u3"));
+    expect(typingLine()).toBe("✍️ 2 คนกำลังพิมพ์…");
+    ticks(3_000); // the first one's 5 s are over
+    expect(typingLine()).toBe("✍️ แฟนกำลังพิมพ์…");
+  });
+
+  it("goes away when that member's message arrives, and only theirs", async () => {
+    await openTypingRoom();
+    socket().say(typed("u2"));
+    socket().say(typed("u3"));
+    socket().say({ type: "chat.message", id: "1", payload: msg(1) }); // from u2
+    expect(typingLine()).toBe("✍️ แฟนกำลังพิมพ์…");
+  });
+
+  it("ignores my own typing, and says มีคนกำลังพิมพ์… when it can't name the typer", async () => {
+    await openTypingRoom();
+    socket().say(typed(ME));
+    expect(typingLine()).toBe("");
+    socket().say(typed("u9"));
+    expect(typingLine()).toBe("✍️ มีคนกำลังพิมพ์…");
+  });
+
+  it("goes away when the member goes offline (presence.offline), not when only another is offline", async () => {
+    await openTypingRoom();
+    socket().say({
+      type: "presence.snapshot",
+      payload: {
+        members: [
+          { memberId: "u2", online: true, lastSeenAt: null },
+          { memberId: "u3", online: true, lastSeenAt: null },
+        ],
+      },
+    });
+    socket().say(typed("u2"));
+    socket().say(typed("u3"));
+    socket().say({
+      type: "presence.offline",
+      payload: { memberId: "u3", lastSeenAt: "2026-11-25T07:00:00+07:00" },
+    });
+    expect(typingLine()).toBe("✍️ ต้นกำลังพิมพ์…");
+  });
+
+  it("clears when the connection drops: nothing about typing is replayed on the next one", async () => {
+    await openTypingRoom();
+    socket().say(typed("u2"));
+    socket().drop();
+    expect(typingLine()).toBe("");
+  });
+
+  it("works the same under StrictMode's double effects", async () => {
+    await openTypingRoom(true);
+    socket().say(typed("u2"));
+    expect(typingLine()).toBe("✍️ ต้นกำลังพิมพ์…");
+    ticks(TYPING_EXPIRE_MS);
+    expect(typingLine()).toBe("");
+  });
+
+  it("clears its timers when the page goes away", async () => {
+    await openTypingRoom();
+    const before = vi.getTimerCount();
+    socket().say(typed("u2"));
+    expect(vi.getTimerCount()).toBeGreaterThan(before);
+    cleanup();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(before);
+  });
+
+  it("sends chat.typing while I type, at most once per interval, never for a blank box", async () => {
+    await openTypingRoom();
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const input = screen.getByLabelText("พิมพ์ข้อความ");
+    await user.type(input, "   ");
+    expect(socket().of("chat.typing")).toEqual([]);
+    await user.type(input, "ก");
+    await user.type(input, "ขค");
+    expect(socket().of("chat.typing")).toEqual([{ type: "chat.typing" }]);
+    ticks(TYPING_SEND_MS - 100);
+    await user.type(input, "ง");
+    expect(socket().of("chat.typing")).toHaveLength(1);
+    ticks(100);
+    await user.type(input, "จ");
+    expect(socket().of("chat.typing")).toHaveLength(2);
+  });
+
+  it("deleting everything sends nothing, and the next message starts a new typing at once", async () => {
+    await openTypingRoom();
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const input = screen.getByLabelText("พิมพ์ข้อความ");
+    await user.type(input, "ก");
+    expect(socket().of("chat.typing")).toHaveLength(1);
+    await user.clear(input);
+    expect(socket().of("chat.typing")).toHaveLength(1);
+    await user.type(input, "ข{Enter}"); // within the interval: not sent again
+    expect(socket().of("chat.typing")).toHaveLength(1);
+    await user.type(input, "ค"); // the message ended the typing: a new one goes at once
+    expect(socket().of("chat.typing")).toHaveLength(2);
+  });
+
+  it("sends no typing while the socket isn't open", async () => {
+    await openTypingRoom();
+    socket().drop();
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    await user.type(screen.getByLabelText("พิมพ์ข้อความ"), "ก");
+    expect(socket().of("chat.typing")).toEqual([]);
   });
 });

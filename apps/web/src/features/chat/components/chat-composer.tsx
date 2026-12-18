@@ -5,8 +5,18 @@ import { CHAT_MAX_CHARS, checkBody } from "../utils/body";
 /** Shows the count from this many characters on. */
 const COUNT_FROM = 900;
 
-/** The message box: Enter or ➤ sends 1–1,000 characters (US-10.1 AC2). */
-export function ChatComposer({ onSend }: { onSend: (body: string) => void }) {
+/**
+ * The message box: Enter or ➤ sends 1–1,000 characters (US-10.1 AC2).
+ * onTyping runs on each change that leaves something in the box (the room
+ * limits how often it tells the others, task 041).
+ */
+export function ChatComposer({
+  onSend,
+  onTyping,
+}: {
+  onSend: (body: string) => void;
+  onTyping?: () => void;
+}) {
   const [text, setText] = useState("");
   const { body, problem } = checkBody(text);
   const count = charCount(body);
@@ -33,6 +43,7 @@ export function ChatComposer({ onSend }: { onSend: (body: string) => void }) {
           aria-describedby={count >= COUNT_FROM ? "chat-count" : undefined}
           onChange={(e) => {
             setText(e.target.value);
+            if (e.target.value.trim() !== "") onTyping?.();
           }}
           className="min-h-12 min-w-0 flex-1 rounded-full border-0 bg-subtle px-4 text-[15px]"
         />

@@ -5,8 +5,10 @@ import { useToast } from "@/components/toast";
 import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
+import { useChatTyping } from "../hooks/use-chat-typing";
 import { ChatComposer } from "./chat-composer";
 import { MyMessage, OtherMessage, PendingMyMessage } from "./chat-message-item";
+import { TypingIndicator } from "./typing-indicator";
 
 export interface ChatPanelProps {
   clubId: string;
@@ -14,6 +16,8 @@ export interface ChatPanelProps {
   inviteLink: string;
   /** Who is looking: my messages are on the right. */
   meId?: string;
+  /** The club's members, to name who is typing (task 041). */
+  members?: readonly { id: string; displayName: string }[];
 }
 
 /** Within this many pixels of the bottom counts as reading the newest. */
@@ -25,10 +29,13 @@ const NEAR_BOTTOM = 80;
  * ones live over the club's socket (AC4); mine show "กำลังส่ง…" until the
  * server confirms them and "ส่งไม่สำเร็จ · ลองใหม่" if it doesn't (AC6).
  * Shows a skeleton while loading, an invitation in an empty room (PRD 6.2)
- * and "กำลังเชื่อมต่อใหม่…" while the socket is away.
+ * and "กำลังเชื่อมต่อใหม่…" while the socket is away. Under the room:
+ * "ต้นกำลังพิมพ์…" while others type, and my own typing goes out as I type
+ * (task 041, AC10).
  */
-export function ChatPanel({ clubId, inviteLink, meId }: ChatPanelProps) {
+export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps) {
   const { history, messages, pending, status, send, retry } = useChatRoom(clubId, meId);
+  const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
   const { data: today } = useServerToday();
   const toast = useToast();
   const list = useRef<HTMLDivElement>(null);
@@ -194,9 +201,12 @@ export function ChatPanel({ clubId, inviteLink, meId }: ChatPanelProps) {
       >
         {body}
       </div>
+      <TypingIndicator names={typing.map((id) => members?.find((m) => m.id === id)?.displayName)} />
       <ChatComposer
+        onTyping={notifyTyping}
         onSend={(text) => {
           atBottom.current = true; // my own message: show it
+          stopTyping();
           send(text);
         }}
       />

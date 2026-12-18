@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "../api/chat-api";
 import { checkBody } from "./body";
 import { chatTime } from "./chat-time";
+import { typingText } from "./typing";
 import { addMessage, allMessages, newestSeq } from "./messages";
 
 const m = (seq: number): ChatMessage => ({
@@ -54,5 +55,15 @@ describe("checkBody (US-10.1 AC2)", () => {
     const atCap = family.repeat(655) + "123456789"; // 664 characters, 16,384 bytes
     expect(checkBody(atCap).problem).toBeNull();
     expect(checkBody(atCap + "1").problem).toBe("too-long");
+  });
+});
+
+describe("typingText (US-10.1 AC10)", () => {
+  it("names one typer, counts several, and says nothing for none", () => {
+    expect(typingText([])).toBeNull();
+    expect(typingText(["ต้น"])).toBe("ต้นกำลังพิมพ์…");
+    expect(typingText([undefined])).toBe("มีคนกำลังพิมพ์…");
+    expect(typingText(["ต้น", "แฟน"])).toBe("2 คนกำลังพิมพ์…");
+    expect(typingText(["ต้น", undefined, "แฟน"])).toBe("3 คนกำลังพิมพ์…");
   });
 });
