@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "../api/chat-api";
 import { checkBody } from "./body";
 import { chatTime } from "./chat-time";
+import { presenceText } from "./presence";
 import { typingText } from "./typing";
 import { addMessage, allMessages, newestSeq } from "./messages";
 
@@ -65,5 +66,20 @@ describe("typingText (US-10.1 AC10)", () => {
     expect(typingText([undefined])).toBe("มีคนกำลังพิมพ์…");
     expect(typingText(["ต้น", "แฟน"])).toBe("2 คนกำลังพิมพ์…");
     expect(typingText(["ต้น", undefined, "แฟน"])).toBe("3 คนกำลังพิมพ์…");
+  });
+});
+
+describe("presenceText (US-11.1, Look D club.dc.html)", () => {
+  it("is null when nobody is in the room", () => {
+    expect(presenceText([])).toBeNull();
+  });
+
+  it("names up to 3 people", () => {
+    expect(presenceText(["ต้น"])).toBe("ต้น อยู่ในห้อง");
+    expect(presenceText(["แฟน", "ต้น", "มายด์"])).toBe("แฟน, ต้น, มายด์ อยู่ในห้อง");
+  });
+
+  it("names the first 3 and counts the rest", () => {
+    expect(presenceText(["ก", "ข", "ค", "ง", "จ"])).toBe("ก, ข, ค และอีก 2 คน อยู่ในห้อง");
   });
 });

@@ -454,16 +454,16 @@ const ticks = (ms: number) => {
   });
 };
 
-async function openTypingRoom(strict = false) {
+async function openTypingRoom(strict = false, members = MEMBERS) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fakeApi({ "": { items: [], nextBefore: null } });
   renderWithProviders(
     strict ? (
       <StrictMode>
-        <TypingHarness />
+        <TypingHarness members={members} />
       </StrictMode>
     ) : (
-      <TypingHarness />
+      <TypingHarness members={members} />
     ),
   );
   socket().open();
@@ -612,5 +612,52 @@ describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     await user.type(screen.getByLabelText("พิมพ์ข้อความ"), "ก");
     expect(socket().of("chat.typing")).toEqual([]);
+  });
+});
+
+describe("room header presence (task 056, US-11.1)", () => {
+  const header = () => screen.queryByTestId("chat-presence")?.textContent.trim() ?? "";
+  const snapshot = (...online: string[]) => { socket().say({
+      type: "presence.snapshot",
+      payload: {
+        members: online.map((memberId) => ({ memberId, online: true, lastSeenAt: null })),
+      },
+    }); };
+
+  it("shows nothing before anyone is known to be online", async () => {
+    await openTypingRoom();
+    expect(header()).toBe("");
+    snapshot();
+    expect(header()).toBe("");
+  });
+
+  it("names who is online, me included, in the members' order, and follows presence live", async () => {
+    await openTypingRoom();
+    snapshot("u2", ME);
+    expect(header()).toBe("🟢 ต้น, มายด์ อยู่ในห้อง");
+    socket().say({ type: "presence.online", payload: { memberId: "u3" } });
+    expect(header()).toBe("🟢 ต้น, แฟน, มายด์ อยู่ในห้อง");
+    socket().say({
+      type: "presence.offline",
+      payload: { memberId: "u2", lastSeenAt: "2026-11-25T07:00:00+07:00" },
+    });
+    expect(header()).toBe("🟢 แฟน, มายด์ อยู่ในห้อง");
+    socket().say({
+      type: "presence.offline",
+      payload: { memberId: "u3", lastSeenAt: "2026-11-25T07:00:00+07:00" },
+    });
+    socket().say({
+      type: "presence.offline",
+      payload: { memberId: ME, lastSeenAt: "2026-11-25T07:00:00+07:00" },
+    });
+    expect(header()).toBe("");
+  });
+
+  it("counts the rest when more than 3 are online, and ignores people who are not members", async () => {
+    await openTypingRoom(false, [...MEMBERS, { id: "u4", displayName: "บอส" }]);
+    snapshot("u2", "u3", ME, "u4", "u9");
+    expect(header()).toBe("🟢 ต้น, แฟน, มายด์ และอีก 1 คน อยู่ในห้อง");
+    snapshot("u2", "u9");
+    expect(header()).toBe("🟢 ต้น อยู่ในห้อง");
   });
 });
