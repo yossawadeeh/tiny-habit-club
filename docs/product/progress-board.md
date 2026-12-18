@@ -63,7 +63,7 @@
 
 ## F10 · Group Chat (WebSocket) — 🟡 in progress
 
-- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md) in-progress, [041](../../tasks/041-group-chat-typing.md) todo · ⚠️ ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)
+- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md) review, [041](../../tasks/041-group-chat-typing.md) todo · ⚠️ ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)
 
 ## F11 · Online Presence (WebSocket) — ⬜ todo
 

@@ -56,6 +56,20 @@ export function ChatPanel({ clubId, inviteLink, meId }: ChatPanelProps) {
     firstSeen.current = first;
     height.current = el.scrollHeight;
   }, [first, count]);
+  // A hidden panel (the phone's other tabs) has no height to scroll: when it
+  // shows, or resizes, stay at the bottom if that is where the reader was.
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+      height.current = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
 
   // Scrolling near the top loads the older page.
   const sentinel = useRef<HTMLDivElement>(null);

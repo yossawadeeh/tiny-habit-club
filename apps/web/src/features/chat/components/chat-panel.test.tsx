@@ -349,6 +349,17 @@ describe("chat panel (task 040, US-10.1)", () => {
     });
   });
 
+  it("losing access fails what is still on its way (E5)", async () => {
+    fakeApi({ "": { items: [], nextBefore: null } });
+    renderChat();
+    socket().open();
+    await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
+    await userEvent.setup().type(screen.getByLabelText("พิมพ์ข้อความ"), "อยู่ไหม{Enter}");
+    expect(within(list()).getByText("กำลังส่ง…")).toBeTruthy();
+    socket().say({ type: "access.revoked", payload: { reason: "removed" } });
+    expect(within(list()).getByRole("alert").textContent).toContain("ส่งไม่สำเร็จ");
+  });
+
   it("can't send an empty or over-1,000-character message (AC2)", async () => {
     fakeApi({ "": { items: [], nextBefore: null } });
     renderChat();
