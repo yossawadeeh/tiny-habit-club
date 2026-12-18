@@ -30,6 +30,7 @@ func TestAdminPasswordResetEndToEndUS121(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	admin := usecase.NewAdminUsecase(repository.NewUserRepository(db), utils.NewSystemClock())
 	email := "it-reset-" + utils.NewPublicID() + "@x.com"
 	newClient := func() *http.Client { jar, _ := cookiejar.New(nil); return &http.Client{Jar: jar} }

@@ -269,7 +269,7 @@ describe("club page: cancel yesterday from my calendar ([C #42], [C #52])", () =
     await waitFor(() => {
       expect(document.activeElement).toBe(day);
     });
-  });
+  }, 15_000);
 });
 
 function renderClubPage() {

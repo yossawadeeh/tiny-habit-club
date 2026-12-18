@@ -198,6 +198,22 @@ describe("club stream: refused (RT-S7, E12)", () => {
     s.close();
   });
 
+  it("refreshes again on a later 401 when the try after a refresh failed for another reason", async () => {
+    // 401 → refresh ok → the reconnect fails without network → later 401 again
+    // (the new access token expired meanwhile): that is a second refresh, not Login.
+    const server = fakeServer([401, "network-error", 401, 200]);
+    const refreshSession = vi.fn(() => Promise.resolve("ok" as const));
+    const s = open(server, { refreshSession });
+    await flush();
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(server.fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+    expect(s.onEnd).not.toHaveBeenCalled();
+    expect(server.fetch).toHaveBeenCalledTimes(4);
+    s.close();
+  });
+
   it("keeps reconnecting when the refresh itself fails for another reason (offline, 5xx)", async () => {
     const server = fakeServer([401, 200]);
     const refreshSession = vi.fn(() => Promise.resolve("failed" as const));

@@ -21,6 +21,7 @@ func TestHealthRepositoryPingRealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	if err := repository.NewHealthRepository(db).Ping(context.Background()); err != nil {
 		t.Fatalf("ping real Postgres: %v (is docker compose up?)", err)
 	}
@@ -36,6 +37,7 @@ func TestHealthRepositoryPingUnreachableDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	if err := repository.NewHealthRepository(db).Ping(context.Background()); err == nil {
 		t.Fatal("expected ping error for unreachable DB")
 	}

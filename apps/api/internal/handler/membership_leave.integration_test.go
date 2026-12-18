@@ -46,6 +46,7 @@ func newMembershipServer(t *testing.T) (*httptest.Server, *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	st, err := storage.NewS3Storage(cfg)
 	if err != nil {
 		t.Fatal(err)
