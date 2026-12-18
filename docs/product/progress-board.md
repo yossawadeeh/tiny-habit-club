@@ -34,7 +34,7 @@
 
 ## F5 · Membership Management — 🟡 in progress
 
-- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) · ⚠️ AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10) · ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049 · AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022
+- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [039](../../tasks/039-group-chat-ws-connection.md) review, [049](../../tasks/049-activity-revoke-access.md) · ⚠️ AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10) · ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049 · AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022
 - ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
@@ -63,7 +63,7 @@
 
 ## F10 · Group Chat (WebSocket) — 🟡 in progress
 
-- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md) in-progress, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
+- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md) review, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
 
 ## F11 · Online Presence (WebSocket) — ⬜ todo
 

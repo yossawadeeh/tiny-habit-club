@@ -48,7 +48,7 @@ MVP รันบน Server เดียว (PRD Section 7 Scale) จึงยั
 
 5. **Heartbeat สองทาง (RT-W7):**
    - **Server → Client:** WebSocket ping ทุก 20 วินาที ถ้าไม่ได้ pong ภายใน 10 วินาที (รวมไม่เกิน 30 วินาทีหลังสัญญาณสุดท้าย) จะตัดทิ้งโดยไม่ทำ close handshake ตั้งได้ด้วย `WS_HEARTBEAT` (Test ใช้ค่าสั้น และ unit test ใช้ ticker/timer ปลอม)
-   - **Client → Server:** Browser มองไม่เห็น ping ของ Server ตัวเชื่อมจึงส่ง `{"type":"ping"}` ทุก 20 วินาที และถ้าไม่ได้รับอะไรจาก Server เลย 30 วินาที จะตัดแล้วต่อใหม่
+   - **Client → Server:** Browser มองไม่เห็น ping ของ Server ตัวเชื่อมจึงส่ง `{"type":"ping"}` ทุก 20 วินาที ถ้าไม่ได้รับอะไรจาก Server ภายใน 10 วินาทีหลังส่ง ping (รวมไม่เกิน 30 วินาทีหลังสัญญาณสุดท้าย) จะตัดแล้วต่อใหม่ ตัวจับเวลาเริ่มตอนส่ง ping ไม่ใช่นับจากข้อความล่าสุด เพราะแท็บที่ถูกซ่อนจะถูก Browser หน่วง timer จนอาจตัด Connection ที่ยังดีอยู่
    - **ทุก Heartbeat ตรวจ Session และสมาชิกซ้ำ** เพราะ CLI รีเซ็ตรหัสของ 043 รันคนละโปรเซส จึง publish `SessionsRevoked` ไม่ได้ และ access token หมดอายุใน 15 นาที
 
 6. **Close code:** 44xx เลียนแบบ HTTP status ของการปฏิเสธแบบเดียวกันก่อน Upgrade
