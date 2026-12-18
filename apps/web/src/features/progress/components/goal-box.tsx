@@ -80,7 +80,8 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
               />
               <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
                 <span className="flex items-baseline justify-between gap-1.5">
-                  <span className="flex min-w-0 items-baseline gap-1.5">
+                  {/* The label wraps under the name when a phone has no room for both. */}
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                     <span className="truncate text-sm font-bold">{memberName(member)}</span>
                     {seen ? <PresenceLabel presence={seen} now={now} /> : null}
                   </span>

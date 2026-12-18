@@ -68,7 +68,7 @@
 
 ## F11 · Online Presence (WebSocket) — 🟡 in progress
 
-- 🟡 **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — in progress · [042](../../tasks/042-online-presence.md) in-progress
+- 🟡 **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — in progress · [042](../../tasks/042-online-presence.md) review
 
 ## F12 · Admin Password Reset — ✅ done
 

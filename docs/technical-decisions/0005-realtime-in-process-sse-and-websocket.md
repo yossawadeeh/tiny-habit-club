@@ -104,3 +104,24 @@ MVP รันบน Server เดียว (PRD Section 7 Scale) จึงยั
 4. **Resume (RT-W6, E8):** Connection ไม่ส่ง Chat จนกว่าจะได้ `chat.resume` แล้วส่งข้อความหลัง `afterSeq` จาก DB ตามลำดับ ต่อด้วยข้อความสด แต่ละ Connection จำ `lastSent` ข้อความสดที่ `seq` ≤ `lastSent` ถูกข้าม ถ้ามีช่องว่าง (publish ของคนละ commit มาสลับกัน หรือ buffer 64 ข้อความต่อ Connection เต็มแล้วได้สัญญาณ `ChatGap`) จะอ่านส่วนที่ขาดจาก DB ก่อน เพราะข้อความก่อนหน้าต้อง commit ก่อนเสมอ (lock) ผู้ส่งที่ช้าจึงไม่ทำให้คนส่งรอ อ่าน DB ไม่สำเร็จปิดด้วย 1011 แล้ว Client resume ใหม่
 5. **Web:** โหลดประวัติก่อน แล้วทุกครั้งที่ Connection เปิดใหม่ส่ง `chat.resume` ด้วย seq ล่าสุดที่ได้รับตามลำดับ (ประวัติ + `chat.message`; ack ไม่นับ เพราะข้อความก่อนหน้าอาจยังมาไม่ถึง) ข้อความของฉันแสดง "กำลังส่ง…" จนได้ ack ถ้า Socket ไม่เปิด, ได้ `error`, ไม่มี ack ใน 10 วินาที หรือ Connection ที่ส่งไปหลุด จะเป็น "ส่งไม่สำเร็จ · ลองใหม่" ซึ่งส่งซ้ำด้วย id เดิม ข้อความที่ Server บันทึกไปแล้วจะกลับมาทาง resume และเลิกแสดงว่าไม่สำเร็จ ข้อความที่ยังไม่ได้ส่งเก็บใน `sessionStorage` เพื่อไม่ให้หายเมื่อ Session หมดแล้วต้องไปหน้า Login (E7)
 6. **ขนาด:** อ่านข้อความจาก Client ได้ไม่เกิน 64 KB ต่อข้อความ (เดิม 16 KB) เพราะ 1,000 grapheme ที่เป็นภาษาไทยมีวรรณยุกต์หรือ Emoji หลายตัวรวมกันอาจเกิน 16 KB ข้อความที่ยาวกว่านั้นทำให้ Connection ปิด (1009) ตัวข้อความจึงจำกัด 16 KB (UTF-8) ทั้ง API และ Web ให้ `chat.send` ไม่ถึง 64 KB เสมอ
+
+## ส่วนเพิ่ม: Presence บน WebSocket (Task 042, พ. 18 ธ.ค. 2569)
+
+เพิ่มต่อท้ายตามข้อ 4 เช่นเดียวกับ Chat ไม่ได้เปลี่ยนการตัดสินใจข้างบน
+
+1. **นับตามผู้ใช้ (RT-W8, E17):** `ClubSocketHub` นับ Connection ต่อ (club, user) ใต้ lock เดียวกับที่ใช้ Subscribe/ปิด ออนไลน์เมื่อมีอย่างน้อย 1 (`shared/events/club_presence.go`) ทุกการเปลี่ยนสถานะได้ `Version` เรียงต่อ Club แล้วส่งเข้าคิวของทุก Connection ของ Club แบบไม่รอ (buffer 64 ถ้าเต็มได้สัญญาณ `PresenceGap` แล้วส่ง snapshot ใหม่)
+2. **ช่วงผ่อน 10 วินาที (`PresenceGrace`):** Connection สุดท้ายปิดแบบปกติ (ปิดแท็บ, Refresh, 4401 ทุก ~15 นาทีเพราะ access token หมดอายุ, Logout) ยังนับว่าออนไลน์อีก 10 วินาที ต่อกลับมาทันก็ไม่มีอะไรเปลี่ยน (ไม่มีจุดกะพริบ และ Last seen ไม่ขยับ) ถ้าไม่กลับมาจึงออฟไลน์ โดย Last seen = เวลาที่ Connection สุดท้ายปิด (RT-W13) · **Connection ที่ไม่ตอบ ping** (เงียบมาแล้ว ≤ 30 วินาที) ออฟไลน์ทันทีไม่มีช่วงผ่อน จึงยังอยู่ใน 30 วินาทีตาม RT-W7 / AC3 · timer ฉีดได้ (`SetPresenceTiming`) และเวลาใช้ `utils.Clock`
+3. **สิทธิ์หาย (RT-W9):** ออก, ถูกลบ, Club ถูกลบ หรือ Heartbeat พบว่าไม่ใช่สมาชิก → ลบออกจาก Presence ทันที (ยกเลิกช่วงผ่อนที่ค้างอยู่ด้วย) ส่ง `presence.offline` ที่ `lastSeenAt: null` และ**ไม่บันทึก Last seen** · การเขียนยังกรอง `left_at IS NULL` อีกชั้น
+4. **บันทึก Last seen:** คอลัมน์ `club_members.last_seen_at` บนแถวสมาชิกที่ active (ไม่มีตารางใหม่ เข้าร่วมใหม่เริ่มจาก NULL) Hub เรียก callback ใต้ lock ซึ่งแค่เริ่ม goroutine เขียน DB (ไม่มี DB call ใต้ lock ของ Hub) · UPDATE มีเงื่อนไข `last_seen_at < ?` เขียนสลับลำดับได้โดยค่าไม่ถอยหลัง
+5. **Shutdown (ตั้งใจ):** `CloseAll` บันทึก Last seen ของทุกคนที่ยังออนไลน์ = เวลาที่ปิด Server (คนที่อยู่ในช่วงผ่อน = เวลาที่ Connection สุดท้ายปิด) โดยไม่แจ้งใคร (ทุก Connection กำลังปิดด้วย 1001) แล้ว `Shutdown` รอการเขียนจนเสร็จ ถ้า Client ต่อกลับมาหลัง Restart ก็ออนไลน์ใหม่ตามปกติ timer ที่ยิงหลัง `CloseAll` ไม่ทำอะไร
+6. **ข้อความ** (`{type, id, payload}` ตามข้อ 4):
+
+   | type | ทาง | payload |
+   |---|---|---|
+   | `presence.sync` | Client → Server | – ส่งทุกครั้งที่ Connection เปิด (แบบเดียวกับ `chat.resume`: ไม่มีข้อความ Presence ก่อนขอ) |
+   | `presence.snapshot` | Server → Client | `{members: [{memberId, online, lastSeenAt}]}` สมาชิก active ทั้งหมดจาก DB, ออนไลน์ตาม Hub, Last seen = ค่าที่ใหม่กว่าระหว่าง Hub กับ DB (การเขียนอาจยังไม่เสร็จ) |
+   | `presence.online` | Server → Client | `{memberId}` |
+   | `presence.offline` | Server → Client | `{memberId, lastSeenAt}` · `lastSeenAt: null` = ไม่ได้เป็นสมาชิกแล้ว ให้ตัดออก |
+
+   **ลำดับ:** Connection Subscribe ก่อน (ตอน `Open`) แล้วจึงถ่าย snapshot ซึ่งบันทึก `Version` ไว้ การเปลี่ยนที่ `Version` ≤ ของ snapshot ถูกข้าม จึงไม่พลาดและไม่ซ้ำ (หลักเดียวกับ resume ของ Chat) · อ่าน DB ไม่ได้ปิดด้วย 1011
+7. **Web:** `src/hooks/use-club-presence.ts` (`useClubPresenceSync` บนหน้า Club ส่ง `presence.sync` ทุก Connection ใหม่, `useClubPresence` ให้ Feature อ่าน) ระหว่างต่อใหม่คงสถานะเดิมไว้จน snapshot ใหม่มา

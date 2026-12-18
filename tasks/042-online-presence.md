@@ -5,7 +5,7 @@ feature: online-presence
 kind: story
 covers: [US-11.1]
 touches: []
-status: in-progress
+status: review
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
@@ -20,22 +20,22 @@ prd: [US-11.1, RT-W7, RT-W8, RT-W9, RT-W13, E17]
 
 ## Scope
 
-- [ ] Presence นับตามผู้ใช้ ไม่ใช่ Connection (RT-W8): ออนไลน์เมื่อมี Connection ของ Club อย่างน้อย 1 (AC1, AC4, E17)
-- [ ] ออฟไลน์เมื่อ Connection สุดท้ายปิด หรือ Heartbeat ขาดเกิน 30 วินาที (AC3, RT-W7) · ตัดสิทธิ์แล้วหายจากรายชื่อ (RT-W9)
-- [ ] DB / Migration: เก็บ `last_seen_at` ต่อ (club, user) เมื่อ Connection สุดท้ายปิด แล้วส่งพร้อมสถานะออฟไลน์ (RT-W13)
-- [ ] WS: snapshot ตอนเชื่อมต่อ + `presence.online` / `presence.offline {lastSeenAt}`
-- [ ] UI ตาม Mockup: จุดเขียวที่รูปสมาชิก, "ออนไลน์ X คน", Last seen แบบสัมพัทธ์ เกิน 7 วันเป็นวันที่ตาม 7.3 (AC5)
+- [x] Presence นับตามผู้ใช้ ไม่ใช่ Connection (RT-W8): ออนไลน์เมื่อมี Connection ของ Club อย่างน้อย 1 (AC1, AC4, E17)
+- [x] ออฟไลน์เมื่อ Connection สุดท้ายปิด หรือ Heartbeat ขาดเกิน 30 วินาที (AC3, RT-W7) · ตัดสิทธิ์แล้วหายจากรายชื่อ (RT-W9)
+- [x] DB / Migration: เก็บ `last_seen_at` ต่อ (club, user) เมื่อ Connection สุดท้ายปิด แล้วส่งพร้อมสถานะออฟไลน์ (RT-W13)
+- [x] WS: snapshot ตอนเชื่อมต่อ + `presence.online` / `presence.offline {lastSeenAt}`
+- [x] UI ตาม Mockup: จุดเขียวที่รูปสมาชิก, "ออนไลน์ X คน", Last seen แบบสัมพัทธ์ เกิน 7 วันเป็นวันที่ตาม 7.3 (AC5)
 
 ## Acceptance Criteria
 
-- [ ] US-11.1 AC1–AC6 · E17 · RT-W8, RT-W13
+- [x] US-11.1 AC1–AC6 · E17 · RT-W8, RT-W13 (AC6: ไม่มีตัวเลือกซ่อน ตามที่ PRD กำหนด)
 
 ## Test ที่ต้องมี (เขียนก่อนโค้ด)
 
-- [ ] Integration: 2 แท็บ ปิด 1 → ยังออนไลน์ · ปิดแท็บสุดท้าย → ออฟไลน์ + `last_seen_at`
-- [ ] Heartbeat ขาด → ออฟไลน์ภายใน 30 วินาที (clock ปลอม)
-- [ ] Web: ข้อความ Last seen (นาที/ชั่วโมง/วัน/เกิน 7 วัน) ใช้เวลา Asia/Bangkok
-- [ ] E2E: A เปิด 2 แท็บ ปิด 1 → B ยังเห็นจุดเขียว
+- [x] Integration: 2 แท็บ ปิด 1 → ยังออนไลน์ · ปิดแท็บสุดท้าย → ออฟไลน์ + `last_seen_at`
+- [x] Heartbeat ขาด → ออฟไลน์ภายใน 30 วินาที (clock ปลอม)
+- [x] Web: ข้อความ Last seen (นาที/ชั่วโมง/วัน/เกิน 7 วัน) ใช้เวลา Asia/Bangkok
+- [x] E2E: A เปิด 2 แท็บ ปิด 1 → B ยังเห็นจุดเขียว
 
 ## นอก Scope
 
@@ -45,3 +45,68 @@ prd: [US-11.1, RT-W7, RT-W8, RT-W9, RT-W13, E17]
 
 - Mockup Last seen ต้องเช็กข้อความ ถ้ารูปแบบเวลาสัมพัทธ์ไม่มีใน 7.3 ให้เลือกแบบที่แนะนำแล้วจดไว้ในลิสต์รอยืนยัน
 - **แผนอนุมัติแล้ว (ผู้ใช้, พ. 18 ธ.ค. 2569):** นับ Connection ต่อ (club, user) ใน Hub · คอลัมน์ `last_seen_at` ในตารางสมาชิก Club (ไม่สร้างตารางใหม่) · snapshot ตอนต่อ + `presence.online/offline` · ข้อความ Last seen ที่เสนอ (รอยืนยัน): "เมื่อสักครู่" (<1 นาที), "N นาทีที่แล้ว", "N ชั่วโมงที่แล้ว", "N วันที่แล้ว", เกิน 7 วันเป็นวันที่ตาม 7.3
+
+### ผลการทำ (พ. 18 ธ.ค. 2569, Branch `feat/online-presence`)
+
+- **API:**
+  - `shared/events/club_presence.go`: `ClubSocketHub` นับ Connection ต่อ (club, user) ใต้ lock เดียวกับ Subscribe/ปิด · ทุกการเปลี่ยนมี `Version` ต่อ Club ส่งเข้าคิว 64 ช่องต่อ Connection (เต็ม → `PresenceGap` → snapshot ใหม่) · ช่วงผ่อน `PresenceGrace` 10 วิ ก่อนประกาศออฟไลน์ (ต่อกลับทันไม่มีอะไรเปลี่ยน) · ไม่ตอบ ping → ออฟไลน์ทันที (`CloseDead`) · ไม่ใช่สมาชิกแล้ว → หายทันที ไม่มี Last seen (`CloseGone`, `MembershipRevoked`, `ClubDeleted`) · `CloseAll` บันทึก Last seen ของคนที่ยังออนไลน์โดยไม่แจ้งใคร
+  - `Subscribe` รับ `memberID` (public id) เพิ่ม · `NewClubSocketHub` รับ `utils.Clock`
+  - Migration `20261218080000_add_club_members_last_seen_at` + `PresenceRepository` (`ActiveMembers`, `SetLastSeen` เฉพาะแถว active และไม่ถอยหลัง)
+  - Socket: `presence.sync` → `presence.snapshot` แล้ว `presence.online` / `presence.offline {lastSeenAt}` (null = ไม่ใช่สมาชิกแล้ว) · Subscribe ก่อน snapshot และข้าม `Version` ≤ snapshot · อ่าน DB ไม่ได้ปิด 1011 · บันทึก Last seen ด้วย goroutine (ไม่มี DB call ใต้ lock ของ Hub) และ `Shutdown` รอจนเสร็จ
+  - ADR 0005 ส่วนเพิ่ม "Presence บน WebSocket"
+- **Web:**
+  - `src/hooks/use-club-presence.ts`: `useClubPresenceSync` (หน้า Club ส่ง `presence.sync` ทุก Connection ใหม่, คงสถานะเดิมระหว่างต่อใหม่) · `useClubPresence` · `onlineCount`
+  - `components/avatar.tsx`: `online` → จุดเขียว + ชื่อสำหรับ Screen reader "ชื่อ (ออนไลน์)"
+  - การ์ด "วันนี้ของ Club": จุดเขียวทั้งกลุ่ม "ทำแล้ว" / "ยังไม่ทำ" และ "🟢 ออนไลน์ X คน" (นับเฉพาะสมาชิกในรายชื่อ) · กล่องเป้า: จุดเขียว + "🟢 ออนไลน์" หรือ "ออนไลน์ล่าสุด …" ข้างชื่อ (ขึ้นบรรทัดใหม่เมื่อจอแคบ)
+  - `lib/thai-date.ts` `formatLastSeenThai`
+- **Test:** hub (2 แท็บ, ช่วงผ่อน, ไม่ตอบ ping, ตัดสิทธิ์, Version, overflow, Shutdown, Club ถูกลบ) · usecase (snapshot จาก DB, 2 แท็บ + Last seen, ไม่ตอบ ping ออฟไลน์ใน 30 วิด้วย clock/timer ปลอม, 4401 แล้วต่อใหม่ในช่วงผ่อน, ถูกลบ, gap, DB ล่ม, Shutdown) · repository integration · handler integration WebSocket จริง (2 แท็บ ปิด 1 ยังออนไลน์ ปิดแท็บสุดท้าย → ออฟไลน์ + `last_seen_at` ใน DB · ถูกลบ → ไม่มี Last seen) · Web (ข้อความ Last seen รวมเกิน 7 วันตามเวลา Bangkok, hook, การ์ด/กล่องเป้า, Avatar) · E2E `e2e/presence.spec.ts`
+
+### การตัดสินใจทางเทคนิค
+
+- **ช่วงผ่อน 10 วิ** ตามคำเตือนของ 039 (4401 ทุก ~15 นาที) · ปิดแท็บสุดท้ายจึงออฟไลน์ใน 10 วิ ส่วน Connection ที่ตายเงียบออฟไลน์ทันทีที่ Heartbeat ตัด (≤ 30 วิ) ไม่บวกช่วงผ่อนซ้ำ จึงยังอยู่ใน AC3
+- **Last seen ของ Connection ที่ตายเงียบ** = เวลาที่ Heartbeat ตัด (ไม่ใช่ pong ล่าสุด) ช้ากว่าจริงไม่เกิน 30 วิ
+- **Snapshot แบบขอ (`presence.sync`)** แทนส่งเองตอนเปิด: เหมือน `chat.resume` ไม่มีข้อความแทรกก่อน Client พร้อม และ Test ของ 039/040 ไม่ต้องแก้
+- **Shutdown บันทึก Last seen = เวลาปิด Server โดยตั้งใจ** (ไม่ broadcast) ถ้าไม่บันทึก คนที่ปิดแท็บระหว่าง Server ล่มจะได้ Last seen เก่าเกินจริง
+- **Last seen นับวันแบบ 24 ชั่วโมง** ("1 วันที่แล้ว" = ผ่านไป ≥ 24 ชม.) ไม่ใช่ตามวันในปฏิทิน · ใช้นาฬิกาเครื่องแค่คำนวณเวลาที่ผ่านไป วันที่ใช้ Asia/Bangkok
+- Web คงสถานะเดิมระหว่าง Socket ต่อใหม่ (ไม่ล้างจุด) แล้วแทนด้วย snapshot ใหม่
+- `banana list`: ไม่มี template ที่เกี่ยวข้อง · ไม่ได้แก้ `internal/engine` / `internal/repo`
+- Test API ส่วน Hub เขียนพร้อมโค้ด จึงทำ mutation check แทน: ตัดการนับหลายแท็บ, ตัดช่วงผ่อน, ให้คนถูกตัดสิทธิ์ได้ Last seen, ตัด `CloseDead` → Test ที่เกี่ยวข้อง fail ทุกกรณี · Web: Test ข้อความ Last seen เขียนก่อนและ fail ก่อน implement
+
+### เบี่ยงจากแผนที่อนุมัติ
+
+- เพิ่มช่วงผ่อน 10 วิ และ `presence.sync` (snapshot แบบขอทันทีที่ต่อ) ตามข้อสังเกตของ 039 · นอกนั้นตามแผน
+
+### frontend-review (self, Branch diff `apps/web`)
+
+- **ครบตาม Scope:** จุดเขียว, "ออนไลน์ X คน", Last seen (นาที/ชั่วโมง/วัน/เกิน 7 วัน), หลายแท็บนับ 1, คนออกหายจากรายการ ทุกข้อมี Test · E2E 10 passed
+- 🔴 ไม่มี
+- 🟡 แก้แล้ว: ข้อความ "ออนไลน์ล่าสุด พ. 18 พ.ย. 2569" ยาวเกินแถวบนจอ 320px → ให้ขึ้นบรรทัดใหม่ใต้ชื่อและตัดด้วย … (`goal-box.tsx`, `presence-label.tsx`)
+- 🟢 follow-up:
+  1. ระหว่าง Socket หลุดนาน (เช่นพับจอ) จุดเขียวเก่ายังค้างจนต่อใหม่ได้ (เลือกแบบนี้เพื่อไม่ให้กะพริบทุก 4401)
+  2. ข้อความ "N นาทีที่แล้ว" อัปเดตทุก 1 นาที (`useNow`) จึงช้าได้ไม่เกิน 1 นาที
+  3. หัว Chat "🟢 แฟน, ต้น, มายด์ อยู่ในห้อง" (Mockup) ยังไม่ทำ เพราะ Chat ไม่มีรายชื่อสมาชิก ต้องส่งชื่อมากับ Presence หรือดึงรายชื่อเพิ่ม → ควรเป็น Task แยก
+  4. M6 จุดออนไลน์กะพริบเบา ๆ ตอนมีคนเข้ามา (Should) ยังไม่ทำ
+- **Edge case:** สิทธิ์ตรวจฝั่ง Server (เฉพาะสมาชิกเปิด Socket ได้, ตรวจซ้ำทุก Heartbeat, คนถูกตัดสิทธิ์หายทันที) · ข้อความผิดรูปถูกข้าม (Test) · ID ที่ไม่อยู่ในรายชื่อไม่ถูกนับ (Test)
+
+### รอคุณยืนยัน
+
+1. **ข้อความ Last seen:** "ออนไลน์ล่าสุด เมื่อสักครู่" (< 1 นาที), "ออนไลน์ล่าสุด N นาทีที่แล้ว", "… N ชั่วโมงที่แล้ว", "… N วันที่แล้ว" (1–7 วัน), เกิน 7 วัน "ออนไลน์ล่าสุด พ. 18 พ.ย. 2569" · ใช้คำ "ออนไลน์ล่าสุด" และ "ชั่วโมง" ตาม PRD AC5 ไม่ใช่ "ล่าสุด 2 ชม.ที่แล้ว" ของ Mockup
+2. **ตำแหน่ง:** "🟢 ออนไลน์ X คน" อยู่บรรทัดหัว "ยังไม่ทำ" ในการ์ด "วันนี้ของ Club" (Mockup วางไว้แถวเดียวกัน) · "🟢 ออนไลน์" / "ออนไลน์ล่าสุด …" อยู่ข้างชื่อในกล่องเป้า · จุดเขียวที่มุมขวาบนของรูปในการ์ดและกล่องเป้า
+3. **นับตัวเองด้วย** ใน "ออนไลน์ X คน" และแถวของฉันแสดง "🟢 ออนไลน์" (ตาม Mockup)
+4. **ไม่เคยเห็นเลย** (ยังไม่เคยเปิดหน้า Club หลังมีฟีเจอร์นี้ หรือเพิ่งเข้าร่วมใหม่) ไม่แสดงอะไรข้างชื่อ
+5. **ปิดแท็บสุดท้ายแล้วรอ 10 วินาทีจึงออฟไลน์** (กันจุดกะพริบตอน Refresh / ต่อใหม่ทุก 15 นาที)
+
+### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_042`)
+
+- `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package (handler 24.7s)
+- Race `-count=3`: `shared/events` PASS · `internal/usecase -run 'Presence|Socket|Shutdown|LastSeen'` PASS · `internal/repository` PASS · `internal/handler -run 'Presence|Socket|Removed|Chat'` PASS (53.7s)
+- `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน
+- `pnpm test:web` 53 files / 437 tests ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+- `pnpm test:e2e:web` (`E2E_API_PORT=18042 E2E_WEB_PORT=15042`) 10 passed (presence 24.9s) · ต้องล้าง `rate_limit_events` ของบัญชี E2E ใน DB ของ lane ก่อนรอบที่ 2 (ชน 10 Club/วัน)
+
+### ลองเองอย่างไร
+
+1. `pnpm migrate:api up` แล้ว `pnpm dev:api` + `pnpm dev:web`
+2. Login 2 บัญชี (คนละ Browser) เปิด Club เดียวกัน → เห็นจุดเขียวของอีกฝ่ายและ "🟢 ออนไลน์ 2 คน"
+3. ฝั่ง A เปิด 2 แท็บ ปิด 1 → B ยังเห็นจุดเขียว · ปิดแท็บสุดท้าย → ราว 10 วินาที B เห็น "ออนไลน์ล่าสุด เมื่อสักครู่"
+4. จุดที่ควรอ่านโค้ด: `apps/api/shared/events/club_presence.go` (นับ/ช่วงผ่อน/Version) และ `apps/api/internal/usecase/club_socket_presence.go` (snapshot + ลำดับ)

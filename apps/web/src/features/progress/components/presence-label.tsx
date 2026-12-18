@@ -13,7 +13,7 @@ export interface PresenceLabelProps {
 export function PresenceLabel({ presence, now }: PresenceLabelProps) {
   if (presence.online) {
     return (
-      <span className="shrink-0 text-[11px] font-bold whitespace-nowrap text-success-ink">
+      <span className="max-w-full truncate text-[11px] font-bold text-success-ink">
         <span aria-hidden="true">🟢 </span>ออนไลน์
       </span>
     );
@@ -21,7 +21,7 @@ export function PresenceLabel({ presence, now }: PresenceLabelProps) {
   if (!presence.lastSeenAt) return null;
   const at = new Date(presence.lastSeenAt);
   return (
-    <span className="shrink-0 text-[11px] whitespace-nowrap text-muted">
+    <span className="max-w-full truncate text-[11px] text-muted">
       ออนไลน์ล่าสุด <time dateTime={presence.lastSeenAt}>{formatLastSeenThai(at, now)}</time>
     </span>
   );
