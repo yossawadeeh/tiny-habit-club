@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 10 | 4 | 0 |
+| Feature | 11 | 3 | 0 |
 | User Story | 22 | 2 | 0 |
-| Task | 52 | 1 | 3 |
+| Task | 53 | 0 | 3 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -74,7 +74,7 @@
 
 - ✅ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — done · [043](../../tasks/043-admin-password-reset.md)
 
-## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
+## UI Polish (UI States, Responsive, Motion, Landing) — ✅ done
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
 - ✅ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — done
@@ -83,7 +83,7 @@
 - ✅ [046](../../tasks/046-ui-polish-motion-must.md) Animation M1–M3 (Check-in สำเร็จ, Activity ใหม่, สถานะวันนี้) และโหมดลดการเคลื่อนไหว — done
 - ✅ [047](../../tasks/047-ui-polish-motion-should.md) Animation M4–M7 (ถึงเป้า, Reaction, Chat/Presence, เมนู/Dialog/Toast) — done
 - ✅ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — done
-- 🟡 [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — review
+- ✅ [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — done
 
 ## Infrastructure — 🟡 in progress
 

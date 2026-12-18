@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
@@ -69,26 +70,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div
-        aria-live="polite"
-        data-toast-region
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 md:bottom-8"
-      >
-        {items.map((t) => (
-          <div
-            key={t.id}
-            role={t.tone === "error" ? "alert" : "status"}
-            className={cn(
-              "rounded-full px-5 py-3 text-sm font-bold shadow-pop",
-              // M7 (PRD 7.1): slides up and fades in, fades out; only fades under reduced motion.
-              t.leaving ? "animate-fade-out" : reduced ? "animate-fade" : "animate-toast-in",
-              t.tone === "error" ? "bg-danger-deep text-white" : "bg-ink-strong text-white",
-            )}
-          >
-            {t.message}
-          </div>
-        ))}
-      </div>
+      {/* Portalled to <body> so an open Dialog (which makes other body children inert) leaves it readable. */}
+      {createPortal(
+        <div
+          aria-live="polite"
+          data-toast-region
+          className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 md:bottom-8"
+        >
+          {items.map((t) => (
+            <div
+              key={t.id}
+              role={t.tone === "error" ? "alert" : "status"}
+              className={cn(
+                "rounded-full px-5 py-3 text-sm font-bold shadow-pop",
+                // M7 (PRD 7.1): slides up and fades in, fades out; only fades under reduced motion.
+                t.leaving ? "animate-fade-out" : reduced ? "animate-fade" : "animate-toast-in",
+                t.tone === "error" ? "bg-danger-deep text-white" : "bg-ink-strong text-white",
+              )}
+            >
+              {t.message}
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
     </ToastContext.Provider>
   );
 }

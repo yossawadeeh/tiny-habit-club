@@ -3,7 +3,7 @@ id: 055
 title: Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง
 feature: ui-polish
 kind: fix
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low
