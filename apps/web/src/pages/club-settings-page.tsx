@@ -9,7 +9,10 @@ export function ClubSettingsPage() {
       {(club) => (
         <>
           <div className="flex flex-col gap-1.5">
-            <Link to={`/clubs/${club.id}`} className="text-[15px] font-bold text-ink no-underline">
+            <Link
+              to={`/clubs/${club.id}`}
+              className="-my-1.5 flex min-h-touch items-center text-[15px] font-bold text-ink no-underline"
+            >
               ‹ {club.emoji} {club.name}
             </Link>
             <h1 className="m-0 text-[28px] font-extrabold tracking-tight md:text-[38px]">

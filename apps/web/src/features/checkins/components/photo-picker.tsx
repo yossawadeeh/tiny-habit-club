@@ -61,7 +61,7 @@ export function PhotoPicker({ photo, onPick, onRetry, onRemove }: PhotoPickerPro
             📷
           </span>
           <span className="font-bold text-ink-strong">เพิ่มรูป</span>
-          <span className="text-[13px] text-muted-strong">ถ่ายหรือเลือกจากอัลบั้ม (ไม่บังคับ)</span>
+          <span className="text-note text-muted-strong">ถ่ายหรือเลือกจากอัลบั้ม (ไม่บังคับ)</span>
         </label>
       )}
       <span className="text-xs text-muted-strong">📍 ระบบลบข้อมูลตำแหน่ง (GPS) ออกจากรูปก่อนแชร์</span>

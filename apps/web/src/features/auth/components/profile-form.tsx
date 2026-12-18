@@ -100,11 +100,11 @@ export function ProfileForm({ user }: ProfileFormProps) {
             }}
           />
           {fileError ? (
-            <span role="alert" className="text-[13px] text-danger-ink">
+            <span role="alert" className="text-note text-danger-ink">
               ⚠️ {fileError}
             </span>
           ) : (
-            <span className="text-[13px] text-muted">JPG, PNG, WebP ไม่เกิน 2 MB</span>
+            <span className="text-note text-muted">JPG, PNG, WebP ไม่เกิน 2 MB</span>
           )}
         </div>
       </div>

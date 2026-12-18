@@ -101,7 +101,7 @@ function ClubInfoSection({ club }: ClubSettingsProps) {
           {...register("description")}
         />
         {errors.description ? (
-          <span className="text-[13px] text-danger-ink">⚠️ {errors.description.message}</span>
+          <span className="text-note text-danger-ink">⚠️ {errors.description.message}</span>
         ) : null}
       </div>
       <Button type="submit" className="self-end" disabled={!isDirty || update.isPending}>
@@ -139,7 +139,7 @@ function ClubGoalSection({ club }: ClubSettingsProps) {
         </div>
       ) : null}
       <GoalPicker type={goal.type} target={goal.target} onChange={setGoal} />
-      <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
+      <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-note leading-normal text-warn-ink">
         <span aria-hidden="true">💡</span>
         <span>
           เป้าใหม่มีผลตั้งแต่รอบถัดไป รอบปัจจุบันยังนับแบบเดิม ถ้าเปลี่ยนประเภทเป้า Streak จะเริ่มนับใหม่ เพื่อนใน Club

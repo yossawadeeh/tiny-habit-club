@@ -423,6 +423,48 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(activityPanel?.getAttribute("role")).toBe("tabpanel");
   });
 
+  it("pins the check-in button on phones, except on the Chat tab where the composer takes the bottom (PRD 7.2)", async () => {
+    fakeApi();
+    renderClubPage();
+    const user = userEvent.setup();
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    const pinned = () => {
+      const wrapper = screen.getByRole("button", { name: /Check-in วันนี้/ }).parentElement;
+      if (!wrapper) throw new Error("no wrapper");
+      return wrapper;
+    };
+    // fixed above the bottom menu below md, back in the header from md up
+    expect(pinned().className).toContain("max-md:fixed");
+    expect(pinned().className).toContain("max-md:bottom-[calc(57px+env(safe-area-inset-bottom))]");
+    expect(pinned().className).not.toContain("max-md:hidden");
+    expect(document.querySelector(".h-24.md\\:hidden")).not.toBeNull();
+    await user.click(screen.getByRole("tab", { name: "💬 Chat" }));
+    expect(pinned().className).toContain("max-md:hidden");
+    await user.click(screen.getByRole("tab", { name: "⚡ Activity" }));
+    expect(pinned().className).not.toContain("max-md:hidden");
+  });
+
+  it("leaves the check-in chip in the header, with no pinned bar or spacer, once I have checked in", async () => {
+    fakeApi({
+      "get /clubs/c": () => ({
+        ...club,
+        myCheckIn: {
+          ...yesterday,
+          id: "ci-25",
+          date: "2026-11-25",
+          createdAt: "2026-11-25T06:58:00+07:00",
+        },
+      }),
+    });
+    renderClubPage();
+    const chip = await screen.findByRole("button", { name: /ทำแล้ว เมื่อ/ });
+    expect(screen.queryByRole("button", { name: /Check-in วันนี้/ })).toBeNull();
+    const wrapper = chip.parentElement;
+    expect(wrapper?.className ?? "").not.toContain("max-md:fixed");
+    expect(wrapper?.className ?? "").not.toContain("max-md:bg-surface");
+    expect(document.querySelector(".h-24.md\\:hidden")).toBeNull();
+  });
+
   it("shows both panels as plain sections from md up, where the tabs are hidden", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(min-width: 48rem)",

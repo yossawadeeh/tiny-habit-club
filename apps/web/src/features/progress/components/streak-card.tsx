@@ -32,10 +32,10 @@ export function StreakCard({ progress }: StreakCardProps) {
       <span className="text-sm text-on-dark-muted">
         ถึงเป้าติดกัน · ยาวสุด {mine.streak.longest} {unit}
       </span>
-      <span className="text-[13px] text-on-dark-muted">{thisPeriod(mine.goalType)}ของฉัน</span>
+      <span className="text-note text-on-dark-muted">{thisPeriod(mine.goalType)}ของฉัน</span>
       <div className="rounded-full bg-ink-raised p-[5px]">
         <div
-          className="min-w-fit rounded-full bg-apricot px-3 py-1.5 text-center text-[13px] font-bold whitespace-nowrap text-ink-strong transition-[width] duration-[600ms] ease-bar"
+          className="min-w-fit rounded-full bg-apricot px-3 py-1.5 text-center text-note font-bold whitespace-nowrap text-ink-strong transition-[width] duration-[600ms] ease-bar"
           style={{ width: `${String(Math.max(progressPercent(mine.count, mine.target), 1))}%` }}
         >
           <Bump value={mine.count}>{mine.count}</Bump> / {mine.target} ครั้ง

@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
+import { NAV_LABEL } from "@/lib/nav-label";
 import { cn } from "@/lib/utils";
 import { useMyClubs } from "../api/use-clubs";
 
@@ -17,11 +18,12 @@ export function ClubNav() {
   }
   if (!clubs.data) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-1.5 px-3 text-[13px] text-muted">
-        <span>โหลดรายการ Club ไม่สำเร็จ</span>
+      <div role="alert" className="flex flex-col items-start gap-1.5 px-3 text-note text-muted">
+        <span className={NAV_LABEL}>โหลดรายการ Club ไม่สำเร็จ</span>
         <Button
           intent="secondary"
           size="sm"
+          className="max-[1199px]:px-1"
           onClick={() => {
             void clubs.refetch();
           }}
@@ -32,7 +34,7 @@ export function ClubNav() {
     );
   }
   if (clubs.data.clubs.length === 0) {
-    return <span className="px-3 text-[13px] text-muted">ยังไม่มี Club</span>;
+    return <span className={cn("px-3 text-note text-muted", NAV_LABEL)}>ยังไม่มี Club</span>;
   }
   return (
     <>
@@ -42,13 +44,13 @@ export function ClubNav() {
           to={`/clubs/${club.id}`}
           className={({ isActive }) =>
             cn(
-              "flex min-h-touch items-center gap-2 truncate rounded-[14px] px-3 py-2.5 text-[15px] text-ink-strong no-underline hover:bg-subtle hover:text-ink-strong",
+              "flex min-h-touch items-center gap-2 truncate rounded-[14px] px-3 py-2.5 text-[15px] text-ink-strong no-underline hover:bg-subtle hover:text-ink-strong max-[1199px]:justify-center max-[1199px]:px-0",
               isActive && "bg-brand-soft font-bold",
             )
           }
         >
           <span aria-hidden="true">{club.emoji}</span>
-          <span className="truncate">{club.name}</span>
+          <span className={cn("truncate", NAV_LABEL)}>{club.name}</span>
         </NavLink>
       ))}
     </>

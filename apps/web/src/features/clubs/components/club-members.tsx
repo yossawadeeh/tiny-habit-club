@@ -61,7 +61,7 @@ export function ClubMembers({ club }: ClubMembersProps) {
                 <span className="truncate text-[15px] font-bold">
                   {m.isMe ? `${m.displayName} (คุณ)` : m.displayName}
                 </span>
-                <span className="text-[13px] text-muted">
+                <span className="text-note text-muted">
                   {m.role === "owner"
                     ? "👑 Owner"
                     : `เข้าร่วม ${formatThaiDate(parseAppDate(m.joinedOn))}`}

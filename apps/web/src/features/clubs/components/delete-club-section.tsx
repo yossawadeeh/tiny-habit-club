@@ -83,7 +83,7 @@ export function DeleteClubSection({ club }: DeleteClubSectionProps) {
           {remove.isPending ? "กำลังลบ…" : "ลบ Club ถาวร"}
         </Button>
       </form>
-      <p className="m-0 flex gap-2 text-[13px] leading-normal text-muted">
+      <p className="m-0 flex gap-2 text-note leading-normal text-muted">
         <span aria-hidden="true">💡</span>
         <span>Owner ออกจาก Club ไม่ได้ ถ้าไม่อยากอยู่ต่อ ให้ลบ Club แทน</span>
       </p>

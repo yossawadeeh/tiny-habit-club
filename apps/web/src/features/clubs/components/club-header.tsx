@@ -37,14 +37,14 @@ export function ClubHeader({ club, greeting, checkIn }: ClubHeaderProps) {
           {club.description ? (
             <p className="m-0 font-bold break-words text-ink-strong italic">“{club.description}”</p>
           ) : null}
-          <div className="flex flex-wrap gap-1.5 text-[13px]">
+          <div className="flex flex-wrap gap-1.5 text-note">
             <span className={chip}>🎯 {goalLabel(club.goal)}</span>
             <span className={chip}>
               👥 {club.memberCount}/{club.maxMembers}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 max-md:ml-auto">
           {checkIn}
           <button
             type="button"

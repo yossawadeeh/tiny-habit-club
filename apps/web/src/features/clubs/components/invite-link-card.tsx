@@ -50,11 +50,11 @@ export function InviteLinkCard({ club }: InviteLinkCardProps) {
           คัดลอก
         </Button>
       </div>
-      <span className="text-[13px] text-muted">👥 สมาชิกทุกคนคัดลอกได้ · ใครมีลิงก์ก็เข้าได้ทันที</span>
+      <span className="text-note text-muted">👥 สมาชิกทุกคนคัดลอกได้ · ใครมีลิงก์ก็เข้าได้ทันที</span>
 
       {club.role === "owner" ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t-[1.5px] border-dashed border-line pt-3">
-          <span className="text-[13px] text-muted">ลิงก์หลุดไปที่อื่น? รีเซ็ตแล้วลิงก์เดิมใช้ไม่ได้ทันที</span>
+          <span className="text-note text-muted">ลิงก์หลุดไปที่อื่น? รีเซ็ตแล้วลิงก์เดิมใช้ไม่ได้ทันที</span>
           {confirming ? (
             <div role="group" aria-label="ยืนยันรีเซ็ตลิงก์" className="flex gap-2">
               <Button

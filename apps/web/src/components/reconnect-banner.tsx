@@ -50,7 +50,7 @@ export function ReconnectBanner({ status }: { status: StreamStatus }) {
     <div
       role="status"
       data-testid="reconnect-banner"
-      className="flex items-center gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-2.5 text-[13px] font-bold text-warn-ink"
+      className="flex items-center gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-2.5 text-note font-bold text-warn-ink"
     >
       {shown === "reconnecting" ? "📡 กำลังเชื่อมต่อใหม่… ข้อมูลอาจไม่ล่าสุด" : "✅ เชื่อมต่อแล้ว"}
     </div>

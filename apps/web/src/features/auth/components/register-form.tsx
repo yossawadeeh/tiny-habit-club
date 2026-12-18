@@ -73,8 +73,8 @@ export function RegisterForm({ onSuccess, submitLabel = "สมัครสม�
           {...register("passwordConfirm")}
         />
       </div>
-      <span className="-mt-2 text-[13px] text-muted">8–72 ตัวอักษร</span>
-      <div className="flex gap-2.5 rounded-input bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
+      <span className="-mt-2 text-note text-muted">8–72 ตัวอักษร</span>
+      <div className="flex gap-2.5 rounded-input bg-warn-soft px-3.5 py-3 text-note leading-normal text-warn-ink">
         <span aria-hidden="true">🔑</span>
         <span>จดรหัสผ่านไว้ให้ดีนะ ตอนนี้ยังรีเซ็ตรหัสผ่านทาง Email ไม่ได้ ถ้าลืม ติดต่อผู้ดูแลระบบได้เลย</span>
       </div>

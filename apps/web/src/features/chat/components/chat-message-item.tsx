@@ -17,7 +17,7 @@ export function OtherMessage({ message, today }: { message: ChatMessage; today?:
         <span className="text-xs text-muted">
           <span className="font-bold text-muted-strong">{sender.displayName}</span>
           {sender.hasLeft ? (
-            <span className="ml-1.5 rounded-full bg-subtle px-2 py-0.5 text-[11px]">
+            <span className="ml-1.5 rounded-full bg-subtle px-2 py-0.5 text-fine">
               ออกจาก Club แล้ว
             </span>
           ) : null}{" "}

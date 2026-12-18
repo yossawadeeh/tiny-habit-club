@@ -65,6 +65,14 @@
   --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
 
   /*
+   * Small text sizes (PRD 7.2: content text is never under 14px on phones).
+   * text-xs, text-note and text-fine are 12 / 13 / 11px from md up; the
+   * phone override is at the end of this file.
+   */
+  --text-note: 0.8125rem;
+  --text-fine: 0.6875rem;
+
+  /*
    * Motion (PRD 7.1, docs/product/mockups/motion.dc.html): ease-out, 150-250ms
    * for small things, the celebration under 1.2s, transform and opacity only
    * (the highlight's background is the one colour). Reduced motion is handled
@@ -143,5 +151,15 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Phones (< md, 768px): the small sizes become 14px (PRD 7.2). */
+@media (max-width: 47.99rem) {
+  :root {
+    --text-xs: 0.875rem;
+    --text-xs--line-height: 1.4286;
+    --text-note: 0.875rem;
+    --text-fine: 0.875rem;
   }
 }

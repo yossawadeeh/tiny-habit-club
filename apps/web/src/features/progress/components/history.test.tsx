@@ -390,6 +390,24 @@ describe("my history calendar", () => {
     expect(await within(calendar).findByRole("heading", { name: "พฤศจิกายน 2569" })).toBeTruthy();
   });
 
+  it("starts a new month at its first day when the phone's sideways scroll was moved (PRD 7.2)", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockImplementation((_c, _m, month) =>
+      Promise.resolve(month === "2026-10" ? october(mind) : november(mind)),
+    );
+    renderWithProviders(<ClubToday clubId="c" />);
+    await screen.findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    const calendar = section("📅 ปฏิทินของฉัน");
+    const scroller = calendar.querySelector("[data-calendar-scroll]");
+    if (!(scroller instanceof HTMLElement)) throw new Error("no scroll box");
+    expect(scroller.className).toContain("max-md:overflow-x-auto");
+    scroller.scrollLeft = 24;
+    expect(scroller.scrollLeft).toBe(24);
+    const user = userEvent.setup();
+    await user.click(within(calendar).getByRole("button", { name: "เดือนก่อน" }));
+    expect(scroller.scrollLeft).toBe(0);
+  });
+
   it("shows a loading state, then an error with a retry", async () => {
     vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
     let fail: (e: unknown) => void = () => undefined;

@@ -5,6 +5,7 @@ export { SET_NEW_PASSWORD_PATH, signedInPath } from "./utils/signed-in-path";
 export { useSession, useLogout, authKeys } from "./api/use-session";
 export type { CurrentUser } from "./api/auth-api";
 export { AccountMenu, AccountMenuItems } from "./components/account-menu";
+export { AccountSheet } from "./components/account-sheet";
 export { LogoutDialog } from "./components/logout-dialog";
 export { ChangePasswordForm } from "./components/change-password-form";
 export { ProfileForm } from "./components/profile-form";

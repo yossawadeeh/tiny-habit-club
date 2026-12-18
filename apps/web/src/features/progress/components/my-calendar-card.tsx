@@ -25,7 +25,7 @@ export function MyCalendarCard({
   return (
     <section
       aria-labelledby="my-calendar-title"
-      className="flex flex-col gap-2.5 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+      className="flex flex-col gap-2.5 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px] md:max-[1199px]:col-span-full"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="my-calendar-title" className="m-0 text-[15px] font-bold">

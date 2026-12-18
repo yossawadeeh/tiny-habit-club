@@ -106,8 +106,11 @@ export function HistoryCalendar({
     // Only a new request opens it, not a refetch: deps are just the request.
   }, [openToday]);
 
+  // The month scrolls sideways on a phone: a new month starts at its first day.
+  const scroller = useRef<HTMLDivElement>(null);
   const go = (n: number) => {
     setSelected(null);
+    if (scroller.current) scroller.current.scrollLeft = 0;
     onMonthChange(addMonths(month, n));
   };
 
@@ -141,57 +144,64 @@ export function HistoryCalendar({
         </button>
       </div>
 
+      {/* On a phone the month scrolls sideways inside this box (PRD 7.2), so a day stays 44px wide. */}
       <div
-        aria-hidden="true"
-        className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-muted"
+        ref={scroller}
+        data-calendar-scroll
+        className="flex flex-col gap-2.5 max-md:overflow-x-auto"
       >
-        {WEEKDAYS.map((w) => (
-          <span key={w}>{w}</span>
-        ))}
-      </div>
-      <ul
-        aria-label={`ปฏิทิน ${formatThaiMonth(month)}`}
-        className="m-0 grid list-none grid-cols-7 gap-1 p-0"
-      >
-        {Array.from({ length: lead }, (_, i) => (
-          <li key={`lead-${String(i)}`} aria-hidden="true" />
-        ))}
-        {days.map((d) => {
-          const label = `${formatThaiDate(parseAppDate(d.date))} ${STATE_LABEL[d.state]}`;
-          const isSelected = d.date === selected;
-          const circle = cn(
-            "flex aspect-square w-full max-w-9 items-center justify-center rounded-full text-[13px]",
-            isSelected
-              ? "border-2 border-brand bg-brand-soft font-extrabold text-brand-deep"
-              : CELL[d.state],
-          );
-          return (
-            <li key={d.date} className="flex justify-center">
-              {d.state === "future" ? (
-                <span className="flex h-11 w-full items-center justify-center">
-                  <span aria-hidden="true" className={circle}>
-                    {dayOfMonth(d.date)}
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-7 gap-x-0 text-center text-fine font-bold text-muted max-md:min-w-[308px] md:gap-x-1"
+        >
+          {WEEKDAYS.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <ul
+          aria-label={`ปฏิทิน ${formatThaiMonth(month)}`}
+          className="m-0 grid list-none grid-cols-7 gap-x-0 gap-y-1 p-0 max-md:min-w-[308px] md:gap-x-1"
+        >
+          {Array.from({ length: lead }, (_, i) => (
+            <li key={`lead-${String(i)}`} aria-hidden="true" />
+          ))}
+          {days.map((d) => {
+            const label = `${formatThaiDate(parseAppDate(d.date))} ${STATE_LABEL[d.state]}`;
+            const isSelected = d.date === selected;
+            const circle = cn(
+              "flex aspect-square w-full max-w-9 items-center justify-center rounded-full text-note",
+              isSelected
+                ? "border-2 border-brand bg-brand-soft font-extrabold text-brand-deep"
+                : CELL[d.state],
+            );
+            return (
+              <li key={d.date} className="flex justify-center">
+                {d.state === "future" ? (
+                  <span className="flex h-11 w-full items-center justify-center">
+                    <span aria-hidden="true" className={circle}>
+                      {dayOfMonth(d.date)}
+                    </span>
+                    <span className="sr-only">{label}</span>
                   </span>
-                  <span className="sr-only">{label}</span>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  data-date={d.date}
-                  aria-label={label}
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    setSelected(isSelected ? null : d.date);
-                  }}
-                  className="flex h-11 w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-ink"
-                >
-                  <span className={circle}>{dayOfMonth(d.date)}</span>
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                ) : (
+                  <button
+                    type="button"
+                    data-date={d.date}
+                    aria-label={label}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setSelected(isSelected ? null : d.date);
+                    }}
+                    className="flex h-11 w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-ink"
+                  >
+                    <span className={circle}>{dayOfMonth(d.date)}</span>
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {chosen?.checkIn && (hasContent(chosen.checkIn) || canCancel || canEdit) ? (
         <DayPopup
@@ -228,7 +238,7 @@ export function HistoryCalendar({
           className="flex flex-wrap items-center gap-2.5 rounded-input border border-line-soft bg-card px-3 py-2.5 shadow-pop"
         >
           <div role="status" className="flex min-w-0 flex-[1_1_140px] flex-col">
-            <b className="text-[13px]">{formatThaiDate(parseAppDate(chosen.date))}</b>
+            <b className="text-note">{formatThaiDate(parseAppDate(chosen.date))}</b>
             <span className="text-xs text-muted-strong">
               {dayDetail(chosen.state, chosen.checkIn, chosen.overGoal)}
             </span>

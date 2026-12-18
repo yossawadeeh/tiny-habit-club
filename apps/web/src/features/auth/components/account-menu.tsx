@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "@/components/avatar";
+import { NAV_LABEL } from "@/lib/nav-label";
+import { cn } from "@/lib/utils";
 import { useSession } from "../api/use-session";
 import { LogoutDialog } from "./logout-dialog";
 
@@ -60,14 +62,14 @@ export function AccountMenu() {
         onClick={() => {
           setOpen((v) => !v);
         }}
-        className="flex min-h-[52px] w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-transparent bg-subtle px-2.5 py-2 text-left aria-expanded:border-ink-strong"
+        className="flex min-h-[52px] w-full items-center gap-2.5 rounded-2xl border-[1.5px] border-transparent bg-subtle px-2.5 py-2 text-left aria-expanded:border-ink-strong max-[1199px]:justify-center max-[1199px]:px-0"
       >
         <Avatar name={user.displayName} src={user.avatarUrl} />
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn("flex min-w-0 flex-1 flex-col", NAV_LABEL)}>
           <b className="truncate text-sm">{user.displayName}</b>
           <span className="truncate text-xs text-muted">{user.email}</span>
         </span>
-        <span aria-hidden="true" className="text-muted">
+        <span aria-hidden="true" className="text-muted max-[1199px]:hidden">
           {open ? "▾" : "▴"}
         </span>
       </button>

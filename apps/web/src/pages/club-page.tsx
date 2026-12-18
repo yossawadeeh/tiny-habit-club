@@ -29,11 +29,20 @@ import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hoo
 import { useServerToday } from "@/hooks/use-server-today";
 import { onSessionExpired } from "@/service/api";
 import type { StreamEndReason } from "@/service/club-stream";
+import { cn } from "@/lib/utils";
 import { formatThaiDate, parseAppDate, thaiWeekdayName } from "@/lib/thai-date";
 import type { CheckIn } from "@/types/check-in";
 
 /** Stream events about members leaving: the today card, goal box and member count change (US-5.1 AC5). */
 const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
+
+/**
+ * On a phone the check-in button is pinned to the bottom, above the bottom
+ * menu (PRD 6.1, 7.2, mobile-club.dc.html); from md up it sits in the header.
+ * Once I have checked in, the small "✅ ทำแล้ว" chip goes back to the header.
+ */
+const PINNED =
+  "max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(57px+env(safe-area-inset-bottom))] max-md:z-30 max-md:bg-surface max-md:px-4 max-md:pt-3.5 max-md:pb-3.5 max-md:shadow-[0_-10px_24px_rgb(30_25_20/0.06)] max-md:*:w-full max-md:*:justify-center";
 
 type ClubTab = "today" | "activity" | "chat";
 
@@ -188,12 +197,20 @@ export function ClubPage() {
             club={club}
             greeting={greeting}
             checkIn={
-              <CheckInControl
-                clubId={club.id}
-                checkIn={club.myCheckIn}
-                onChanged={refresh}
-                onOpen={openTodayPopup}
-              />
+              // Pinned only while there is a check-in to make: the "✅ ทำแล้ว" chip stays in the header.
+              <div
+                className={cn(
+                  club.myCheckIn === null && PINNED,
+                  club.myCheckIn === null && tab === "chat" && "max-md:hidden",
+                )}
+              >
+                <CheckInControl
+                  clubId={club.id}
+                  checkIn={club.myCheckIn}
+                  onChanged={refresh}
+                  onOpen={openTodayPopup}
+                />
+              </div>
             }
           />
           <ReconnectBanner status={streamStatus} />
@@ -230,6 +247,10 @@ export function ClubPage() {
           >
             <ClubChat clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} meId={user?.id} />
           </div>
+          {/* Room for the pinned check-in button, so it never covers the last card. */}
+          {tab === "chat" || club.myCheckIn !== null ? null : (
+            <div aria-hidden="true" className="h-24 md:hidden" />
+          )}
           {cancelling ? (
             <CancelCheckInDialog
               clubId={club.id}

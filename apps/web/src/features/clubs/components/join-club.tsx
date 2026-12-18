@@ -67,7 +67,7 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
         <h1 className="m-0 text-[34px] leading-tight font-extrabold tracking-tight break-words">
           {club.emoji} {club.name}
         </h1>
-        <div className="flex flex-wrap gap-1.5 text-[13px] font-semibold">
+        <div className="flex flex-wrap gap-1.5 text-note font-semibold">
           <span className="rounded-full bg-card px-2.5 py-1">🎯 {goalLabel(club.goal)}</span>
           <span className="rounded-full bg-card px-2.5 py-1">
             👥 {club.memberCount}/{club.maxMembers}
@@ -122,7 +122,7 @@ export function JoinClub({ token, signedIn, autoJoin }: JoinClubProps) {
           >
             มีบัญชีแล้ว — เข้าสู่ระบบ
           </Link>
-          <span className="text-center text-[13px] text-muted">
+          <span className="text-center text-note text-muted">
             เข้าสู่ระบบแล้วจะเข้าร่วม Club ให้อัตโนมัติ
           </span>
         </div>
