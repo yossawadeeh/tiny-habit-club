@@ -113,6 +113,9 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	t.Cleanup(func() {
 		sockets.Shutdown(context.Background())
 		srv.Close()
+		// Each server has its own pool: left open, -count=3 runs out of
+		// Postgres connections ("too many clients").
+		_ = db.Close()
 	})
 	return &streamServer{srv: srv, db: db.Gorm(), users: users, socketHub: socketHub, sockets: sockets, chat: chat}
 }
