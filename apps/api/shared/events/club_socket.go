@@ -42,13 +42,17 @@ type ClubSocketHub struct {
 	grace     time.Duration
 	afterFunc func(time.Duration, func()) (stop func() bool)
 	onOffline []func(LastSeen)
+
+	// Typing (task 041): when each member last sent typing that was passed
+	// on, per club, guarded by mu (club_typing.go).
+	typingAt map[uint]map[uint]time.Time
 }
 
 // NewClubSocketHub returns an empty hub subscribed to revocations and access.
 // clock dates when a member was last seen (task 042).
 func NewClubSocketHub(revocations *SessionRevocations, access *ClubAccess, clock utils.Clock) *ClubSocketHub {
 	h := &ClubSocketHub{clubs: map[uint]map[*ClubSocketSubscription]struct{}{},
-		presence: map[uint]*clubPresence{}, now: clock.Now, grace: PresenceGrace, afterFunc: realAfterFunc}
+		presence: map[uint]*clubPresence{}, typingAt: map[uint]map[uint]time.Time{}, now: clock.Now, grace: PresenceGrace, afterFunc: realAfterFunc}
 	revocations.Subscribe(h.closeSessions)
 	access.OnMembershipRevoked(h.closeMember)
 	access.OnClubDeleted(h.closeClub)
@@ -69,6 +73,7 @@ type ClubSocketSubscription struct {
 	chatGap   chan struct{} // 1 slot: messages were dropped since the last read
 	presence  chan PresenceChange
 	presGap   chan struct{} // 1 slot: presence changes were dropped
+	typing    chan TypingEvent
 	// counted: the member's presence this connection counts in, set by
 	// Present under the hub's lock (nil until then, or after it was let go).
 	counted *memberPresence
@@ -83,7 +88,8 @@ type ClubSocketSubscription struct {
 func (h *ClubSocketHub) Subscribe(clubID, userID uint, memberID, sessionPublicID string) *ClubSocketSubscription {
 	s := &ClubSocketSubscription{hub: h, clubID: clubID, userID: userID, memberID: memberID, sessionID: sessionPublicID,
 		closed: make(chan struct{}), chat: make(chan ChatMessage, chatBuffer), chatGap: make(chan struct{}, 1),
-		presence: make(chan PresenceChange, presenceBuffer), presGap: make(chan struct{}, 1)}
+		presence: make(chan PresenceChange, presenceBuffer), presGap: make(chan struct{}, 1),
+		typing: make(chan TypingEvent, typingBuffer)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -176,6 +182,7 @@ func (h *ClubSocketHub) closeMember(ev MembershipRevoked) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.forget(ev.ClubID, ev.UserID)
+	h.forgetTyping(ev.ClubID, ev.UserID)
 }
 
 func (h *ClubSocketHub) closeClub(ev ClubDeleted) {
@@ -185,6 +192,7 @@ func (h *ClubSocketHub) closeClub(ev ClubDeleted) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.forgetClub(ev.ClubID)
+	delete(h.typingAt, ev.ClubID)
 }
 
 func (h *ClubSocketHub) matching(keep func(*ClubSocketSubscription) bool) []*ClubSocketSubscription {
@@ -247,6 +255,7 @@ func (s *ClubSocketSubscription) closeWith(cause any, how leaving) {
 			delete(h.clubs[s.clubID], s)
 			if len(h.clubs[s.clubID]) == 0 {
 				delete(h.clubs, s.clubID)
+				delete(h.typingAt, s.clubID)
 			}
 			h.disconnected(s, how)
 		}

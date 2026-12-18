@@ -5,7 +5,7 @@ feature: group-chat
 kind: story
 covers: [US-10.1]
 touches: []
-status: todo
+status: in-progress
 week: 4
 estimate: 0.5d
 risk: medium

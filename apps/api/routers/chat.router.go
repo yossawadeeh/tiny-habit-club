@@ -20,7 +20,7 @@ func RegisterChatRoutes(r *engine.Engine, h *handler.ChatHandler, requireAuth mi
 			"(the first message). The cursor is a seq, so messages sent while scrolling never repeat or skip "+
 			"one. A bad cursor is CHAT_CURSOR_INVALID. Each message shows its sender as they are now: name, "+
 			"picture (AC3, E11) and hasLeft for someone no longer in the club (AC11). Messages are sent and "+
-			"received live on the club's WebSocket (chat.send, chat.ack, chat.resume, chat.message; see "+
+			"received live on the club's WebSocket (chat.send, chat.ack, chat.resume, chat.message, chat.typing; see "+
 			"ClubSocketMessage): this page's last seq is where chat.resume starts (RT-W6)."),
 		body[requestForm.ChatHistoryQuery](), item[responseForm.ChatPageResponse](http.StatusOK),
 		errOf(http.StatusBadRequest), errOf(http.StatusNotFound))

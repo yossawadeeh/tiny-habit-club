@@ -259,6 +259,10 @@ func (s *clubSocket) loop(ctx context.Context, conn SocketConn, msgs <-chan []by
 			if err := s.presenceChanged(ctx, conn, c); err != nil {
 				return s.failed(err)
 			}
+		case t := <-s.sub.Typing():
+			if err := s.typingFrom(ctx, conn, t); err != nil {
+				return s.failed(err)
+			}
 		case <-s.sub.PresenceGap():
 			if err := s.presenceResync(ctx, conn); err != nil {
 				return s.failed(err)
@@ -364,7 +368,7 @@ func (s *clubSocket) write(ctx context.Context, conn SocketConn, m SocketMessage
 	return conn.Write(wctx, data)
 }
 
-// answer handles one client message. Typing (041) adds types.
+// answer handles one client message.
 func (s *clubSocket) answer(ctx context.Context, conn SocketConn, data []byte) error {
 	var m SocketMessage
 	if err := json.Unmarshal(data, &m); err != nil || m.Type == "" {
@@ -377,6 +381,8 @@ func (s *clubSocket) answer(ctx context.Context, conn SocketConn, data []byte) e
 		return s.chatSend(ctx, conn, m)
 	case SocketChatResume:
 		return s.chatResume(ctx, conn, m)
+	case SocketChatTyping:
+		return s.typing(ctx)
 	case SocketPresenceSync:
 		return s.presenceSync(ctx, conn)
 	default:
