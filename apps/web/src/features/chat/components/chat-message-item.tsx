@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/avatar";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "../api/chat-api";
 import type { PendingMessage } from "../api/use-chat-room";
@@ -8,10 +9,20 @@ import { chatTime } from "../utils/chat-time";
 const BODY = "m-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-3.5 py-2 text-[15px]";
 
 /** Someone else's message: picture, current name, "ออกจาก Club แล้ว" for a leaver, time (AC3, AC11). */
-export function OtherMessage({ message, today }: { message: ChatMessage; today?: string }) {
+export function OtherMessage({
+  message,
+  today,
+  fresh = false,
+}: {
+  message: ChatMessage;
+  today?: string;
+  /** Arrived live just now: fades in (PRD 7.1 M6). */
+  fresh?: boolean;
+}) {
   const { sender } = message;
+  const reduced = useReducedMotion();
   return (
-    <li className="flex items-start gap-2">
+    <li className={cn("flex items-start gap-2", fresh && !reduced && "animate-fade-in")}>
       <Avatar name={sender.displayName} src={sender.avatarUrl} size="sm" />
       <div className="flex min-w-0 max-w-[75%] flex-col items-start gap-1">
         <span className="text-xs text-muted">

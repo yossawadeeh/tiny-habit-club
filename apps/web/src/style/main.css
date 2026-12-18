@@ -83,6 +83,15 @@
   --animate-bump: bump 240ms ease-out; /* M1, M3 a number counting up */
   --animate-slide-in: slide-in 1000ms ease-out; /* M2 new Activity + highlight */
   --ease-bar: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Should level (task 047) */
+  --animate-fade: fade 200ms ease-out; /* M7 backdrop; the reduced-motion version of every entrance */
+  --animate-fade-out: fade-out 200ms ease-out forwards; /* M7 toast leaves */
+  --animate-fade-in: fade-in 250ms ease-out; /* M6 a new chat message */
+  --animate-blink: blink 700ms ease-out 2; /* M6 someone comes online */
+  --animate-menu-in: menu-in 150ms ease-out; /* M7 menus and the reaction picker */
+  --animate-sheet-in: sheet-in 250ms ease-out; /* M7 bottom sheet (phones) */
+  --animate-dialog-in: dialog-in 200ms ease-out; /* M7 centred dialog (md and up) */
+  --animate-toast-in: toast-in 200ms ease-out; /* M7 toast arrives */
 
   @keyframes pop {
     0% {
@@ -114,6 +123,83 @@
       opacity: 0;
     }
     100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      transform: translateY(6px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes blink {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(1.5);
+      opacity: 0.5;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      transform: translateY(4px) scale(0.97);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(40%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    to {
       transform: translateY(0);
       opacity: 1;
     }

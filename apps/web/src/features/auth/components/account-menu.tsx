@@ -40,7 +40,7 @@ export function AccountMenu() {
         <div
           id="account-menu"
           role="menu"
-          className="absolute bottom-full left-0 mb-2 flex w-[280px] flex-col rounded-[20px] bg-card p-2 shadow-pop"
+          className="absolute bottom-full left-0 mb-2 flex w-[280px] animate-menu-in flex-col rounded-[20px] bg-card p-2 shadow-pop motion-reduce:animate-fade"
         >
           <AccountMenuItems
             onNavigate={() => {

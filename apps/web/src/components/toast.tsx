@@ -2,14 +2,18 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 export const TOAST_DURATION_MS = 3000;
+/** The last stretch of the 3 seconds is the fade out (PRD 7.1 M7). */
+export const TOAST_EXIT_MS = 200;
 
 type ToastTone = "success" | "error";
 
@@ -17,6 +21,7 @@ interface ToastItem {
   id: number;
   message: string;
   tone: ToastTone;
+  leaving: boolean;
 }
 
 interface ToastApi {
@@ -29,12 +34,32 @@ const ToastContext = createContext<ToastApi | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
+  const reduced = useReducedMotion();
+  const timers = useRef(new Set<number>());
+
+  useEffect(() => {
+    const all = timers.current;
+    return () => {
+      for (const t of all) window.clearTimeout(t);
+      all.clear();
+    };
+  }, []);
 
   const show = useCallback((message: string, tone: ToastTone = "success") => {
     nextId.current += 1;
     const id = nextId.current;
-    setItems((prev) => [...prev, { id, message, tone }]);
-    window.setTimeout(() => {
+    setItems((prev) => [...prev, { id, message, tone, leaving: false }]);
+    const later = (fn: () => void, ms: number) => {
+      const t = window.setTimeout(() => {
+        timers.current.delete(t);
+        fn();
+      }, ms);
+      timers.current.add(t);
+    };
+    later(() => {
+      setItems((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    }, TOAST_DURATION_MS - TOAST_EXIT_MS);
+    later(() => {
       setItems((prev) => prev.filter((t) => t.id !== id));
     }, TOAST_DURATION_MS);
   }, []);
@@ -54,6 +79,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role={t.tone === "error" ? "alert" : "status"}
             className={cn(
               "rounded-full px-5 py-3 text-sm font-bold shadow-pop",
+              // M7 (PRD 7.1): slides up and fades in, fades out; only fades under reduced motion.
+              t.leaving ? "animate-fade-out" : reduced ? "animate-fade" : "animate-toast-in",
               t.tone === "error" ? "bg-danger-deep text-white" : "bg-ink-strong text-white",
             )}
           >

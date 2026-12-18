@@ -57,3 +57,20 @@ describe("buttonVariants", () => {
     expect(heights(cn(buttonVariants({ size: "lg" }), "min-h-[58px]"))).toEqual(["min-h-[58px]"]);
   });
 });
+
+describe("cn with the custom animations (task 047)", () => {
+  it("treats them as one property that a later animation replaces", () => {
+    expect(cn("animate-pop", "animate-fade-in")).toBe("animate-fade-in");
+    expect(cn("animate-sheet-in", "animate-fade")).toBe("animate-fade");
+    expect(cn("animate-blink", "animate-spin")).toBe("animate-spin");
+  });
+
+  it("keeps an animation for another breakpoint or variant", () => {
+    expect(cn("animate-sheet-in", "md:animate-dialog-in")).toBe(
+      "animate-sheet-in md:animate-dialog-in",
+    );
+    expect(cn("animate-menu-in", "motion-reduce:animate-fade")).toBe(
+      "animate-menu-in motion-reduce:animate-fade",
+    );
+  });
+});

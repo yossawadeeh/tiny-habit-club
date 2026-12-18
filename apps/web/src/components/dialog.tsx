@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 export interface DialogProps {
@@ -32,6 +33,7 @@ export function Dialog({
   className,
 }: DialogProps) {
   const titleId = useId();
+  const reduced = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -66,7 +68,7 @@ export function Dialog({
     // Esc and ✕ are the keyboard ways to close; a backdrop click is only a pointer shortcut.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-4"
+      className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-ink/50 md:items-center md:p-4"
       onClick={(e) => {
         if (closeOnBackdrop && !busy && e.target === e.currentTarget) onClose();
       }}
@@ -78,6 +80,8 @@ export function Dialog({
         aria-labelledby={titleId}
         className={cn(
           "flex max-h-[90dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-card bg-card p-6 shadow-pop md:max-w-md md:rounded-card",
+          // M7 (PRD 7.1): slides up as a sheet on phones, scales in when centred; only fades under reduced motion.
+          reduced ? "animate-fade" : "animate-sheet-in md:animate-dialog-in",
           className,
         )}
       >

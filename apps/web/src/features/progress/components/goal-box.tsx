@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/avatar";
 import { Bump } from "@/components/bump";
-import type { ClubPresence } from "@/hooks/use-club-presence";
+import { useJustOnline, type ClubPresence } from "@/hooks/use-club-presence";
+import { useJustBecame } from "@/hooks/use-just-became";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
@@ -24,6 +25,30 @@ function barColor(p: PeriodProgress): string {
 }
 
 /**
+ * A member's badge (🎉 ถึงเป้าแล้ว, ⚠️, ❌); the 🎉 pops when the goal is reached
+ * just now, not when the page opens already reached (PRD 7.1 M4). Always
+ * rendered, even with no badge, so it sees the moment the badge appears.
+ */
+function MemberBadge({
+  badge,
+  reached,
+}: {
+  badge: { emoji: string; label: string } | null;
+  reached: boolean;
+}) {
+  const pops = useJustBecame(reached);
+  if (!badge) return null;
+  return (
+    <>
+      <span aria-hidden="true" className={pops ? "inline-block animate-pop" : undefined}>
+        {badge.emoji}{" "}
+      </span>
+      <span className="sr-only">{badge.label} </span>
+    </>
+  );
+}
+
+/**
  * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D club.dc.html): the goal, how many
  * reached it, then one row per member, most check-ins missing first
  * ([C #33]). Scrolls inside the box for 30 members (AC5). Each name says
@@ -31,6 +56,7 @@ function barColor(p: PeriodProgress): string {
  */
 export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
   const now = useNow();
+  const justOnline = useJustOnline(presence);
   const { goal } = progress;
   const period = thisPeriod(goal.type);
   const notStarted = progress.members.filter((m) => m.progress.badge === "not_started").length;
@@ -77,6 +103,7 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
                 src={member.avatarUrl}
                 size="sm"
                 online={seen?.online === true}
+                justOnline={justOnline.has(member.id)}
               />
               <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
                 <span className="flex items-baseline justify-between gap-1.5">
@@ -86,12 +113,7 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
                     {seen ? <PresenceLabel presence={seen} now={now} /> : null}
                   </span>
                   <span className="text-note font-extrabold whitespace-nowrap">
-                    {badge ? (
-                      <>
-                        <span aria-hidden="true">{badge.emoji} </span>
-                        <span className="sr-only">{badge.label} </span>
-                      </>
-                    ) : null}
+                    <MemberBadge badge={badge} reached={p.reached} />
                     {member.isMe ? <Bump value={p.count}>{p.count}</Bump> : p.count}/{p.target}
                   </span>
                 </span>

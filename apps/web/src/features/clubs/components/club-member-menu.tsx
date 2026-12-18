@@ -62,7 +62,7 @@ export function ClubMemberMenu({ club }: ClubMemberMenuProps) {
       {open ? (
         <div
           id={panelId}
-          className="absolute top-full right-0 z-10 mt-2 flex w-[220px] flex-col rounded-2xl bg-card p-1.5 shadow-pop"
+          className="absolute top-full right-0 z-10 mt-2 flex w-[220px] animate-menu-in flex-col rounded-2xl bg-card p-1.5 shadow-pop motion-reduce:animate-fade"
         >
           <button
             type="button"
