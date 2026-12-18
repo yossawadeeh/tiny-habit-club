@@ -2,11 +2,13 @@ package events
 
 import (
 	"testing"
+
+	"tiny-habit-club/api/shared/utils"
 )
 
 func socketHub() (*ClubSocketHub, *SessionRevocations, *ClubAccess) {
 	revocations, access := NewSessionRevocations(), NewClubAccess()
-	return NewClubSocketHub(revocations, access), revocations, access
+	return NewClubSocketHub(revocations, access, &utils.FixedClock{}), revocations, access
 }
 
 func isClosed(s *ClubSocketSubscription) bool {
@@ -22,8 +24,8 @@ func isClosed(s *ClubSocketSubscription) bool {
 // club (all tabs, E17), with the reason; others stay open (RT-W9).
 func TestSocketHubClosesTheMembersConnectionsOfThatClub(t *testing.T) {
 	h, _, access := socketHub()
-	tab1, tab2 := h.Subscribe(1, 7, "s7"), h.Subscribe(1, 7, "s7b")
-	otherClub, otherMember := h.Subscribe(2, 7, "s7"), h.Subscribe(1, 8, "s8")
+	tab1, tab2 := h.Subscribe(1, 7, "u7", "s7"), h.Subscribe(1, 7, "u7", "s7b")
+	otherClub, otherMember := h.Subscribe(2, 7, "u7", "s7"), h.Subscribe(1, 8, "u8", "s8")
 
 	access.PublishMembershipRevoked(MembershipRevoked{ClubID: 1, UserID: 7, Reason: RevokeRemoved})
 	for _, s := range []*ClubSocketSubscription{tab1, tab2} {
@@ -46,7 +48,7 @@ func TestSocketHubClosesTheMembersConnectionsOfThatClub(t *testing.T) {
 
 func TestSocketHubClosesEveryConnectionOfADeletedClub(t *testing.T) {
 	h, _, access := socketHub()
-	a, b, other := h.Subscribe(1, 7, "s7"), h.Subscribe(1, 8, "s8"), h.Subscribe(2, 8, "s8")
+	a, b, other := h.Subscribe(1, 7, "u7", "s7"), h.Subscribe(1, 8, "u8", "s8"), h.Subscribe(2, 8, "u8", "s8")
 	access.PublishClubDeleted(ClubDeleted{ClubID: 1})
 	for _, s := range []*ClubSocketSubscription{a, b} {
 		if _, ok := s.Cause().(ClubDeleted); !ok || !isClosed(s) {
@@ -62,7 +64,7 @@ func TestSocketHubClosesEveryConnectionOfADeletedClub(t *testing.T) {
 // another session of the same user stays (US-1.2 AC4, E17).
 func TestSocketHubClosesRevokedSessions(t *testing.T) {
 	h, revocations, _ := socketHub()
-	a, b, phone := h.Subscribe(1, 7, "s7"), h.Subscribe(2, 7, "s7"), h.Subscribe(1, 7, "phone")
+	a, b, phone := h.Subscribe(1, 7, "u7", "s7"), h.Subscribe(2, 7, "u7", "s7"), h.Subscribe(1, 7, "u7", "phone")
 	revocations.Publish(SessionsRevoked{UserPublicID: "u7", SessionPublicIDs: []string{"s7"}})
 	for _, s := range []*ClubSocketSubscription{a, b} {
 		if _, ok := s.Cause().(SessionsRevoked); !ok || !isClosed(s) {
@@ -78,9 +80,9 @@ func TestSocketHubClosesRevokedSessions(t *testing.T) {
 // at once so it can't hold up the graceful shutdown.
 func TestSocketHubCloseAllRefusesNewConnections(t *testing.T) {
 	h, _, _ := socketHub()
-	a := h.Subscribe(1, 7, "s7")
+	a := h.Subscribe(1, 7, "u7", "s7")
 	h.CloseAll()
-	late := h.Subscribe(1, 8, "s8")
+	late := h.Subscribe(1, 8, "u8", "s8")
 	for _, s := range []*ClubSocketSubscription{a, late} {
 		if _, ok := s.Cause().(ServerStopping); !ok || !isClosed(s) {
 			t.Fatalf("cause = %#v", s.Cause())
@@ -95,7 +97,7 @@ func TestSocketHubCloseAllRefusesNewConnections(t *testing.T) {
 // and for a plain Close.
 func TestSocketSubscriptionFirstCloseWins(t *testing.T) {
 	h, _, access := socketHub()
-	s := h.Subscribe(1, 7, "s7")
+	s := h.Subscribe(1, 7, "u7", "s7")
 	if s.Cause() != nil {
 		t.Fatal("cause while open")
 	}
@@ -105,7 +107,7 @@ func TestSocketSubscriptionFirstCloseWins(t *testing.T) {
 	if _, ok := s.Cause().(ClubDeleted); !ok {
 		t.Fatalf("cause = %#v", s.Cause())
 	}
-	plain := h.Subscribe(1, 7, "s7")
+	plain := h.Subscribe(1, 7, "u7", "s7")
 	plain.Close()
 	plain.Close()
 	if plain.Cause() != nil || !isClosed(plain) {
@@ -117,7 +119,7 @@ func TestSocketSubscriptionFirstCloseWins(t *testing.T) {
 // too far behind is told on ChatGap instead of holding up the sender (task 040).
 func TestSocketHubPublishesChatToTheClubWithoutWaiting(t *testing.T) {
 	h, _, _ := socketHub()
-	a, b, other := h.Subscribe(1, 7, "s7"), h.Subscribe(1, 8, "s8"), h.Subscribe(2, 7, "s7")
+	a, b, other := h.Subscribe(1, 7, "u7", "s7"), h.Subscribe(1, 8, "u8", "s8"), h.Subscribe(2, 7, "u7", "s7")
 	h.PublishChat(ChatMessage{ClubID: 1, Seq: 1, Data: []byte(`{}`)})
 	for _, s := range []*ClubSocketSubscription{a, b} {
 		if m := <-s.Chat(); m.Seq != 1 {

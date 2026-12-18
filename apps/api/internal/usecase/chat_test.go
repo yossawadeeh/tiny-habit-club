@@ -66,8 +66,8 @@ func TestSendPublishesAStoredMessageEvenWhenItsPictureCantBeSigned(t *testing.T)
 	}
 	clubs := newFakeClubs()
 	clubs.addMember(1, sender.ID)
-	hub := events.NewClubSocketHub(events.NewSessionRevocations(), events.NewClubAccess())
-	sub := hub.Subscribe(1, 99, "s99")
+	hub := events.NewClubSocketHub(events.NewSessionRevocations(), events.NewClubAccess(), utils.NewSystemClock())
+	sub := hub.Subscribe(1, 99, "u99", "s99")
 	defer sub.Close()
 	chat := &memChat{}
 	uc := usecase.NewChatUsecase(testConfig(t), fakeTx{}, clubs, chat, users, hub,
@@ -108,7 +108,7 @@ func TestSendCapsAMessageAt16KB(t *testing.T) {
 	}
 	clubs := newFakeClubs()
 	clubs.addMember(1, sender.ID)
-	hub := events.NewClubSocketHub(events.NewSessionRevocations(), events.NewClubAccess())
+	hub := events.NewClubSocketHub(events.NewSessionRevocations(), events.NewClubAccess(), utils.NewSystemClock())
 	chat := &memChat{}
 	uc := usecase.NewChatUsecase(testConfig(t), fakeTx{}, clubs, chat, users, hub,
 		newFakeStorage(), &utils.FixedClock{T: time.Date(2026, 11, 25, 0, 3, 0, 0, time.UTC)})

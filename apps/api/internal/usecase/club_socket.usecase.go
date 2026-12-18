@@ -16,8 +16,8 @@ type SocketMessage struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-// Socket message types of task 039 and chat (040). Typing (041) and
-// presence (042) add their own.
+// Socket message types of task 039, chat (040) and presence (042). Typing
+// (041) adds its own.
 const (
 	// SocketPing (client → server) asks for a SocketPong with the same id: the
 	// browser can't see protocol pings, so this is how it checks the server is
@@ -48,6 +48,25 @@ const (
 	// SocketChatResync (server → client): too much was missed. Reload the
 	// latest history page and resume from its last seq.
 	SocketChatResync = "chat.resync"
+
+	// SocketPresenceSync (client → server, task 042): send right after the
+	// connection opens. Answered with SocketPresenceSnapshot, then the
+	// changes after it as SocketPresenceOnline / SocketPresenceOffline, each
+	// once (none come before it). A connection too far behind gets another
+	// snapshot.
+	SocketPresenceSync = "presence.sync"
+	// SocketPresenceSnapshot (server → client): payload {members: [{memberId,
+	// online, lastSeenAt}]}, every active member of the club. A member is
+	// online while one of their connections to the club is open, whatever
+	// the number of tabs or devices (RT-W8, E17). lastSeenAt is null while
+	// online or never seen.
+	SocketPresenceSnapshot = "presence.snapshot"
+	// SocketPresenceOnline (server → client): payload {memberId}.
+	SocketPresenceOnline = "presence.online"
+	// SocketPresenceOffline (server → client): payload {memberId, lastSeenAt}
+	// (RT-W13). lastSeenAt null: they are no longer a member (left, removed),
+	// drop them (RT-W9).
+	SocketPresenceOffline = "presence.offline"
 )
 
 // SocketCloseCode is a WebSocket close status. The 44xx codes mirror the HTTP
