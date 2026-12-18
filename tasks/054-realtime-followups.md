@@ -3,7 +3,7 @@ id: 054
 title: งานตามหลังรีวิว Real-time (club-stream refreshed ค้าง, test หน้า Club ไม่เสถียร, E2E ชนเพดานสร้าง Club)
 feature: live-activity
 kind: fix
-status: review
+status: done
 week: 5
 estimate: 0.5d
 risk: low
