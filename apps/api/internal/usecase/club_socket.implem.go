@@ -29,6 +29,10 @@ const (
 	// socketWriteTimeout: a client that stops reading can't hold a write (and
 	// the close that should follow) for ever.
 	socketWriteTimeout = 10 * time.Second
+	// socketCheckTimeout: a heartbeat's session and membership check on a slow
+	// database gives up after this (close 1011), so it can't stall the loop
+	// that also handles revocations.
+	socketCheckTimeout = 5 * time.Second
 )
 
 type socketClubs interface {
@@ -37,15 +41,15 @@ type socketClubs interface {
 }
 
 type clubSocketUsecase struct {
-	clubs     socketClubs
-	hub       *events.ClubSocketHub
-	sessions  SessionChecker
-	clock     utils.Clock
-	logger    *zap.Logger
-	pingEvery time.Duration
-	pongWait  time.Duration
-	newTicker func(time.Duration) (<-chan time.Time, func())
-	after     func(time.Duration) <-chan time.Time
+	clubs        socketClubs
+	hub          *events.ClubSocketHub
+	sessions     SessionChecker
+	logger       *zap.Logger
+	pingEvery    time.Duration
+	pongWait     time.Duration
+	checkTimeout time.Duration
+	newTicker    func(time.Duration) (<-chan time.Time, func())
+	after        func(time.Duration) <-chan time.Time
 
 	// Running sockets, so Shutdown can wait for their close frames. Add only
 	// happens while not stopping, under mu, so it never races Wait.
@@ -58,13 +62,14 @@ type clubSocketUsecase struct {
 // (default 20 s) is how often it pings; a connection silent for 1.5 times
 // that (30 s) is dropped.
 func NewClubSocketUsecase(cfg *config.Config, clubs repository.ClubRepository, hub *events.ClubSocketHub,
-	sessions SessionChecker, clock utils.Clock, logger *zap.Logger) ClubSocketUsecase {
+	sessions SessionChecker, logger *zap.Logger) ClubSocketUsecase {
 	every, dead := socketPingEvery, socketDeadAfter
 	if cfg.WSHeartbeat > 0 {
 		every, dead = cfg.WSHeartbeat, cfg.WSHeartbeat*3/2
 	}
-	return &clubSocketUsecase{clubs: clubs, hub: hub, sessions: sessions, clock: clock, logger: logger,
-		pingEvery: every, pongWait: dead - every, newTicker: realTicker, after: time.After}
+	return &clubSocketUsecase{clubs: clubs, hub: hub, sessions: sessions, logger: logger,
+		pingEvery: every, pongWait: dead - every, checkTimeout: socketCheckTimeout,
+		newTicker: realTicker, after: time.After}
 }
 
 func (u *clubSocketUsecase) Open(ctx context.Context, p utils.Principal, accessToken, clubPublicID string) (ClubSocket, error) {
@@ -324,6 +329,8 @@ func (s *clubSocket) lost() ending {
 // heartbeat): an admin reset from the CLI (task 043) runs in another process
 // and can't publish SessionsRevoked, and the access token expires (RT-W10).
 func (s *clubSocket) stillAllowed(ctx context.Context) (ending, bool) {
+	ctx, cancel := context.WithTimeout(ctx, s.u.checkTimeout)
+	defer cancel()
 	p, err := s.u.sessions.Authenticate(ctx, s.token)
 	if err != nil {
 		if ae, ok := apperror.As(err); ok && ae.HTTPStatus == http.StatusUnauthorized {

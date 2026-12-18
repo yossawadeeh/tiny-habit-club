@@ -114,6 +114,28 @@ prd: [US-10.1, RT-W1, RT-W2, RT-W7, RT-W9, RT-W10, E5, E7, E12, E17, PRD-10]
 1. **แถบ "กำลังเชื่อมต่อใหม่…" ยังผูกกับ SSE อย่างเดียว:** ถ้าหลุดแค่ WebSocket จะไม่มีอะไรแสดง (ไม่มีข้อความใหม่ตามแผน) แนะนำแบบนี้ เพราะสถานะของ Chat ควรแสดงในห้อง Chat เองตอนทำ 040 ("กำลังส่ง" / "ส่งไม่สำเร็จ – ลองใหม่")
 2. **Socket ถูกตัดเพราะไม่ใช่สมาชิกแล้วตอน Heartbeat (ไม่รู้สาเหตุ):** หน้าแสดง "ไม่พบ Club นี้" เหมือนกรณี 404 ของ Stream (ไม่มี Dialog)
 
+### แก้ตามรีวิว (พ. 18 ธ.ค. 2569)
+
+- **`refreshed` ค้าง (Web):** เดิมล้างเฉพาะตอน `open` ถ้า refresh สำเร็จแต่การต่อครั้งถัดไปล้มด้วยเหตุอื่น 401 ครั้งหลัง (เช่นอีก 15 นาที) จะพาไป Login ผิด ๆ ตอนนี้ล้างใน `scheduleReconnect` (ทุกครั้งที่ล้มด้วยเหตุอื่นนอกจาก 401) · test: 401 → refresh ok → network error → 401 → refresh ครั้งที่ 2 ไม่ใช่ `unauthenticated` (fail ก่อนแก้)
+- **Test ตรวจสมาชิกซ้ำหลัง Subscribe:** `TestSocketOpenChecksMembershipAgainAfterSubscribing` (`MemberClubID` เจอ แต่ `IsActiveMember` = false → 404 และ Hub ว่าง · DB error → 500) · ลองลบโค้ดส่วนนั้นแล้ว test fail จริง
+- **Timeout ของการตรวจทุก Heartbeat:** 5 วิ (`context.WithTimeout`) ถ้าหมดเวลาปิดด้วย 1011 · test `TestStuckHeartbeatCheckClosesWithInternalError`
+- **เอา `utils.Clock` ที่ไม่ได้ใช้ออก** จาก `NewClubSocketUsecase` เพราะเวลาทั้งหมดมาจาก ticker/timer ที่ฉีดได้ ไม่มี `time.Now()` · ลบ assertion "≤ 30 วิหลัง pong" ที่ไม่ได้ตรวจอะไรจริง และให้ test ตรวจ 20 วิ + 10 วิแทน
+- **`CORS_ORIGINS` normalize ครั้งเดียว** ใน constructor (trim ช่องว่างและ `/` ท้าย) ทั้งการตรวจของเราและ `OriginPatterns` จึงตรงกัน · unit test `TestSocketOriginsAreNormalizedOnce`
+- **ADR 0005 ข้อ 7:** ระบุข้อยกเว้นว่าข้อความสุดท้ายไม่ตรวจ `Closed()` โดยตั้งใจ และเพิ่ม timeout ของการตรวจ
+- **Test race ที่พบระหว่างรันซ้ำ:** `TestSocketChecksSessionAndMembershipAtEveryHeartbeatRTW10` ล้ม 3/150 รอบ เพราะการตรวจรอบแรกอาจรันหลังที่ test เปลี่ยน Session แล้วจึงปิดก่อน tick ที่ 2 แก้ test ให้รับได้ทั้ง 2 แบบ (รัน `-race -count=40` ผ่าน)
+
+### หมายเหตุถึง 042 (Presence)
+
+- Token ถูกเก็บไว้ตอน `Open` เมื่อ access token หมดอายุ (≤ 15 นาที) Socket จะปิดด้วย 4401 แล้ว Client refresh และต่อใหม่ทันที Presence จึงต้องมีช่วงผ่อน (เช่นรอสักครู่ก่อนประกาศออฟไลน์และบันทึก Last seen) ไม่อย่างนั้นทุกคนจะออฟไลน์/ออนไลน์สลับทุก 15 นาที
+- ยังไม่จำกัดจำนวน Connection ต่อผู้ใช้ เป็นตัวเลือกให้ทำพร้อม Rate Limit (RT-W11)
+
+### Follow-up ที่ไม่ได้ทำใน Task นี้ (ตามที่ผู้ประสานงานสั่ง)
+
+- **Test ที่ล้มบางครั้ง:** `apps/web/src/pages/club-page.test.tsx:250` (timeout) ไม่ได้อยู่ใน diff นี้ ให้ใส่ `{ timeout: 3000 }` ใน Task เล็กแยก
+- **Listener `online` ที่ค้าง:** ข้ามไว้ เป็น follow-up
+- **E2E helper `createClub` ชน `CLUB_CREATE_LIMIT`:** รัน E2E ครบชุดได้ไม่เกินวันละ 1 รอบต่อ DB (สร้าง 10 Club/วัน) ให้ helper ล้าง `rate_limit_events` ของบัญชี E2E หรือใช้ Club ซ้ำ
+- **`club-stream.ts` (020) มีปัญหา `refreshed` ค้างแบบเดียวกัน** (ล้างเฉพาะตอน `ready`) ไม่ได้อยู่ใน Scope นี้ ควรแก้ใน Task แยกแบบเดียวกับข้อแรกด้านบน
+
 ### ผลตรวจ (รันจริง พ. 18 ธ.ค. 2569 ใน worktree, DB `thc_lane_039`)
 
 - `pnpm test:api` ผ่านทุก package · `pnpm test:api:integration` ผ่านทุก package (handler 19.1s)
@@ -124,3 +146,7 @@ prd: [US-10.1, RT-W1, RT-W2, RT-W7, RT-W9, RT-W10, E5, E7, E12, E17, PRD-10]
 - `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน
 - `pnpm test:web` 47 files / 404 tests ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
 - `pnpm test:e2e:web` (`E2E_API_PORT=18039 E2E_WEB_PORT=15039`) 8 passed
+- **รันซ้ำหลังแก้ตามรีวิว:**
+  - API: `pnpm test:api` และ `pnpm test:api:integration` ผ่านทุก package (handler 19.1s) · Test WebSocket `-race -count=3` ของ `internal/handler`, `internal/usecase` และ `shared/events` ผ่าน · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน
+  - Web: `pnpm test:web` 47 files / 405 tests ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+  - E2E: `pnpm test:e2e:web` (18039/15039) 8 passed

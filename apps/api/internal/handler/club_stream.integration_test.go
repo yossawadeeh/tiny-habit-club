@@ -101,7 +101,7 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
 		repository.NewMembershipRepository(db), repository.NewActivityRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
 	socketHub := events.NewClubSocketHub(revocations, access)
-	sockets := usecase.NewClubSocketUsecase(cfg, clubs, socketHub, auth, clock, zap.NewNop())
+	sockets := usecase.NewClubSocketUsecase(cfg, clubs, socketHub, auth, zap.NewNop())
 	routers.RegisterClubSocketRoutes(r, handler.NewClubSocketHandler(sockets, cfg), requireAuth)
 	srv := httptest.NewUnstartedServer(r)
 	srv.Config.ReadTimeout = 300 * time.Millisecond

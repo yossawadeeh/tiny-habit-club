@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"sync"
 	"testing"
 	"time"
@@ -12,28 +13,10 @@ import (
 
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
+	apperror "tiny-habit-club/api/shared/error"
 	"tiny-habit-club/api/shared/events"
 	"tiny-habit-club/api/shared/utils"
 )
-
-// safeClock is a fake clock that the socket's goroutines may read while the
-// test moves it.
-type safeClock struct {
-	mu sync.Mutex
-	t  time.Time
-}
-
-func (c *safeClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.t
-}
-
-func (c *safeClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.t = c.t.Add(d)
-}
 
 // socketClubs knows which users are active members of which clubs.
 type socketClubs struct {
@@ -42,25 +25,43 @@ type socketClubs struct {
 	ids     map[string]uint
 	members map[uint]map[uint]bool
 	fail    bool
+	// stale: MemberClubID still finds the club (its read came before the
+	// member left), as if access ended between the two checks of Open.
+	stale bool
+	// slow: IsActiveMember waits until its context ends (a stuck DB).
+	slow bool
 }
 
 func (f *socketClubs) MemberClubID(_ context.Context, publicID string, userID uint) (uint, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id, ok := f.ids[publicID]
-	if !ok || !f.members[id][userID] {
+	if !ok || (!f.stale && !f.members[id][userID]) {
 		return 0, repository.ErrNotFound
 	}
 	return id, nil
 }
 
-func (f *socketClubs) IsActiveMember(_ context.Context, clubID, userID uint) (bool, error) {
+func (f *socketClubs) IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error) {
+	f.mu.Lock()
+	slow := f.slow
+	f.mu.Unlock()
+	if slow {
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail {
 		return false, errors.New("db down")
 	}
 	return f.members[clubID][userID], nil
+}
+
+func (f *socketClubs) set(fn func(f *socketClubs)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn(f)
 }
 
 func (f *socketClubs) setMember(clubID, userID uint, member bool) {
@@ -204,7 +205,6 @@ type socketEnv struct {
 	revocations *events.SessionRevocations
 	access      *events.ClubAccess
 	hub         *events.ClubSocketHub
-	clock       *safeClock
 	uc          usecase.ClubSocketUsecase
 	tick        chan time.Time
 	tickEvery   chan time.Duration
@@ -227,7 +227,6 @@ func newSocketEnv(t *testing.T) *socketEnv {
 		sessions:    &fakeSessionChecker{ok: map[string]utils.Principal{}},
 		revocations: events.NewSessionRevocations(),
 		access:      events.NewClubAccess(),
-		clock:       &safeClock{t: time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC)},
 		tick:        make(chan time.Time),
 		tickEvery:   make(chan time.Duration, 16),
 		timers:      make(chan timerReq, 16),
@@ -237,7 +236,7 @@ func newSocketEnv(t *testing.T) *socketEnv {
 	e.sessions.set("tok7", &e.owner)
 	e.sessions.set("tok8", &e.friend)
 	e.hub = events.NewClubSocketHub(e.revocations, e.access)
-	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.hub, e.sessions, e.clock, zap.NewNop())
+	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.hub, e.sessions, zap.NewNop())
 	usecase.SetSocketTiming(e.uc,
 		func(d time.Duration) (<-chan time.Time, func()) {
 			e.tickEvery <- d
@@ -273,7 +272,7 @@ func (e *socketEnv) run(t *testing.T, p utils.Principal, token string) (*fakeCon
 func (e *socketEnv) heartbeat(t *testing.T) {
 	t.Helper()
 	select {
-	case e.tick <- e.clock.Now():
+	case e.tick <- time.Time{}:
 	case <-time.After(time.Second):
 		t.Fatal("socket not waiting for the heartbeat")
 	}
@@ -330,11 +329,49 @@ func TestSocketRefusesOutsidersBeforeTheUpgradeE12RTW1(t *testing.T) {
 	}
 }
 
-// Ping every 20 s; a client that doesn't answer is dropped 30 s after its last
-// pong (RT-W7, F11 AC3), on the fake clock.
+// Access that ended between Open's lookup and its subscription is caught by
+// the check after subscribing (no event would come for it): 404 and nothing
+// left in the hub; a failing check is an internal error (task 049's pattern).
+func TestSocketOpenChecksMembershipAgainAfterSubscribing(t *testing.T) {
+	e := newSocketEnv(t)
+	e.clubs.set(func(f *socketClubs) {
+		f.stale = true
+		f.members[socketClub][8] = false
+	})
+	_, err := e.uc.Open(context.Background(), e.friend, "tok8", socketClubID)
+	wantAppError(t, err, usecase.ErrClubNotFound)
+	if e.hub.Connections(socketClub) != 0 {
+		t.Fatal("refused connection still subscribed")
+	}
+
+	e.clubs.set(func(f *socketClubs) { f.fail = true })
+	_, err = e.uc.Open(context.Background(), e.owner, "tok7", socketClubID)
+	if ae, ok := apperror.As(err); !ok || ae.HTTPStatus != http.StatusInternalServerError {
+		t.Fatalf("err = %v, want an internal error", err)
+	}
+	if e.hub.Connections(socketClub) != 0 {
+		t.Fatal("failed connection still subscribed")
+	}
+}
+
+// A check stuck on a slow database gives up after the check timeout and
+// closes with 1011 (reconnect later), so it can't hold the socket, and the
+// revocation that would close it, for long.
+func TestStuckHeartbeatCheckClosesWithInternalError(t *testing.T) {
+	e := newSocketEnv(t)
+	usecase.SetSocketCheckTimeout(e.uc, 20*time.Millisecond)
+	c, done := e.run(t, e.owner, "tok7")
+	c.autoPong = true
+	e.clubs.set(func(f *socketClubs) { f.slow = true })
+	e.heartbeat(t)
+	wantClosed(t, c, done, usecase.SocketCloseInternal)
+}
+
+// Ping every 20 s, wait 10 s for the pong: a client that stopped answering
+// right after a pong is dropped within 20 + 10 = 30 s (RT-W7, F11 AC3). The
+// ticker and the pong timer are fake: the test fires them.
 func TestSocketWithoutPongIsClosedWithin30SecondsRTW7(t *testing.T) {
 	e := newSocketEnv(t)
-	start := e.clock.Now() // the connection counts as answered when it opens
 	s, err := e.uc.Open(context.Background(), e.owner, "tok7", socketClubID)
 	if err != nil {
 		t.Fatal(err)
@@ -346,19 +383,14 @@ func TestSocketWithoutPongIsClosedWithin30SecondsRTW7(t *testing.T) {
 		t.Fatalf("ping every %v, want 20s", every)
 	}
 
-	e.clock.Advance(20 * time.Second)
 	e.heartbeat(t)
 	c.pinged(t)
 	deadline := e.timer(t)
 	if deadline.d != 10*time.Second {
 		t.Fatalf("waits %v for the pong, want 10s (30s after the last one)", deadline.d)
 	}
-	e.clock.Advance(deadline.d)
-	deadline.fire <- e.clock.Now()
+	deadline.fire <- time.Time{}
 	wantClosed(t, c, done, -1) // dead: no close handshake to wait for
-	if gone := e.clock.Now().Sub(start); gone > 30*time.Second {
-		t.Fatalf("closed %v after the last pong", gone)
-	}
 	if e.hub.Connections(socketClub) != 0 {
 		t.Fatal("dead connection still subscribed")
 	}
@@ -372,7 +404,6 @@ func TestSocketThatAnswersPingsStaysOpenRTW7(t *testing.T) {
 	c, done := e.run(t, e.owner, "tok7")
 	c.pongs = make(chan struct{}, 8)
 	for range 5 {
-		e.clock.Advance(20 * time.Second)
 		c.pongs <- struct{}{}
 		e.heartbeat(t)
 		c.pinged(t)
@@ -405,7 +436,7 @@ func TestSocketChecksSessionAndMembershipAtEveryHeartbeatRTW10(t *testing.T) {
 			e.sessions.set("tok7", &p)
 		}, usecase.SocketClosePasswordChange},
 		{"not a member", func(e *socketEnv) { e.clubs.setMember(socketClub, 7, false) }, usecase.SocketCloseGone},
-		{"membership unknown", func(e *socketEnv) { e.clubs.mu.Lock(); e.clubs.fail = true; e.clubs.mu.Unlock() }, usecase.SocketCloseInternal},
+		{"membership unknown", func(e *socketEnv) { e.clubs.set(func(f *socketClubs) { f.fail = true }) }, usecase.SocketCloseInternal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newSocketEnv(t)
@@ -415,7 +446,14 @@ func TestSocketChecksSessionAndMembershipAtEveryHeartbeatRTW10(t *testing.T) {
 			c.pinged(t)
 			e.timer(t)
 			tc.change(e)
-			e.heartbeat(t)
+			// The first check may itself run after the change and close the
+			// socket: then nobody takes the second tick.
+			select {
+			case e.tick <- time.Time{}:
+			case <-c.closed:
+			case <-time.After(time.Second):
+				t.Fatal("socket neither waiting nor closed")
+			}
 			wantClosed(t, c, done, tc.code)
 			c.nothingWritten(t)
 		})

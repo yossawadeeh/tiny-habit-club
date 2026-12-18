@@ -38,3 +38,9 @@ func SetSocketTiming(uc ClubSocketUsecase, ticker func(time.Duration) (<-chan ti
 	u := uc.(*clubSocketUsecase)
 	u.newTicker, u.after = ticker, after
 }
+
+// SetSocketCheckTimeout shortens how long a heartbeat's session and
+// membership check may take.
+func SetSocketCheckTimeout(uc ClubSocketUsecase, d time.Duration) {
+	uc.(*clubSocketUsecase).checkTimeout = d
+}

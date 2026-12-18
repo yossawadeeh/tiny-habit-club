@@ -268,6 +268,26 @@ describe("openClubSocket: refused or closed by the server", () => {
     expect(s.onEnd).toHaveBeenCalledWith("unauthenticated");
   });
 
+  it("refreshes again on a later 401 when the try after a refresh failed for another reason", async () => {
+    // 401 → refresh ok → the reconnect fails without network → later 401 again
+    // (the new access token expired meanwhile): that is a second refresh, not Login.
+    const probe = prober([401, "network-error", 401]);
+    const refreshSession = vi.fn(() => Promise.resolve<RefreshResult>("ok"));
+    const s = open({ fetch: probe.fetch, refreshSession });
+    latest().end();
+    await flush();
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(2);
+    latest().end();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(FakeSocket.all).toHaveLength(3);
+    latest().end();
+    await flush();
+    expect(refreshSession).toHaveBeenCalledTimes(2);
+    expect(s.onEnd).not.toHaveBeenCalled();
+    expect(FakeSocket.all).toHaveLength(4);
+  });
+
   it("tries again later when the refresh itself fails (network, 5xx)", async () => {
     const refreshSession = vi.fn(() => Promise.resolve<RefreshResult>("failed"));
     const s = open({ refreshSession });

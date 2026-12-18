@@ -35,7 +35,16 @@ type ClubSocketHandler struct {
 
 // NewClubSocketHandler returns the ClubSocketHandler.
 func NewClubSocketHandler(uc usecase.ClubSocketUsecase, cfg *config.Config) *ClubSocketHandler {
-	return &ClubSocketHandler{uc: uc, origins: cfg.CORSOrigins}
+	// Normalized once, so this handler's check and the library's
+	// OriginPatterns (scheme://host) agree: "https://app.example/" in
+	// CORS_ORIGINS must match the Origin "https://app.example".
+	origins := make([]string, 0, len(cfg.CORSOrigins))
+	for _, o := range cfg.CORSOrigins {
+		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
+			origins = append(origins, o)
+		}
+	}
+	return &ClubSocketHandler{uc: uc, origins: origins}
 }
 
 // Connect checks the origin and the membership before the upgrade (RequireAuth
@@ -82,7 +91,7 @@ func (h *ClubSocketHandler) originAllowed(r *http.Request) bool {
 		return true
 	}
 	for _, o := range h.origins {
-		if strings.EqualFold(strings.TrimRight(o, "/"), u.Scheme+"://"+u.Host) {
+		if strings.EqualFold(o, u.Scheme+"://"+u.Host) {
 			return true
 		}
 	}
