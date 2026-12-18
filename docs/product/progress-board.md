@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 54 | 1 | 1 |
+| Task | 55 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -96,4 +96,4 @@
 - ✅ [033](../../tasks/033-docs-repo-restructure.md) จัดโครงสร้างเอกสารใหม่ ตั้งชื่อให้อ่านรู้เรื่อง และเปลี่ยน issues เป็น tasks — done
 - ✅ [036](../../tasks/036-tasks-progress-board.md) บอร์ดความคืบหน้า Feature → User Story → Task สร้างอัตโนมัติ — done
 - ⬜ [048](../../tasks/048-infra-deploy.md) Deploy Production (Domain, HTTPS, Proxy รองรับ SSE และ WebSocket) — todo
-- 🟡 [050](../../tasks/050-infra-mvp-final-audit.md) ตรวจรวมก่อนปิด MVP (Test ครบ BR/Edge Case, AC ทุกข้อ, จุดตรวจท้ายสัปดาห์) — review
+- ✅ [050](../../tasks/050-infra-mvp-final-audit.md) ตรวจรวมก่อนปิด MVP (Test ครบ BR/Edge Case, AC ทุกข้อ, จุดตรวจท้ายสัปดาห์) — done

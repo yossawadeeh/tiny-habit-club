@@ -3,7 +3,7 @@ id: 050
 title: ตรวจรวมก่อนปิด MVP (Test ครบ BR/Edge Case, AC ทุกข้อ, จุดตรวจท้ายสัปดาห์)
 feature: infrastructure
 kind: chore
-status: review
+status: done
 week: 6
 estimate: 1d
 risk: medium
