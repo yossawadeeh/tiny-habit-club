@@ -33,6 +33,13 @@ const (
 	// database gives up after this (close 1011), so it can't stall the loop
 	// that also handles revocations.
 	socketCheckTimeout = 5 * time.Second
+	// socketSendTimeout bounds storing one chat message (the club's lock may
+	// be busy); the client is told INTERNAL and can try again.
+	socketSendTimeout = 10 * time.Second
+	// chatResumeMax: more missed messages than this and the client reloads
+	// the history instead (chat.resync), as the club's stream does past 100
+	// events (US-9.1 AC5).
+	chatResumeMax = 100
 )
 
 type socketClubs interface {
@@ -40,8 +47,15 @@ type socketClubs interface {
 	IsActiveMember(ctx context.Context, clubID, userID uint) (bool, error)
 }
 
+// socketChat is what the socket needs of the chat (task 040).
+type socketChat interface {
+	Send(ctx context.Context, clubID, userID uint, clientMsgID, body string) (*ChatMessage, error)
+	After(ctx context.Context, clubID uint, afterSeq int64, limit int) ([]ChatMessage, error)
+}
+
 type clubSocketUsecase struct {
 	clubs        socketClubs
+	chat         socketChat
 	hub          *events.ClubSocketHub
 	sessions     SessionChecker
 	logger       *zap.Logger
@@ -61,13 +75,13 @@ type clubSocketUsecase struct {
 // NewClubSocketUsecase returns the ClubSocketUsecase. cfg.WSHeartbeat
 // (default 20 s) is how often it pings; a connection silent for 1.5 times
 // that (30 s) is dropped.
-func NewClubSocketUsecase(cfg *config.Config, clubs repository.ClubRepository, hub *events.ClubSocketHub,
-	sessions SessionChecker, logger *zap.Logger) ClubSocketUsecase {
+func NewClubSocketUsecase(cfg *config.Config, clubs repository.ClubRepository, chat ChatUsecase,
+	hub *events.ClubSocketHub, sessions SessionChecker, logger *zap.Logger) ClubSocketUsecase {
 	every, dead := socketPingEvery, socketDeadAfter
 	if cfg.WSHeartbeat > 0 {
 		every, dead = cfg.WSHeartbeat, cfg.WSHeartbeat*3/2
 	}
-	return &clubSocketUsecase{clubs: clubs, hub: hub, sessions: sessions, logger: logger,
+	return &clubSocketUsecase{clubs: clubs, chat: chat, hub: hub, sessions: sessions, logger: logger,
 		pingEvery: every, pongWait: dead - every, checkTimeout: socketCheckTimeout,
 		newTicker: realTicker, after: time.After}
 }
@@ -127,6 +141,10 @@ type clubSocket struct {
 	clubID uint
 	userID uint
 	token  string
+	// Chat delivery, used by the loop only: nothing goes out before the
+	// client's chat.resume; then every message after lastSent, in seq order.
+	resumed  bool
+	lastSent int64
 }
 
 func (s *clubSocket) Close() { s.sub.Close() }
@@ -197,16 +215,33 @@ func (s *clubSocket) loop(ctx context.Context, conn SocketConn, msgs <-chan []by
 			return endDead // no pong in time (RT-W7)
 		case data := <-msgs:
 			if err := s.answer(ctx, conn, data); err != nil {
-				if errors.Is(err, errSocketClosed) {
-					return s.lost()
-				}
-				return endDead
+				return s.failed(err)
+			}
+		case m := <-s.sub.Chat():
+			if err := s.deliver(ctx, conn, m); err != nil {
+				return s.failed(err)
+			}
+		case <-s.sub.ChatGap():
+			if err := s.catchUp(ctx, conn); err != nil {
+				return s.failed(err)
 			}
 		case <-beats:
 			if end, ok := s.stillAllowed(ctx); !ok {
 				return end
 			}
 		}
+	}
+}
+
+// failed is how a failed write or chat read ends the connection.
+func (s *clubSocket) failed(err error) ending {
+	switch {
+	case errors.Is(err, errSocketClosed):
+		return s.lost()
+	case errors.Is(err, errChatRead):
+		return ending{code: SocketCloseInternal, reason: "try again"}
+	default:
+		return endDead
 	}
 }
 
@@ -287,7 +322,7 @@ func (s *clubSocket) write(ctx context.Context, conn SocketConn, m SocketMessage
 	return conn.Write(wctx, data)
 }
 
-// answer handles one client message. Chat (040) and typing (041) add types.
+// answer handles one client message. Typing (041) adds types.
 func (s *clubSocket) answer(ctx context.Context, conn SocketConn, data []byte) error {
 	var m SocketMessage
 	if err := json.Unmarshal(data, &m); err != nil || m.Type == "" {
@@ -296,6 +331,10 @@ func (s *clubSocket) answer(ctx context.Context, conn SocketConn, data []byte) e
 	switch m.Type {
 	case SocketPing:
 		return s.send(ctx, conn, SocketMessage{Type: SocketPong, ID: m.ID})
+	case SocketChatSend:
+		return s.chatSend(ctx, conn, m)
+	case SocketChatResume:
+		return s.chatResume(ctx, conn, m)
 	default:
 		return s.send(ctx, conn, socketError(m.ID, "UNSUPPORTED_MESSAGE"))
 	}

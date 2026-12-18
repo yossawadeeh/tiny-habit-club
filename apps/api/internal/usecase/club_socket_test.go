@@ -205,6 +205,7 @@ type socketEnv struct {
 	revocations *events.SessionRevocations
 	access      *events.ClubAccess
 	hub         *events.ClubSocketHub
+	chat        *fakeChat
 	uc          usecase.ClubSocketUsecase
 	tick        chan time.Time
 	tickEvery   chan time.Duration
@@ -236,7 +237,8 @@ func newSocketEnv(t *testing.T) *socketEnv {
 	e.sessions.set("tok7", &e.owner)
 	e.sessions.set("tok8", &e.friend)
 	e.hub = events.NewClubSocketHub(e.revocations, e.access)
-	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.hub, e.sessions, zap.NewNop())
+	e.chat = &fakeChat{hub: e.hub, clubs: e.clubs}
+	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.chat, e.hub, e.sessions, zap.NewNop())
 	usecase.SetSocketTiming(e.uc,
 		func(d time.Duration) (<-chan time.Time, func()) {
 			e.tickEvery <- d

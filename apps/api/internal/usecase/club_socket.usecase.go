@@ -16,8 +16,8 @@ type SocketMessage struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-// Socket message types of task 039. Chat (040), typing (041) and presence
-// (042) add their own.
+// Socket message types of task 039 and chat (040). Typing (041) and
+// presence (042) add their own.
 const (
 	// SocketPing (client → server) asks for a SocketPong with the same id: the
 	// browser can't see protocol pings, so this is how it checks the server is
@@ -27,6 +27,27 @@ const (
 	// SocketError (server → client): the message with this id was not
 	// understood. payload {code}.
 	SocketError = "error"
+
+	// SocketChatSend (client → server): id is the client's own id for the
+	// message (RT-W3), payload {body}. Answered with SocketChatAck (same id,
+	// payload the stored message) or SocketError (same id, payload {code}:
+	// CHAT_MESSAGE_LENGTH, CHAT_MESSAGE_ID_INVALID, CLUB_NOT_FOUND, INTERNAL).
+	// Sending the same id again gets the ack of the first message (E9).
+	SocketChatSend = "chat.send"
+	SocketChatAck  = "chat.ack"
+	// SocketChatResume (client → server): payload {afterSeq}, the seq of the
+	// last message the client has (0 = none). The messages after it come as
+	// SocketChatMessage in seq order, then new ones live, each once (RT-W6,
+	// E8). Nothing comes before it. More than chatResumeMax missed: one
+	// SocketChatResync instead.
+	SocketChatResume = "chat.resume"
+	// SocketChatMessage (server → client): id is the message's seq, payload
+	// the message. Every member's connections get every message, the sender's
+	// too, in seq order without gaps since the resume.
+	SocketChatMessage = "chat.message"
+	// SocketChatResync (server → client): too much was missed. Reload the
+	// latest history page and resume from its last seq.
+	SocketChatResync = "chat.resync"
 )
 
 // SocketCloseCode is a WebSocket close status. The 44xx codes mirror the HTTP

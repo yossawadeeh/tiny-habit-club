@@ -19,8 +19,10 @@ import (
 )
 
 // socketReadLimit bounds one client message. A chat message is at most 1,000
-// characters (US-10.1 AC2): up to 4 KB of UTF-8, plus the envelope.
-const socketReadLimit = 16 << 10
+// characters (US-10.1 AC2), counted as graphemes: a Thai letter with its
+// marks is about 9 bytes of UTF-8 and an emoji sequence can be 20 or more,
+// plus the envelope. A longer message closes the connection (1009).
+const socketReadLimit = 64 << 10
 
 // ErrOriginNotAllowed: the upgrade came from a page of another site. The
 // auth cookie would go along, so it is refused (cross-site WebSocket

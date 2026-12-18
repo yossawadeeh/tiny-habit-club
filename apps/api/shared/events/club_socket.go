@@ -2,6 +2,19 @@ package events
 
 import "sync"
 
+// ChatMessage is a club's chat message, published after its commit (task 040).
+// Seq orders the club's messages; Data is the message as JSON, sent as is.
+type ChatMessage struct {
+	ClubID uint
+	Seq    int64
+	Data   []byte
+}
+
+// chatBuffer is how many published messages a connection may have waiting.
+// A connection further behind misses the rest and is told to catch up from
+// the database (ChatGap), so a slow client never holds up the sender.
+const chatBuffer = 64
+
 // ServerStopping is the Cause of every WebSocket connection closed by
 // CloseAll: the server is shutting down, so the client reconnects later.
 type ServerStopping struct{}
@@ -36,6 +49,8 @@ type ClubSocketSubscription struct {
 	closed    chan struct{}
 	closeOnce sync.Once
 	cause     any // set once, before closed is closed
+	chat      chan ChatMessage
+	chatGap   chan struct{} // 1 slot: messages were dropped since the last read
 }
 
 // Subscribe registers a connection to clubID opened by userID with session
@@ -43,7 +58,7 @@ type ClubSocketSubscription struct {
 // closed (cause ServerStopping), so a quick reconnect can't hold up shutdown.
 func (h *ClubSocketHub) Subscribe(clubID, userID uint, sessionPublicID string) *ClubSocketSubscription {
 	s := &ClubSocketSubscription{hub: h, clubID: clubID, userID: userID, sessionID: sessionPublicID,
-		closed: make(chan struct{})}
+		closed: make(chan struct{}), chat: make(chan ChatMessage, chatBuffer), chatGap: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -65,6 +80,25 @@ func (h *ClubSocketHub) Connections(clubID uint) int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return len(h.clubs[clubID])
+}
+
+// PublishChat hands a committed chat message to every open connection of its
+// club without waiting: one whose buffer is full is told on ChatGap instead.
+// Publishes may arrive out of seq order (they run after separate commits);
+// readers put them in order by seq.
+func (h *ClubSocketHub) PublishChat(m ChatMessage) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s := range h.clubs[m.ClubID] {
+		select {
+		case s.chat <- m:
+		default:
+			select {
+			case s.chatGap <- struct{}{}:
+			default:
+			}
+		}
+	}
 }
 
 // CloseAll ends every connection and refuses new ones (server shutdown).
@@ -114,6 +148,13 @@ func (h *ClubSocketHub) matching(keep func(*ClubSocketSubscription) bool) []*Clu
 	}
 	return out
 }
+
+// Chat delivers the club's chat messages published while subscribed.
+func (s *ClubSocketSubscription) Chat() <-chan ChatMessage { return s.chat }
+
+// ChatGap gets a value when published messages were dropped because Chat was
+// full: read the missing ones from the database.
+func (s *ClubSocketSubscription) ChatGap() <-chan struct{} { return s.chatGap }
 
 // Closed is closed when the connection must end.
 func (s *ClubSocketSubscription) Closed() <-chan struct{} { return s.closed }
