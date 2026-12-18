@@ -22,8 +22,14 @@ func NewTransactor(db *repo.DB) Transactor { return db }
 // of the club's log and the club's deletion (FOR UPDATE), but not inserts
 // that only reference the club (KEY SHARE through a foreign key).
 func (r *clubStreamEventRepository) LockClub(ctx context.Context, clubID uint) error {
+	return lockClubRow(ctx, r.db, clubID)
+}
+
+// lockClubRow is the club row lock that every writer of a club takes first
+// (stream events, chat messages), so they all queue in one order.
+func lockClubRow(ctx context.Context, db *repo.DB, clubID uint) error {
 	var id uint
-	err := r.db.Conn(ctx).Raw("SELECT id FROM clubs WHERE id = ? FOR NO KEY UPDATE", clubID).Scan(&id).Error
+	err := db.Conn(ctx).Raw("SELECT id FROM clubs WHERE id = ? FOR NO KEY UPDATE", clubID).Scan(&id).Error
 	if err != nil {
 		return err
 	}

@@ -83,3 +83,24 @@ MVP รันบน Server เดียว (PRD Section 7 Scale) จึงยั
 - Logout หรือถูกตัดสิทธิ์ปิดได้ทันที ส่วนการเปลี่ยนแปลงจากนอกโปรเซส (CLI ของ 043) จะมีผลภายใน 1 Heartbeat (20 วินาที)
 - เมื่อ access token หมดอายุ (15 นาที) Connection จะปิดด้วย 4401 แล้ว Client ต่อใหม่หลัง Refresh เป็นเรื่องปกติ ไม่ใช่ Error Chat (040) ต้องรับข้อความที่พลาดช่วงนี้ตาม RT-W6
 - หน้า Club เปิด 2 Connection (SSE + WebSocket) ต่อแท็บ
+
+## ส่วนเพิ่ม: Chat บน WebSocket (Task 040, พ. 18 ธ.ค. 2569)
+
+เพิ่มต่อท้ายตามข้อ 4 ("040–042 เพิ่ม `type` ของตัวเอง") ไม่ได้เปลี่ยนการตัดสินใจข้างบน
+
+1. **บันทึกก่อนแล้วจึงกระจาย (RT-W5):** `chat_messages.seq` นับต่อ Club จาก `clubs.chat_seq` ซึ่งเพิ่มใต้ row lock ของ `clubs` (lock เดียวกับที่ทุกการเขียนของ Club ใช้) ใน transaction เดียวกับการ insert ลำดับ `seq` จึงเป็นลำดับ commit และสมาชิกทุกคนเห็นลำดับเดียวกัน (AC5) ตรวจสมาชิกซ้ำใต้ lock (RT-W2 แบบเดียวกับ Task 052) คนที่ออกแล้วได้ `CLUB_NOT_FOUND` และไม่มีอะไรถูกเขียน publish ไปที่ `ClubSocketHub.PublishChat` หลัง commit เท่านั้น
+2. **กันซ้ำ (RT-W3, E9):** `client_msg_id` ที่ Client สร้าง unique ต่อ (club, user) ส่งซ้ำได้ ack ของข้อความเดิมและไม่ publish ใหม่
+3. **ข้อความ** (`{type, id, payload}` ตามข้อ 4):
+
+   | type | ทาง | id | payload |
+   |---|---|---|---|
+   | `chat.resume` | Client → Server | – | `{afterSeq}` seq ล่าสุดที่ Client มี (0 = ไม่มี) |
+   | `chat.send` | Client → Server | id ของ Client (1–64 ตัว `A–Z a–z 0–9 - _`) | `{body}` 1–1,000 ตัวอักษร (grapheme) หลังตัดช่องว่าง และไม่เกิน 16 KB (UTF-8) |
+   | `chat.ack` | Server → ผู้ส่ง | id เดิม | ข้อความที่บันทึกแล้ว |
+   | `chat.message` | Server → ทุก Connection ของ Club รวมผู้ส่ง | `seq` | ข้อความ (รูปเดียวกับ API ประวัติ) |
+   | `chat.resync` | Server → Client | – | `{}` พลาดเกิน 100 ข้อความ หรือ `afterSeq` เกิน seq ล่าสุดของ Club ให้ทิ้งข้อความสด โหลดประวัติหน้าล่าสุดแล้ว resume จากหน้านั้น |
+   | `error` | Server → ผู้ส่ง | id เดิม | `{code}`: `CHAT_MESSAGE_LENGTH`, `CHAT_MESSAGE_ID_INVALID`, `CLUB_NOT_FOUND`, `INTERNAL`, `BAD_MESSAGE` |
+
+4. **Resume (RT-W6, E8):** Connection ไม่ส่ง Chat จนกว่าจะได้ `chat.resume` แล้วส่งข้อความหลัง `afterSeq` จาก DB ตามลำดับ ต่อด้วยข้อความสด แต่ละ Connection จำ `lastSent` ข้อความสดที่ `seq` ≤ `lastSent` ถูกข้าม ถ้ามีช่องว่าง (publish ของคนละ commit มาสลับกัน หรือ buffer 64 ข้อความต่อ Connection เต็มแล้วได้สัญญาณ `ChatGap`) จะอ่านส่วนที่ขาดจาก DB ก่อน เพราะข้อความก่อนหน้าต้อง commit ก่อนเสมอ (lock) ผู้ส่งที่ช้าจึงไม่ทำให้คนส่งรอ อ่าน DB ไม่สำเร็จปิดด้วย 1011 แล้ว Client resume ใหม่
+5. **Web:** โหลดประวัติก่อน แล้วทุกครั้งที่ Connection เปิดใหม่ส่ง `chat.resume` ด้วย seq ล่าสุดที่ได้รับตามลำดับ (ประวัติ + `chat.message`; ack ไม่นับ เพราะข้อความก่อนหน้าอาจยังมาไม่ถึง) ข้อความของฉันแสดง "กำลังส่ง…" จนได้ ack ถ้า Socket ไม่เปิด, ได้ `error`, ไม่มี ack ใน 10 วินาที หรือ Connection ที่ส่งไปหลุด จะเป็น "ส่งไม่สำเร็จ · ลองใหม่" ซึ่งส่งซ้ำด้วย id เดิม ข้อความที่ Server บันทึกไปแล้วจะกลับมาทาง resume และเลิกแสดงว่าไม่สำเร็จ ข้อความที่ยังไม่ได้ส่งเก็บใน `sessionStorage` เพื่อไม่ให้หายเมื่อ Session หมดแล้วต้องไปหน้า Login (E7)
+6. **ขนาด:** อ่านข้อความจาก Client ได้ไม่เกิน 64 KB ต่อข้อความ (เดิม 16 KB) เพราะ 1,000 grapheme ที่เป็นภาษาไทยมีวรรณยุกต์หรือ Emoji หลายตัวรวมกันอาจเกิน 16 KB ข้อความที่ยาวกว่านั้นทำให้ Connection ปิด (1009) ตัวข้อความจึงจำกัด 16 KB (UTF-8) ทั้ง API และ Web ให้ `chat.send` ไม่ถึง 64 KB เสมอ

@@ -112,3 +112,27 @@ func TestSocketSubscriptionFirstCloseWins(t *testing.T) {
 		t.Fatal("plain close")
 	}
 }
+
+// A chat message goes to every open connection of its club only; one that is
+// too far behind is told on ChatGap instead of holding up the sender (task 040).
+func TestSocketHubPublishesChatToTheClubWithoutWaiting(t *testing.T) {
+	h, _, _ := socketHub()
+	a, b, other := h.Subscribe(1, 7, "s7"), h.Subscribe(1, 8, "s8"), h.Subscribe(2, 7, "s7")
+	h.PublishChat(ChatMessage{ClubID: 1, Seq: 1, Data: []byte(`{}`)})
+	for _, s := range []*ClubSocketSubscription{a, b} {
+		if m := <-s.Chat(); m.Seq != 1 {
+			t.Fatalf("got seq %d", m.Seq)
+		}
+	}
+	if len(other.Chat()) != 0 {
+		t.Fatal("another club's connection got the message")
+	}
+	for i := 0; i < chatBuffer+5; i++ { // nobody reads a
+		h.PublishChat(ChatMessage{ClubID: 1, Seq: int64(i + 2)})
+	}
+	if len(a.Chat()) != chatBuffer || len(a.ChatGap()) != 1 {
+		t.Fatalf("buffered %d, gap %d", len(a.Chat()), len(a.ChatGap()))
+	}
+	a.Close()
+	h.PublishChat(ChatMessage{ClubID: 1, Seq: 99}) // a closed one is left out
+}

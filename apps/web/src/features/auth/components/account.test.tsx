@@ -44,8 +44,12 @@ describe("account menu", () => {
     expect(items).toEqual(["👤 โปรไฟล์ของฉัน", "🔑 เปลี่ยนรหัสผ่าน", "🚪 ออกจากระบบ"]);
   });
 
-  it("asks for confirmation, then logs out and goes to login", async () => {
+  it("asks for confirmation, then logs out, clears the tab's unsent chat and goes to login", async () => {
     vi.mocked(authApi.logout).mockResolvedValue();
+    sessionStorage.setItem(
+      "thc.chat.unsent.u1.c1",
+      '[{"clientMsgId":"x","body":"ลับ","createdAt":"t"}]',
+    );
     renderWithProviders(<MenuRoutes />, { path: "/home" });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "เมนูบัญชี" }));
@@ -57,6 +61,7 @@ describe("account menu", () => {
 
     expect(await screen.findByText("login page")).toBeTruthy();
     expect(authApi.logout).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem("thc.chat.unsent.u1.c1")).toBeNull();
   });
 
   it("closes the confirmation without logging out on cancel", async () => {

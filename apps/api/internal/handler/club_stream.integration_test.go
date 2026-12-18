@@ -46,6 +46,7 @@ type streamServer struct {
 	// The club WebSocket (task 039) runs on the same server and buses.
 	socketHub *events.ClubSocketHub
 	sockets   usecase.ClubSocketUsecase
+	chat      usecase.ChatUsecase // task 040
 }
 
 // newStreamServer is the full HTTP stack with the club stream. The server has
@@ -101,7 +102,9 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	routers.RegisterMembershipRoutes(r, handler.NewMembershipHandler(usecase.NewMembershipUsecase(cfg, clubs,
 		repository.NewMembershipRepository(db), repository.NewActivityRepository(db), st, clock, zap.NewNop(), eventLog, access)), requireAuth)
 	socketHub := events.NewClubSocketHub(revocations, access)
-	sockets := usecase.NewClubSocketUsecase(cfg, clubs, socketHub, auth, zap.NewNop())
+	chat := usecase.NewChatUsecase(cfg, db, clubs, repository.NewChatRepository(db), users, socketHub, st, clock)
+	routers.RegisterChatRoutes(r, handler.NewChatHandler(chat), requireAuth)
+	sockets := usecase.NewClubSocketUsecase(cfg, clubs, chat, socketHub, auth, zap.NewNop())
 	routers.RegisterClubSocketRoutes(r, handler.NewClubSocketHandler(sockets, cfg), requireAuth)
 	srv := httptest.NewUnstartedServer(r)
 	srv.Config.ReadTimeout = 300 * time.Millisecond
@@ -110,8 +113,11 @@ func newStreamServer(t *testing.T, heartbeat time.Duration) *streamServer {
 	t.Cleanup(func() {
 		sockets.Shutdown(context.Background())
 		srv.Close()
+		// Each server has its own pool: left open, -count=3 runs out of
+		// Postgres connections ("too many clients").
+		_ = db.Close()
 	})
-	return &streamServer{srv: srv, db: db.Gorm(), users: users, socketHub: socketHub, sockets: sockets}
+	return &streamServer{srv: srv, db: db.Gorm(), users: users, socketHub: socketHub, sockets: sockets, chat: chat}
 }
 
 // signUpAs registers a user with a known email.

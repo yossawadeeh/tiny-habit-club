@@ -108,6 +108,15 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		}
 	}
 
+	// A chat message in each club (task 040).
+	chat := repository.NewChatRepository(db)
+	for _, c := range []*models.Club{doomed, kept} {
+		if err := chat.Append(ctx, &models.ChatMessage{ClubID: c.ID, UserID: friend.ID,
+			ClientMsgID: utils.NewPublicID(), Body: "สวัสดี", CreatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	photoKeys := []string{ownersPhoto.StorageKey, friendsPhoto.StorageKey}
 	t.Cleanup(func() { db.Gorm().Exec("DELETE FROM storage_deletions WHERE storage_key IN ?", photoKeys) })
 
@@ -147,6 +156,7 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 		"club_stream_events": count("club_stream_events", "club_id = ?", doomed.ID),
 		"activities":         count("activities", "club_id = ?", doomed.ID),
 		"reactions":          count("reactions", "check_in_id IN (SELECT id FROM check_ins WHERE club_id = ?)", doomed.ID),
+		"chat_messages":      count("chat_messages", "club_id = ?", doomed.ID),
 	} {
 		if n != 0 {
 			t.Errorf("%d rows left in %s", n, table)
@@ -156,7 +166,8 @@ func TestDeleteClubRemovesEveryRowOfTheClubOnlyUS53(t *testing.T) {
 	if count("club_members", "club_id = ?", kept.ID) != 2 || count("check_ins", "club_id = ?", kept.ID) != 2 ||
 		count("files", "id IN ?", []uint{keptPhoto.ID, unused.ID}) != 2 ||
 		count("club_stream_events", "club_id = ?", kept.ID) != 1 || count("activities", "club_id = ?", kept.ID) != 2 ||
-		count("reactions", "check_in_id IN (SELECT id FROM check_ins WHERE club_id = ?)", kept.ID) != 1 {
+		count("reactions", "check_in_id IN (SELECT id FROM check_ins WHERE club_id = ?)", kept.ID) != 1 ||
+		count("chat_messages", "club_id = ?", kept.ID) != 1 {
 		t.Fatal("deleted rows of another club or an unused upload")
 	}
 

@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS chat_messages;
+ALTER TABLE clubs DROP COLUMN IF EXISTS chat_seq;
