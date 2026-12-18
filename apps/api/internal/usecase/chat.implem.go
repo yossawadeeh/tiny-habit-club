@@ -119,20 +119,34 @@ func (u *chatUsecase) Send(ctx context.Context, clubID, userID uint, clientMsgID
 	if err != nil {
 		return nil, mapStreamErr(err)
 	}
-	views, err := u.views(ctx, []composeModel.ChatMessageRow{row})
-	if err != nil {
-		return nil, err
-	}
-	msg := &views[0]
+	// Committed: from here nothing may fail, or the message would be stored
+	// but never sent out, and a retry (the duplicate path) wouldn't send it
+	// either. The view outlives a cancelled request, and a picture that can't
+	// be signed is left out.
+	msg := u.view(context.WithoutCancel(ctx), row)
 	if created {
 		// Stored first, then sent out (RT-W5). A duplicate was sent out the first time.
-		data, err := json.Marshal(msg)
-		if err != nil {
-			return nil, apperror.Internal(err)
-		}
+		data, _ := json.Marshal(msg) // plain strings and numbers: can't fail
 		u.hub.PublishChat(events.ChatMessage{ClubID: clubID, Seq: msg.Seq, Data: data})
 	}
 	return msg, nil
+}
+
+// view is one message without failing: no picture if it can't be signed.
+func (u *chatUsecase) view(ctx context.Context, r composeModel.ChatMessageRow) *ChatMessage {
+	m := chatView(r, u.cfg.Location)
+	if key := r.Sender.AvatarKey; key != nil {
+		if s, err := u.storage.PresignGet(ctx, *key, AvatarURLTTL); err == nil {
+			m.Sender.AvatarURL = &s
+		}
+	}
+	return &m
+}
+
+func chatView(r composeModel.ChatMessageRow, loc *time.Location) ChatMessage {
+	return ChatMessage{Seq: r.Seq, ClientMsgID: r.ClientMsgID, Body: r.Body,
+		SentAt: r.CreatedAt.In(loc).Format(time.RFC3339),
+		Sender: ChatSender{ID: r.Sender.PublicID, DisplayName: r.Sender.DisplayName, HasLeft: !r.Sender.Active}}
 }
 
 func (u *chatUsecase) After(ctx context.Context, clubID uint, afterSeq int64, limit int) ([]ChatMessage, error) {
@@ -149,9 +163,7 @@ func (u *chatUsecase) views(ctx context.Context, rows []composeModel.ChatMessage
 	urls := map[string]*string{}
 	out := make([]ChatMessage, 0, len(rows))
 	for _, r := range rows {
-		m := ChatMessage{Seq: r.Seq, ClientMsgID: r.ClientMsgID, Body: r.Body,
-			SentAt: r.CreatedAt.In(u.cfg.Location).Format(time.RFC3339),
-			Sender: ChatSender{ID: r.Sender.PublicID, DisplayName: r.Sender.DisplayName, HasLeft: !r.Sender.Active}}
+		m := chatView(r, u.cfg.Location)
 		if key := r.Sender.AvatarKey; key != nil {
 			url, ok := urls[*key]
 			if !ok {
