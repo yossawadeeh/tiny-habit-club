@@ -3,7 +3,7 @@ id: 045
 title: Responsive ที่ 360 / 390 / 768 / 1280 px ทุกหน้า ตาม PRD 7.2
 feature: ui-polish
 kind: story
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: medium
