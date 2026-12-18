@@ -95,12 +95,12 @@ MVP รันบน Server เดียว (PRD Section 7 Scale) จึงยั
    | type | ทาง | id | payload |
    |---|---|---|---|
    | `chat.resume` | Client → Server | – | `{afterSeq}` seq ล่าสุดที่ Client มี (0 = ไม่มี) |
-   | `chat.send` | Client → Server | id ของ Client (1–64 ตัว `A–Z a–z 0–9 - _`) | `{body}` 1–1,000 ตัวอักษร (grapheme) หลังตัดช่องว่าง |
+   | `chat.send` | Client → Server | id ของ Client (1–64 ตัว `A–Z a–z 0–9 - _`) | `{body}` 1–1,000 ตัวอักษร (grapheme) หลังตัดช่องว่าง และไม่เกิน 16 KB (UTF-8) |
    | `chat.ack` | Server → ผู้ส่ง | id เดิม | ข้อความที่บันทึกแล้ว |
    | `chat.message` | Server → ทุก Connection ของ Club รวมผู้ส่ง | `seq` | ข้อความ (รูปเดียวกับ API ประวัติ) |
-   | `chat.resync` | Server → Client | – | `{}` พลาดเกิน 100 ข้อความ ให้โหลดประวัติหน้าล่าสุดแล้ว resume ใหม่ |
+   | `chat.resync` | Server → Client | – | `{}` พลาดเกิน 100 ข้อความ หรือ `afterSeq` เกิน seq ล่าสุดของ Club ให้ทิ้งข้อความสด โหลดประวัติหน้าล่าสุดแล้ว resume จากหน้านั้น |
    | `error` | Server → ผู้ส่ง | id เดิม | `{code}`: `CHAT_MESSAGE_LENGTH`, `CHAT_MESSAGE_ID_INVALID`, `CLUB_NOT_FOUND`, `INTERNAL`, `BAD_MESSAGE` |
 
 4. **Resume (RT-W6, E8):** Connection ไม่ส่ง Chat จนกว่าจะได้ `chat.resume` แล้วส่งข้อความหลัง `afterSeq` จาก DB ตามลำดับ ต่อด้วยข้อความสด แต่ละ Connection จำ `lastSent` ข้อความสดที่ `seq` ≤ `lastSent` ถูกข้าม ถ้ามีช่องว่าง (publish ของคนละ commit มาสลับกัน หรือ buffer 64 ข้อความต่อ Connection เต็มแล้วได้สัญญาณ `ChatGap`) จะอ่านส่วนที่ขาดจาก DB ก่อน เพราะข้อความก่อนหน้าต้อง commit ก่อนเสมอ (lock) ผู้ส่งที่ช้าจึงไม่ทำให้คนส่งรอ อ่าน DB ไม่สำเร็จปิดด้วย 1011 แล้ว Client resume ใหม่
 5. **Web:** โหลดประวัติก่อน แล้วทุกครั้งที่ Connection เปิดใหม่ส่ง `chat.resume` ด้วย seq ล่าสุดที่ได้รับตามลำดับ (ประวัติ + `chat.message`; ack ไม่นับ เพราะข้อความก่อนหน้าอาจยังมาไม่ถึง) ข้อความของฉันแสดง "กำลังส่ง…" จนได้ ack ถ้า Socket ไม่เปิด, ได้ `error`, ไม่มี ack ใน 10 วินาที หรือ Connection ที่ส่งไปหลุด จะเป็น "ส่งไม่สำเร็จ · ลองใหม่" ซึ่งส่งซ้ำด้วย id เดิม ข้อความที่ Server บันทึกไปแล้วจะกลับมาทาง resume และเลิกแสดงว่าไม่สำเร็จ ข้อความที่ยังไม่ได้ส่งเก็บใน `sessionStorage` เพื่อไม่ให้หายเมื่อ Session หมดแล้วต้องไปหน้า Login (E7)
-6. **ขนาด:** อ่านข้อความจาก Client ได้ไม่เกิน 64 KB ต่อข้อความ (เดิม 16 KB) เพราะ 1,000 grapheme ที่เป็นภาษาไทยมีวรรณยุกต์หรือ Emoji หลายตัวรวมกันอาจเกิน 16 KB ข้อความที่ยาวกว่านั้นทำให้ Connection ปิด (1009)
+6. **ขนาด:** อ่านข้อความจาก Client ได้ไม่เกิน 64 KB ต่อข้อความ (เดิม 16 KB) เพราะ 1,000 grapheme ที่เป็นภาษาไทยมีวรรณยุกต์หรือ Emoji หลายตัวรวมกันอาจเกิน 16 KB ข้อความที่ยาวกว่านั้นทำให้ Connection ปิด (1009) ตัวข้อความจึงจำกัด 16 KB (UTF-8) ทั้ง API และ Web ให้ `chat.send` ไม่ถึง 64 KB เสมอ
