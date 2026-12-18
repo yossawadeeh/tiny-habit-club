@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 8 | 6 | 0 |
-| User Story | 20 | 4 | 0 |
-| Task | 46 | 1 | 7 |
+| Feature | 9 | 5 | 0 |
+| User Story | 21 | 3 | 0 |
+| Task | 47 | 0 | 7 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -66,9 +66,9 @@
 
 - 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md) todo · ⚠️ ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041) · ขาด AC10 Typing Indicator (041)
 
-## F11 · Online Presence (WebSocket) — 🟡 in progress
+## F11 · Online Presence (WebSocket) — ✅ done
 
-- 🟡 **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — in progress · [042](../../tasks/042-online-presence.md) review
+- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md)
 
 ## F12 · Admin Password Reset — ✅ done
 

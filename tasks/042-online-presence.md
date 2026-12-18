@@ -5,7 +5,7 @@ feature: online-presence
 kind: story
 covers: [US-11.1]
 touches: []
-status: review
+status: done
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
