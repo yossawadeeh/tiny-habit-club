@@ -51,6 +51,7 @@ type socketClubs interface {
 type socketChat interface {
 	Send(ctx context.Context, clubID, userID uint, clientMsgID, body string) (*ChatMessage, error)
 	After(ctx context.Context, clubID uint, afterSeq int64, limit int) ([]ChatMessage, error)
+	LastSeq(ctx context.Context, clubID uint) (int64, error)
 }
 
 type clubSocketUsecase struct {

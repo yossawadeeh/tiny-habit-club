@@ -47,8 +47,9 @@ func (s *clubSocket) chatSend(ctx context.Context, conn SocketConn, m SocketMess
 }
 
 // chatResume sends the messages after the client's last seq, then lets live
-// ones through (RT-W6, E8). Too many missed: chat.resync, and nothing more
-// until the client resumes again.
+// ones through (RT-W6, E8). Too many missed, or a seq the club never reached
+// (the client's cache outlived the data): chat.resync, and nothing more until
+// the client resumes again.
 func (s *clubSocket) chatResume(ctx context.Context, conn SocketConn, m SocketMessage) error {
 	var p struct {
 		AfterSeq *int64 `json:"afterSeq"`
@@ -57,13 +58,19 @@ func (s *clubSocket) chatResume(ctx context.Context, conn SocketConn, m SocketMe
 		return s.send(ctx, conn, socketError(m.ID, "BAD_MESSAGE"))
 	}
 	rctx, cancel := context.WithTimeout(ctx, s.u.checkTimeout)
+	defer cancel()
 	msgs, err := s.u.chat.After(rctx, s.clubID, *p.AfterSeq, chatResumeMax+1)
-	cancel()
+	ahead := false
+	if err == nil && len(msgs) == 0 && *p.AfterSeq > 0 {
+		var last int64
+		last, err = s.u.chat.LastSeq(rctx, s.clubID)
+		ahead = *p.AfterSeq > last
+	}
 	if err != nil {
 		s.u.logger.Error("chat resume failed", zap.Error(err))
 		return errChatRead
 	}
-	if len(msgs) > chatResumeMax {
+	if ahead || len(msgs) > chatResumeMax {
 		s.resumed = false
 		return s.send(ctx, conn, SocketMessage{Type: SocketChatResync, Payload: json.RawMessage(emptyJSON)})
 	}

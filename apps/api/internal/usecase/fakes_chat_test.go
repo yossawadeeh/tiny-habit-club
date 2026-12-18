@@ -64,6 +64,15 @@ func (f *fakeChat) After(_ context.Context, _ uint, afterSeq int64, limit int) (
 	return out, nil
 }
 
+func (f *fakeChat) LastSeq(context.Context, uint) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failRead {
+		return 0, errFakeChatRead
+	}
+	return int64(len(f.msgs)), nil
+}
+
 // add stores a message with the next seq; f.mu held.
 func (f *fakeChat) add(userID uint, clientMsgID, body string) usecase.ChatMessage {
 	if f.byClient == nil {

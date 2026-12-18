@@ -23,6 +23,9 @@ type ChatRepository interface {
 	// the lock is held until commit, so seq order is commit order.
 	// ErrClubGone if the club was deleted.
 	Append(ctx context.Context, m *models.ChatMessage) error
+	// LastSeq returns the club's latest seq (0 before the first message).
+	// ErrClubGone if the club no longer exists.
+	LastSeq(ctx context.Context, clubID uint) (int64, error)
 	// After returns up to limit messages of the club with seq > seq, oldest first.
 	After(ctx context.Context, clubID uint, seq int64, limit int) ([]composeModel.ChatMessageRow, error)
 	// Before returns the latest limit messages of the club with seq < before

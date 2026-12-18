@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,8 @@ func (m *memChat) Append(_ context.Context, msg *models.ChatMessage) error {
 	m.rows = append(m.rows, *msg)
 	return nil
 }
+
+func (m *memChat) LastSeq(context.Context, uint) (int64, error) { return int64(len(m.rows)), nil }
 
 func (m *memChat) After(context.Context, uint, int64, int) ([]composeModel.ChatMessageRow, error) {
 	return nil, nil
@@ -92,5 +95,40 @@ func TestSendPublishesAStoredMessageEvenWhenItsPictureCantBeSigned(t *testing.T)
 	}
 	if len(sub.Chat()) != 0 || len(chat.rows) != 1 {
 		t.Fatal("the retry stored or published again")
+	}
+}
+
+// A message is also capped at 16 KB of UTF-8, so 1,000 heavy graphemes can't
+// outgrow the socket's 64 KB frame limit; the cap itself is fine.
+func TestSendCapsAMessageAt16KB(t *testing.T) {
+	users := newFakeUsers()
+	sender := &models.User{PublicID: "u-pub", Email: "m@x.com", DisplayName: "มายด์"}
+	if err := users.Create(context.Background(), sender); err != nil {
+		t.Fatal(err)
+	}
+	clubs := newFakeClubs()
+	clubs.addMember(1, sender.ID)
+	hub := events.NewClubSocketHub(events.NewSessionRevocations(), events.NewClubAccess())
+	chat := &memChat{}
+	uc := usecase.NewChatUsecase(testConfig(t), fakeTx{}, clubs, chat, users, hub,
+		newFakeStorage(), &utils.FixedClock{T: time.Date(2026, 11, 25, 0, 3, 0, 0, time.UTC)})
+
+	family := "👨‍👩‍👧‍👦" // one character, 25 bytes
+	heavy := strings.Repeat(family, 1000)
+	if _, err := uc.Send(context.Background(), 1, sender.ID, "c-1", heavy); !errors.Is(err, usecase.ErrChatMessageLength) {
+		t.Fatalf("1,000 characters of 25,000 bytes: err = %v, want CHAT_MESSAGE_LENGTH", err)
+	}
+	atCap := strings.Repeat(family, 655) + "123456789" // 664 characters, 16,384 bytes
+	if len(atCap) != usecase.ChatBodyMaxBytes {
+		t.Fatalf("setup: %d bytes", len(atCap))
+	}
+	if _, err := uc.Send(context.Background(), 1, sender.ID, "c-2", atCap); err != nil {
+		t.Fatalf("16,384 bytes: %v", err)
+	}
+	if _, err := uc.Send(context.Background(), 1, sender.ID, "c-3", atCap+"1"); !errors.Is(err, usecase.ErrChatMessageLength) {
+		t.Fatalf("16,385 bytes: err = %v, want CHAT_MESSAGE_LENGTH", err)
+	}
+	if len(chat.rows) != 1 {
+		t.Fatalf("stored %d messages, want 1", len(chat.rows))
 	}
 }

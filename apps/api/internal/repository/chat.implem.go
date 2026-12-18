@@ -44,6 +44,17 @@ func (r *chatRepository) Append(ctx context.Context, m *models.ChatMessage) erro
 	return mapClubWriteErr(r.db.Conn(ctx).Create(m).Error)
 }
 
+func (r *chatRepository) LastSeq(ctx context.Context, clubID uint) (int64, error) {
+	var seqs []int64
+	if err := r.db.Conn(ctx).Raw("SELECT chat_seq FROM clubs WHERE id = ?", clubID).Scan(&seqs).Error; err != nil {
+		return 0, err
+	}
+	if len(seqs) == 0 {
+		return 0, ErrClubGone
+	}
+	return seqs[0], nil
+}
+
 // chatRow is one row of the message query: the message and its sender now.
 type chatRow struct {
 	Seq               int64

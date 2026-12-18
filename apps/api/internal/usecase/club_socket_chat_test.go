@@ -155,6 +155,26 @@ func TestResumingTooFarBackAsksForAResync(t *testing.T) {
 	wantChat(t, c, 101, 102)
 }
 
+// A seq the club never reached (the client's cache outlived the data) asks
+// for a resync instead of silently skipping every message up to it.
+func TestResumingPastTheLatestSeqAsksForAResync(t *testing.T) {
+	e := newSocketEnv(t)
+	c, _ := e.run(t, e.owner, "tok7")
+	e.chat.store(3)
+	resume(t, c, 50)
+	if m := c.next(t); m.Type != usecase.SocketChatResync {
+		t.Fatalf("got %+v, want chat.resync", m)
+	}
+	e.chat.publish(e.chat.store(1)[0])
+	settle(t, c)
+	c.nothingWritten(t)
+	resume(t, c, 3)
+	wantChat(t, c, 4)
+	// At the latest seq: nothing to send, and live messages come through.
+	e.chat.publish(e.chat.store(1)[0])
+	wantChat(t, c, 5)
+}
+
 // chat.send is acked with the stored message (RT-W4); the same id again gets
 // the same ack and nothing new goes out (RT-W3, E9). Everyone, the sender
 // too, gets it once as chat.message.

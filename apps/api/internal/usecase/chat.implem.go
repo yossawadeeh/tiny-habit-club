@@ -77,7 +77,7 @@ func (u *chatUsecase) Send(ctx context.Context, clubID, userID uint, clientMsgID
 		return nil, ErrChatMessageIDInvalid
 	}
 	body = utils.TrimText(body)
-	if n := utils.CharCount(body); n < 1 || n > ChatBodyMaxChars {
+	if n := utils.CharCount(body); n < 1 || n > ChatBodyMaxChars || len(body) > ChatBodyMaxBytes {
 		return nil, ErrChatMessageLength
 	}
 	var row composeModel.ChatMessageRow
@@ -155,6 +155,14 @@ func (u *chatUsecase) After(ctx context.Context, clubID uint, afterSeq int64, li
 		return nil, apperror.Internal(err)
 	}
 	return u.views(ctx, rows)
+}
+
+func (u *chatUsecase) LastSeq(ctx context.Context, clubID uint) (int64, error) {
+	seq, err := u.messages.LastSeq(ctx, clubID)
+	if err != nil {
+		return 0, apperror.Internal(err)
+	}
+	return seq, nil
 }
 
 // views turns rows into messages: the sender's picture is one short-lived

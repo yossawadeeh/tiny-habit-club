@@ -8,6 +8,11 @@ const (
 	// ChatBodyMaxChars: a message is 1–1,000 characters (graphemes, like the
 	// check-in message) after trimming (US-10.1 AC2).
 	ChatBodyMaxChars = 1000
+	// ChatBodyMaxBytes also bounds a message's UTF-8 size: a grapheme can be
+	// many bytes (emoji with modifiers, combining marks), and a chat.send must
+	// stay under the socket's 64 KB read limit. Over it: CHAT_MESSAGE_LENGTH,
+	// like over 1,000 characters.
+	ChatBodyMaxBytes = 16 * 1024
 	// chatClientIDMaxLen bounds the client's id of a message (RT-W3).
 	chatClientIDMaxLen = 64
 )
@@ -59,4 +64,6 @@ type ChatUsecase interface {
 	// After returns up to limit messages of clubID with seq > afterSeq,
 	// oldest first (RT-W6). The caller has checked the membership.
 	After(ctx context.Context, clubID uint, afterSeq int64, limit int) ([]ChatMessage, error)
+	// LastSeq returns clubID's latest seq, 0 before the first message.
+	LastSeq(ctx context.Context, clubID uint) (int64, error)
 }

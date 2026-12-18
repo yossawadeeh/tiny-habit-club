@@ -213,6 +213,41 @@ func TestReconnectingGetsTheTwentyMissedInOrderE8(t *testing.T) {
 	back.quiet(t)
 }
 
+// Past 100 missed messages the client is told to reload instead (RT-W6), and
+// a seq the club never reached gets the same answer; resuming from a seq at
+// most 100 back then catches up and goes live.
+func TestResumingPastAHundredMissedAsksForAResync(t *testing.T) {
+	s := newStreamServer(t, 25*time.Second)
+	owner, _ := signUpAs(t, s.srv, "มายด์")
+	friend, _ := signUpAs(t, s.srv, "บอส")
+	base, _ := newStreamClub(t, s, owner, friend)
+	a := openSocket(t, owner, base) // sends only: no chat.resume
+	for i := 1; i <= 101; i++ {
+		chatSend(t, a, fmt.Sprintf("m-%d", i), fmt.Sprintf("ข้อความ %d", i))
+		ackOf(t, a, fmt.Sprintf("m-%d", i))
+	}
+	for _, after := range []int64{0, 500} {
+		b := chatSocket(t, friend, base, after)
+		if m := nextChat(t, b); m.Type != usecase.SocketChatResync {
+			t.Fatalf("resume after %d: got %s %s, want chat.resync", after, m.Type, m.Payload)
+		}
+		chatSend(t, a, fmt.Sprintf("x-%d", after), "ระหว่างรอ")
+		ackOf(t, a, fmt.Sprintf("x-%d", after))
+		b.quiet(t) // not resumed: live messages wait
+		_ = b.conn.CloseNow()
+	}
+	// 103 messages now: from seq 3 the 100 missed come in order, then live.
+	b := chatSocket(t, friend, base, 3)
+	missed := chatMessages(t, b, 100)
+	wantSeqs(t, missed, 4)
+	b.quiet(t)
+	chatSend(t, a, "live", "กลับมาแล้ว")
+	ackOf(t, a, "live")
+	if got := chatMessages(t, b, 1); got[0].Seq != 104 {
+		t.Fatalf("live after resume: %+v", got)
+	}
+}
+
 // Two members send 25 messages each at the same time. seq follows the order
 // the server stored them: 1..50 without gaps, created_at in the same order,
 // each sender's messages in the order they were sent, and a third member sees
