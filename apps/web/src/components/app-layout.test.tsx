@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "@/app";
 import { renderWithProviders } from "@/test-utils";
@@ -27,7 +28,9 @@ describe("signed-in layout", () => {
     renderWithProviders(<AppRoutes />, { path: "/home" });
     expect(await screen.findByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
     const bottom = screen.getByRole("navigation", { name: "เมนูล่าง" });
-    expect(bottom.querySelectorAll("a")).toHaveLength(3);
+    // home and create are links; account is a button that opens the sheet
+    expect(bottom.querySelectorAll("a")).toHaveLength(2);
+    expect(within(bottom).getByRole("button", { name: /บัญชี/ })).toBeTruthy();
     expect(bottom.textContent).toContain("หน้าแรก");
     expect(bottom.textContent).toContain("สร้าง Club");
     expect(bottom.textContent).toContain("บัญชี");
@@ -37,6 +40,51 @@ describe("signed-in layout", () => {
     renderWithProviders(<AppRoutes />, { path: "/home" });
     const sidebar = await screen.findByRole("navigation", { name: "เมนูหลัก" });
     expect(sidebar.querySelector('[aria-current="page"]')?.textContent).toContain("หน้าแรก");
+  });
+});
+
+describe("account bottom sheet (PRD 7.2)", () => {
+  it("opens from the bottom bar's account button without leaving the page", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    const bottom = await screen.findByRole("navigation", { name: "เมนูล่าง" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(within(bottom).getByRole("button", { name: /บัญชี/ }));
+    const sheet = await screen.findByRole("dialog", { name: "บัญชี" });
+    expect(
+      within(sheet)
+        .getByRole("menuitem", { name: /โปรไฟล์ของฉัน/ })
+        .getAttribute("href"),
+    ).toBe("/account/profile");
+    expect(within(sheet).getByRole("menuitem", { name: /เปลี่ยนรหัสผ่าน/ })).toBeTruthy();
+    expect(within(sheet).getByText("mind@x.com")).toBeTruthy();
+    // still on Home
+    expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
+  });
+
+  it("closes with Escape and when a menu link is chosen", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    const bottom = await screen.findByRole("navigation", { name: "เมนูล่าง" });
+    const open = within(bottom).getByRole("button", { name: /บัญชี/ });
+    await user.click(open);
+    await screen.findByRole("dialog", { name: "บัญชี" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(open);
+    await user.click(await screen.findByRole("menuitem", { name: /โปรไฟล์ของฉัน/ }));
+    expect(screen.queryByRole("dialog", { name: "บัญชี" })).toBeNull();
+  });
+
+  it("asks before logging out, and Cancel closes the whole sheet", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    const bottom = await screen.findByRole("navigation", { name: "เมนูล่าง" });
+    await user.click(within(bottom).getByRole("button", { name: /บัญชี/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /ออกจากระบบ/ }));
+    expect(await screen.findByRole("dialog", { name: /ออกจากระบบไหม/ })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

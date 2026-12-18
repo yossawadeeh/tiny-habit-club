@@ -79,7 +79,7 @@ export function GoalPicker({ type, target, onChange }: GoalPickerProps) {
           <span>ครั้ง / {periodUnit(type)}</span>
         </div>
       )}
-      <span className="text-[13px] text-muted">
+      <span className="text-note text-muted">
         ทำวันไหนก็ได้ · Check-in ได้วันละ 1 ครั้ง · ทำเกินเป้าได้ ✨ · สัปดาห์ = 1–7 ครั้ง · เดือน = 1–28 ครั้ง
       </span>
     </div>

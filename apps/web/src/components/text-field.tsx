@@ -65,12 +65,12 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         ) : null}
       </div>
       {error ? (
-        <span id={errorId} className="text-[13px] text-danger-ink">
+        <span id={errorId} className="text-note text-danger-ink">
           ⚠️ {error}
         </span>
       ) : null}
       {hint ? (
-        <span id={hintId} className="text-[13px] text-muted">
+        <span id={hintId} className="text-note text-muted">
           {hint}
         </span>
       ) : null}

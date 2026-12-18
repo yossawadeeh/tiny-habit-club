@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 export interface DialogProps {
@@ -59,7 +60,9 @@ export function Dialog({
     };
   }, []);
 
-  return (
+  // In the body, not where it is used: a parent with position: fixed (the pinned
+  // check-in bar) would otherwise trap it under the bottom menu.
+  return createPortal(
     // Esc and ✕ are the keyboard ways to close; a backdrop click is only a pointer shortcut.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
@@ -98,6 +101,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

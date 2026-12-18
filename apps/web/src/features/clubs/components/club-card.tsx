@@ -90,13 +90,13 @@ export function ClubCard({ club, action }: ClubCardProps) {
               {club.name}
             </Link>
           </h2>
-          <span className="text-[13px] text-muted-strong">🎯 {goalLabel(club.goal)}</span>
+          <span className="text-note text-muted-strong">🎯 {goalLabel(club.goal)}</span>
         </div>
       </div>
       {p && status ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-[13px] font-semibold text-muted-strong">
+            <span className="text-note font-semibold text-muted-strong">
               {thisPeriod(p.goalType)}ของฉัน
             </span>
             <span className={cn("rounded-full px-2.5 py-[3px] text-xs font-bold", status.tone)}>
@@ -128,7 +128,7 @@ export function ClubCard({ club, action }: ClubCardProps) {
           </div>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
+      <div className="flex flex-wrap gap-2 text-note font-semibold">
         {p ? (
           <span
             className={cn("rounded-full px-2.5 py-[5px]", highlight ? "bg-sun-soft" : "bg-subtle")}

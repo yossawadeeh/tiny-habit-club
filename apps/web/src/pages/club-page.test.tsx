@@ -423,6 +423,26 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(activityPanel?.getAttribute("role")).toBe("tabpanel");
   });
 
+  it("pins the check-in button on phones, except on the Chat tab where the composer takes the bottom (PRD 7.2)", async () => {
+    fakeApi();
+    renderClubPage();
+    const user = userEvent.setup();
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    const pinned = () => {
+      const wrapper = screen.getByRole("button", { name: /Check-in วันนี้/ }).parentElement;
+      if (!wrapper) throw new Error("no wrapper");
+      return wrapper;
+    };
+    // fixed above the bottom menu below md, back in the header from md up
+    expect(pinned().className).toContain("max-md:fixed");
+    expect(pinned().className).toContain("max-md:bottom-[calc(57px+env(safe-area-inset-bottom))]");
+    expect(pinned().className).not.toContain("max-md:hidden");
+    await user.click(screen.getByRole("tab", { name: "💬 Chat" }));
+    expect(pinned().className).toContain("max-md:hidden");
+    await user.click(screen.getByRole("tab", { name: "⚡ Activity" }));
+    expect(pinned().className).not.toContain("max-md:hidden");
+  });
+
   it("shows both panels as plain sections from md up, where the tabs are hidden", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(min-width: 48rem)",

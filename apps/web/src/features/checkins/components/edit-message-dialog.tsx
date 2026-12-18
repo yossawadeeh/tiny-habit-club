@@ -52,7 +52,7 @@ export function EditMessageDialog({ clubId, checkIn, onClose, onChanged }: EditM
           name="message"
           render={({ field }) => <MessageField {...field} error={errors.message?.message} />}
         />
-        <p className="m-0 text-[13px] text-muted-strong">
+        <p className="m-0 text-note text-muted-strong">
           แก้ข้อความได้ตลอด (Reaction ยังอยู่) · ถ้าจะเปลี่ยนรูปต้องยกเลิก ซึ่งรูป ข้อความ และ Reaction จะหายไปด้วย
         </p>
         {edit.isError ? (

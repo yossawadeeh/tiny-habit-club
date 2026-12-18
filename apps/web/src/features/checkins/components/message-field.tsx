@@ -27,7 +27,7 @@ export const MessageField = forwardRef<HTMLTextAreaElement, MessageFieldProps>(
           className="w-full resize-y rounded-input border-[1.5px] border-transparent bg-subtle px-4 py-3 text-[15px] outline-none focus-visible:border-ink-strong"
           {...props}
         />
-        <div className="flex justify-between gap-3 text-[13px]">
+        <div className="flex justify-between gap-3 text-note">
           <span className="text-danger-ink">{error ? `⚠️ ${error}` : null}</span>
           <span
             id={`${id}-count`}

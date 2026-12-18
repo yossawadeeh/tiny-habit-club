@@ -38,7 +38,7 @@ const menuPlacement = (plus: DOMRect) => popupPlacement(plus, MENU_WIDTH, MENU_R
 const whoPlacement = (chip: DOMRect) => popupPlacement(chip, 224, 48, 4);
 
 const PILL =
-  "inline-flex min-h-[34px] cursor-pointer items-center rounded-full border-0 px-3 py-1 text-sm font-bold";
+  "inline-flex min-h-touch min-w-touch cursor-pointer items-center justify-center rounded-full border-0 px-3 py-1 text-sm font-bold";
 
 /**
  * A check-in's reactions (Look D club.dc.html, interactions.dc.html): a chip

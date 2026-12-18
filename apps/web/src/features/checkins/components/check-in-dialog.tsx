@@ -145,7 +145,7 @@ export function CheckInDialog({
               />
             )}
           />
-          <p className="m-0 text-[13px] text-muted-strong">
+          <p className="m-0 text-note text-muted-strong">
             💡 Check-in แล้วยังแก้ข้อความได้ แต่ถ้าจะเปลี่ยนรูปต้องยกเลิกแล้ว Check-in ใหม่
           </p>
           {create.isError ? (

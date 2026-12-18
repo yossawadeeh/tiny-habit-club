@@ -53,7 +53,7 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
         <span className="text-[22px] font-extrabold">
           <Bump value={progress.reachedCount}>{progress.reachedCount}</Bump>/{progress.memberCount}
         </span>
-        <span className="text-[13px] font-semibold">คนถึงเป้าแล้ว</span>
+        <span className="text-note font-semibold">คนถึงเป้าแล้ว</span>
         {notStarted > 0 ? (
           <span className="ml-auto rounded-full bg-warn-soft px-2.5 py-[3px] text-xs font-bold text-warn-ink">
             👀 {notStarted} คนยังไม่เริ่ม
@@ -85,7 +85,7 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
                     <span className="truncate text-sm font-bold">{memberName(member)}</span>
                     {seen ? <PresenceLabel presence={seen} now={now} /> : null}
                   </span>
-                  <span className="text-[13px] font-extrabold whitespace-nowrap">
+                  <span className="text-note font-extrabold whitespace-nowrap">
                     {badge ? (
                       <>
                         <span aria-hidden="true">{badge.emoji} </span>

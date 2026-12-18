@@ -54,7 +54,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         error={errors.password?.message}
         {...register("password")}
       />
-      <span className="text-[13px] text-muted">🔑 ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อขอรหัสผ่านชั่วคราว</span>
+      <span className="text-note text-muted">🔑 ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบเพื่อขอรหัสผ่านชั่วคราว</span>
       <Button type="submit" size="lg" block disabled={loginMutation.isPending}>
         {loginMutation.isPending ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}
       </Button>

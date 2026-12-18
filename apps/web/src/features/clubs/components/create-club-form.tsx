@@ -87,7 +87,7 @@ export function CreateClubForm({ onCreated }: CreateClubFormProps) {
             {...register("description")}
           />
           {errors.description ? (
-            <span className="text-[13px] text-danger-ink">⚠️ {errors.description.message}</span>
+            <span className="text-note text-danger-ink">⚠️ {errors.description.message}</span>
           ) : null}
         </div>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
@@ -113,7 +113,7 @@ export function CreateClubForm({ onCreated }: CreateClubFormProps) {
             )}
           />
         </fieldset>
-        <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-[13px] leading-normal text-warn-ink">
+        <div className="flex gap-2.5 rounded-[14px] bg-warn-soft px-3.5 py-3 text-note leading-normal text-warn-ink">
           <span aria-hidden="true">💡</span>
           <span>
             <b>เปลี่ยนเป้าได้ภายหลัง</b> โดยมีผลตั้งแต่รอบถัดไป · ชื่อ คำอธิบาย และ Emoji แก้ได้ทันที
@@ -148,7 +148,7 @@ export function CreateClubForm({ onCreated }: CreateClubFormProps) {
             หลังสร้างเสร็จ คุณจะได้ Invite Link ไว้ส่งให้เพื่อน กดแล้วเข้าได้ทันที
           </span>
           {myClubs.data ? (
-            <span className="text-[13px] text-on-dark-muted">
+            <span className="text-note text-on-dark-muted">
               คุณอยู่ {myClubs.data.clubs.length}/{myClubs.data.maxClubs} Club
             </span>
           ) : null}

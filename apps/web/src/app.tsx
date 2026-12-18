@@ -1,7 +1,7 @@
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/app-layout";
 import { ToastProvider } from "@/components/toast";
-import { AccountMenu, RequireAuth, useSession } from "@/features/auth";
+import { AccountMenu, AccountSheet, RequireAuth, useSession } from "@/features/auth";
 import { ClubNav } from "@/features/clubs";
 import { AccountPage } from "@/pages/account-page";
 import { CreateClubPage } from "@/pages/create-club-page";
@@ -74,6 +74,7 @@ function SignedInShell() {
     <RequireAuth>
       <AppLayout
         accountSlot={<AccountMenu />}
+        accountSheet={(close) => <AccountSheet onClose={close} />}
         clubNav={mustChangePassword ? undefined : <ClubNav />}
       >
         <Outlet />

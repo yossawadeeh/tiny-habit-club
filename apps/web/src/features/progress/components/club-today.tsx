@@ -28,7 +28,7 @@ export interface ClubTodayProps {
   openToday?: number;
 }
 
-const GRID = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]";
+const GRID = "grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]";
 
 /**
  * The club page's progress cards (Look D club.dc.html): today's card, this

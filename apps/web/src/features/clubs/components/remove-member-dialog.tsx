@@ -47,7 +47,7 @@ export function RemoveMemberDialog({ clubId, member, onClose }: RemoveMemberDial
           />
           🔄 รีเซ็ต Invite Link ด้วย
         </label>
-        <span className="text-[13px] leading-normal text-muted">
+        <span className="text-note leading-normal text-muted">
           ถ้าไม่รีเซ็ต {name}ยังใช้ลิงก์เดิมกลับเข้ามาได้ · ถ้ารีเซ็ต ลิงก์เดิมที่ส่งให้คนอื่นไว้จะใช้ไม่ได้ด้วย
         </span>
       </div>
