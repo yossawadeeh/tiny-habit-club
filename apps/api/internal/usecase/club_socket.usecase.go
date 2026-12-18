@@ -16,8 +16,8 @@ type SocketMessage struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-// Socket message types of task 039, chat (040) and presence (042). Typing
-// (041) adds its own.
+// Socket message types of task 039, chat (040), presence (042) and typing
+// (041).
 const (
 	// SocketPing (client → server) asks for a SocketPong with the same id: the
 	// browser can't see protocol pings, so this is how it checks the server is
@@ -48,6 +48,16 @@ const (
 	// SocketChatResync (server → client): too much was missed. Reload the
 	// latest history page and resume from its last seq.
 	SocketChatResync = "chat.resync"
+
+	// SocketChatTyping (client → server, task 041): the member is typing; no
+	// id, no payload, no answer. The server passes it on, at most once per 3 s
+	// per member (RT-W12, extra ones are dropped), as SocketChatTyping with
+	// payload {memberId} to the other members' connections, never to the
+	// typer's own. It is ephemeral: not stored, not replayed on resume, not
+	// numbered. A member no longer in the club is ignored. Receivers end it
+	// themselves after 5 s without another, or when a message from that member
+	// or their going offline arrives (US-10.1 AC10).
+	SocketChatTyping = "chat.typing"
 
 	// SocketPresenceSync (client → server, task 042): send right after the
 	// connection opens. Answered with SocketPresenceSnapshot, then the

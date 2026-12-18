@@ -1,2 +1,2 @@
 export { ClubToday } from "./components/club-today";
-export { progressKeys } from "./api/use-progress";
+export { progressKeys, useClubProgress } from "./api/use-progress";

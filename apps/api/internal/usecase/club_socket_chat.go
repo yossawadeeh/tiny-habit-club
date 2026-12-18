@@ -39,6 +39,7 @@ func (s *clubSocket) chatSend(ctx context.Context, conn SocketConn, m SocketMess
 		}
 		return s.send(ctx, conn, socketError(m.ID, code))
 	}
+	s.sub.ClearTyping() // they are done typing: the next typing goes out at once
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return err

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ActivityFeed } from "@/features/activity";
 import { ChatPanel } from "@/features/chat";
@@ -19,7 +19,7 @@ import {
   inviteUrl,
   type ClubGoneReason,
 } from "@/features/clubs";
-import { ClubToday, progressKeys } from "@/features/progress";
+import { ClubToday, progressKeys, useClubProgress } from "@/features/progress";
 import { MobileTabs, type MobileTab } from "@/components/mobile-tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ReconnectBanner } from "@/components/reconnect-banner";
@@ -43,6 +43,25 @@ const TABS: MobileTab<ClubTab>[] = [
   { id: "activity", label: "⚡ Activity", panelId: "club-panel-activity" },
   { id: "chat", label: "💬 Chat", panelId: "club-panel-chat" },
 ];
+
+/**
+ * The chat with the club's members named, for "ต้นกำลังพิมพ์…" (task 041). The
+ * members come from the progress query the today card already loads, so it
+ * costs no request of its own.
+ */
+function ClubChat({
+  clubId,
+  inviteLink,
+  meId,
+}: {
+  clubId: string;
+  inviteLink: string;
+  meId?: string;
+}) {
+  const { data } = useClubProgress(clubId);
+  const members = useMemo(() => data?.members.map((m) => m.member), [data]);
+  return <ChatPanel clubId={clubId} inviteLink={inviteLink} meId={meId} members={members} />;
+}
 
 /**
  * Club page (Look D club.dc.html). Live updates come over the club's SSE
@@ -209,7 +228,7 @@ export function ClubPage() {
             {...panelRole("club-panel-chat")}
             className={tab === "chat" ? undefined : "hidden md:block"}
           >
-            <ChatPanel clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} meId={user?.id} />
+            <ClubChat clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} meId={user?.id} />
           </div>
           {cancelling ? (
             <CancelCheckInDialog
