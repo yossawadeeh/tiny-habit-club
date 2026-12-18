@@ -9,7 +9,7 @@ touches:
     "US-10.1 ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)",
     "US-5.1 AC3 / US-5.2 AC2 / US-5.3 AC3 ส่วน WebSocket: ปิด Connection ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (ส่วน SSE ทำแล้วใน 049)",
   ]
-status: review
+status: done
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
