@@ -111,6 +111,7 @@ const responses: Record<string, unknown> = {
     reaction: null,
   },
   "delete /clubs/c/check-ins/ci-24": null,
+  "get /clubs/c/messages": { items: [], nextBefore: null },
   "get /auth/me": { id: "u1", email: "mind@x.com", displayName: "มายด์", avatarUrl: null },
 };
 
@@ -391,7 +392,7 @@ const listedClubs = (client: ReturnType<typeof renderWithProviders>["client"]) =
   client.getQueryData<{ clubs: { id: string }[] }>(["clubs", "list"])?.clubs.map((c) => c.id);
 
 describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
-  it("shows the feed and switches between the วันนี้ and Activity tabs", async () => {
+  it("shows the feed and switches between the วันนี้, Activity and Chat tabs", async () => {
     fakeApi();
     renderClubPage();
     const user = userEvent.setup();
@@ -413,7 +414,10 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(todayTab.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(todayTab);
     await user.keyboard("{End}");
-    expect(document.activeElement).toBe(activityTab);
+    const chatTab = screen.getByRole("tab", { name: "💬 Chat" });
+    expect(document.activeElement).toBe(chatTab);
+    expect(document.getElementById("club-panel-chat")?.className ?? "").not.toContain("hidden");
+    expect(await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋")).toBeTruthy();
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(todayTab);
     expect(activityPanel?.getAttribute("role")).toBe("tabpanel");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appDayOf,
   formatRelativeThai,
   formatThaiDate,
   formatThaiMonth,
@@ -74,5 +75,12 @@ describe("formatRelativeThai (PRD 7.3: Activity and Chat)", () => {
   it("goes back to the date format from 24 hours on", () => {
     expect(formatRelativeThai(ago(24 * 3_600_000), now)).toBe("อ. 24 พ.ย. 2569");
     expect(formatRelativeThai(new Date("2026-11-01T08:00:00+07:00"), now)).toBe("อา. 1 พ.ย. 2569");
+  });
+});
+
+describe("appDayOf", () => {
+  it("is the Bangkok calendar day, not the device's", () => {
+    expect(appDayOf(new Date("2026-11-24T17:30:00Z"))).toBe("2026-11-25");
+    expect(appDayOf(new Date("2026-11-24T16:59:00Z"))).toBe("2026-11-24");
   });
 });

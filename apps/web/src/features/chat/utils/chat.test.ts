@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import type { ChatMessage } from "../api/chat-api";
+import { checkBody } from "./body";
+import { chatTime } from "./chat-time";
+import { addMessage, allMessages, newestSeq } from "./messages";
+
+const m = (seq: number): ChatMessage => ({
+  seq,
+  clientMsgId: `c${String(seq)}`,
+  body: String(seq),
+  sentAt: "2026-11-25T07:03:00+07:00",
+  sender: { id: "u", displayName: "ต้น", avatarUrl: null, hasLeft: false },
+});
+
+describe("chatTime (PRD 7.3)", () => {
+  it("is the time on the server's today and the date and time before it", () => {
+    expect(chatTime("2026-11-25T07:03:00+07:00", "2026-11-25")).toBe("07:03 น.");
+    expect(chatTime("2026-11-24T23:59:00+07:00", "2026-11-25")).toBe("อ. 24 พ.ย. 2569 23:59 น.");
+    expect(chatTime("2026-11-25T07:03:00+07:00", undefined)).toBe("พ. 25 พ.ย. 2569 07:03 น.");
+  });
+});
+
+describe("messages", () => {
+  it("merges history and live by seq, once each, oldest first", () => {
+    const history = {
+      pages: [
+        { items: [m(3), m(4)], nextBefore: "3" },
+        { items: [m(1), m(2)], nextBefore: null },
+      ],
+      pageParams: [undefined, "3"],
+    };
+    expect(allMessages(history, [m(6), m(4), m(5)]).map((x) => x.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(newestSeq(history)).toBe(4);
+    expect(newestSeq({ pages: [{ items: [], nextBefore: null }], pageParams: [undefined] })).toBe(
+      0,
+    );
+    expect(addMessage([m(1), m(3)], m(2)).map((x) => x.seq)).toEqual([1, 2, 3]);
+    const same = [m(1)];
+    expect(addMessage(same, m(1))).toBe(same);
+  });
+});
+
+describe("checkBody (US-10.1 AC2)", () => {
+  it("trims and allows 1–1,000 characters, a Thai letter with its marks being one", () => {
+    expect(checkBody("   ").problem).toBe("empty");
+    expect(checkBody(" ก่ ")).toEqual({ body: "ก่", problem: null });
+    expect(checkBody("ก่".repeat(1000)).problem).toBeNull();
+    expect(checkBody("ก่".repeat(1001)).problem).toBe("too-long");
+  });
+});

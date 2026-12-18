@@ -73,6 +73,12 @@ export function formatThaiDate(date: Date): string {
   return `${WEEKDAYS[p.weekday]} ${String(p.day)} ${MONTHS[p.month - 1]} ${String(p.year + BUDDHIST_ERA_OFFSET)}`;
 }
 
+/** The calendar day of date in Bangkok, "YYYY-MM-DD" (to compare with the server's today, BR-T). */
+export function appDayOf(date: Date): string {
+  const p = zonedParts(date);
+  return `${String(p.year)}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
 /** "06:58 น." */
 export function formatThaiTime(date: Date): string {
   const p = zonedParts(date);

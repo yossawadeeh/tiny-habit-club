@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ActivityFeed } from "@/features/activity";
+import { ChatPanel } from "@/features/chat";
 import { authKeys, useSession } from "@/features/auth";
 import {
   BackdateBar,
@@ -33,12 +34,13 @@ import type { CheckIn } from "@/types/check-in";
 /** Stream events about members leaving: the today card, goal box and member count change (US-5.1 AC5). */
 const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
 
-type ClubTab = "today" | "activity";
+type ClubTab = "today" | "activity" | "chat";
 
-/** Phone tabs (PRD 6.1, mobile-club.dc.html); Chat joins with F10. */
+/** Phone tabs (PRD 6.1, mobile-club.dc.html). */
 const TABS: MobileTab<ClubTab>[] = [
   { id: "today", label: "☀️ วันนี้", panelId: "club-panel-today" },
   { id: "activity", label: "⚡ Activity", panelId: "club-panel-activity" },
+  { id: "chat", label: "💬 Chat", panelId: "club-panel-chat" },
 ];
 
 /**
@@ -48,8 +50,8 @@ const TABS: MobileTab<ClubTab>[] = [
  * Losing access while the page is open (left in another tab, removed, club
  * deleted) shows a dialog that leads Home (task 049), whichever of the two
  * hears it first. The activity feed
- * (task 021) keeps itself live from the same stream; chat arrives with F10.
- * On phones the page has "วันนี้ / Activity" tabs (PRD 6.1).
+ * (task 021) keeps itself live from the same stream; the chat (task 040)
+ * from the WebSocket. On phones the page has "วันนี้ / Activity / Chat" tabs (PRD 6.1).
  */
 export function ClubPage() {
   const { clubId = "" } = useParams();
@@ -139,7 +141,7 @@ export function ClubPage() {
   useClubStreamEvents(clubId, onStream);
   const streamStatus = useClubStream(clubId, { onEnd: onStreamEnd });
   // Ends for the same reasons as the stream, so the same handling applies.
-  // The reconnect banner follows the stream only: chat shows its own state (040).
+  // The reconnect banner follows the stream only: chat shows its own state (task 040).
   useClubSocket(clubId, { onEnd: onStreamEnd });
   const closeDialogs = useCallback(() => {
     setCancelling(null);
@@ -197,6 +199,13 @@ export function ClubPage() {
               inviteLink={inviteUrl(club.inviteToken)}
               me={user ? { id: user.id, displayName: user.displayName } : undefined}
             />
+          </div>
+          <div
+            id="club-panel-chat"
+            {...panelRole("club-panel-chat")}
+            className={tab === "chat" ? undefined : "hidden md:block"}
+          >
+            <ChatPanel clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} meId={user?.id} />
           </div>
           {cancelling ? (
             <CancelCheckInDialog
