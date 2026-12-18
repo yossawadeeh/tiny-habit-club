@@ -18,6 +18,25 @@ describe("cn", () => {
   });
 });
 
+describe("cn with the custom text sizes (task 045)", () => {
+  it("keeps text-note and a text colour together, in either order", () => {
+    expect(cn("text-note", "text-muted")).toBe("text-note text-muted");
+    expect(cn("text-muted", "text-note")).toBe("text-muted text-note");
+  });
+
+  it("keeps text-fine and a text colour together, in either order", () => {
+    expect(cn("text-fine", "text-ink")).toBe("text-fine text-ink");
+    expect(cn("text-ink", "text-fine")).toBe("text-ink text-fine");
+    expect(cn("text-fine", "text-success-ink")).toBe("text-fine text-success-ink");
+  });
+
+  it("treats them as font sizes that a later size replaces", () => {
+    expect(cn("text-note", "text-sm")).toBe("text-sm");
+    expect(cn("text-xs", "text-note")).toBe("text-note");
+    expect(cn("text-fine", "text-note")).toBe("text-note");
+  });
+});
+
 describe("buttonVariants", () => {
   it.each([
     ["sm", "min-h-touch"], // 44px

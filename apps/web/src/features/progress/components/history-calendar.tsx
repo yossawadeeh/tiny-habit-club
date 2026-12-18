@@ -106,8 +106,11 @@ export function HistoryCalendar({
     // Only a new request opens it, not a refetch: deps are just the request.
   }, [openToday]);
 
+  // The month scrolls sideways on a phone: a new month starts at its first day.
+  const scroller = useRef<HTMLDivElement>(null);
   const go = (n: number) => {
     setSelected(null);
+    if (scroller.current) scroller.current.scrollLeft = 0;
     onMonthChange(addMonths(month, n));
   };
 
@@ -142,7 +145,11 @@ export function HistoryCalendar({
       </div>
 
       {/* On a phone the month scrolls sideways inside this box (PRD 7.2), so a day stays 44px wide. */}
-      <div className="flex flex-col gap-2.5 max-md:overflow-x-auto">
+      <div
+        ref={scroller}
+        data-calendar-scroll
+        className="flex flex-col gap-2.5 max-md:overflow-x-auto"
+      >
         <div
           aria-hidden="true"
           className="grid grid-cols-7 gap-x-0 text-center text-fine font-bold text-muted max-md:min-w-[308px] md:gap-x-1"

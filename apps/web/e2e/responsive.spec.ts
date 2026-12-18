@@ -78,9 +78,24 @@ async function measure(page: Page, minTouch: number): Promise<Measure> {
   }, minTouch);
 }
 
+/** Data loaded (no skeleton or busy region left) and fonts ready, so the measure is of the real page. */
+async function settled(page: Page): Promise<void> {
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The computed font size of the first calendar day number, in px. */
+async function dayNumberSize(page: Page): Promise<number> {
+  return page
+    .locator("[data-date]")
+    .first()
+    .locator("span")
+    .first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+}
+
 async function expectPhoneLayout(page: Page): Promise<void> {
-  // Let the page settle (data, fonts) before measuring.
-  await page.waitForTimeout(700);
+  await settled(page);
   const m = await measure(page, MIN_TOUCH);
   expect(m.scrollWidth, "page scrolls sideways").toBeLessThanOrEqual(m.innerWidth);
   expect(m.smallTargets, "tap targets under 44x44").toEqual([]);
@@ -194,10 +209,44 @@ test.describe("responsive (PRD 7.2)", () => {
         await page.goto(`/clubs/${club.id}`);
         const day = page.locator("[data-date]").first();
         await expect(day).toBeVisible();
+        await settled(page);
         const box = await day.boundingBox();
         expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH - 0.5);
+        // The day numbers are 14px on a phone (text-note), not the default 16px of a dropped class.
+        expect(await dayNumberSize(page)).toBe(14);
+        const scroll = page.locator("[data-calendar-scroll]");
+        const sizes = await scroll.evaluate((el) => ({
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          overflowX: getComputedStyle(el).overflowX,
+        }));
+        expect(sizes.overflowX).toBe("auto");
+        // 7 days of 44px do not fit a 360px phone: the box scrolls (a 390px phone fits them).
+        if (width === 360) expect(sizes.scrollWidth).toBeGreaterThan(sizes.clientWidth);
+        else expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.clientWidth);
         const m = await measure(page, MIN_TOUCH);
         expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+        await page.close();
+      });
+
+      test("after checking in, the chip stays in the header: nothing is pinned", async () => {
+        const page = await member.newPage();
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/clubs/${club.id}`);
+        const chip = page.getByRole("button", { name: /ทำแล้ว เมื่อ/ });
+        await expect(chip).toBeVisible();
+        await expect(page.getByRole("button", { name: /Check-in วันนี้/ })).toHaveCount(0);
+        const positions = await chip.evaluate((el) => ({
+          self: getComputedStyle(el).position,
+          parent: getComputedStyle(el.parentElement ?? el).position,
+        }));
+        expect(positions.parent).not.toBe("fixed");
+        expect(positions.self).not.toBe("fixed");
+        // In the header (at the top of the page), not at the bottom of the screen.
+        const box = await chip.boundingBox();
+        expect(box?.y).toBeLessThan(400);
+        expect(box?.width).toBeLessThan(width - 40);
+        await expectPhoneLayout(page);
         await page.close();
       });
 
@@ -233,7 +282,9 @@ test.describe("responsive (PRD 7.2)", () => {
     await expect(menu.getByRole("link", { name: /หน้าแรก/ })).toBeVisible();
     await expect(menu.getByRole("link", { name: /สร้าง Club ใหม่/ })).toBeVisible();
     await expect(menu.getByRole("button", { name: "เมนูบัญชี" })).toBeVisible();
-    // Cards: two to a row.
+    // Cards: two to a row (once the data is in, not while the skeletons are).
+    await expect(page.getByRole("heading", { name: /เป้าสัปดาห์นี้|เป้า/ }).first()).toBeVisible();
+    await settled(page);
     const cards = await page.locator("section[aria-labelledby]").evaluateAll((els) =>
       els
         .map((el) => el.getBoundingClientRect())
@@ -241,7 +292,10 @@ test.describe("responsive (PRD 7.2)", () => {
         .slice(0, 2)
         .map((r) => Math.round(r.top)),
     );
+    expect(cards).toHaveLength(2);
     expect(new Set(cards).size).toBe(1);
+    // text-note is 13px from md up
+    expect(await dayNumberSize(page)).toBe(13);
     const m = await measure(page, MIN_TOUCH);
     expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
     expect(m.smallTargets).toEqual([]);
@@ -256,7 +310,8 @@ test.describe("responsive (PRD 7.2)", () => {
     const box = await menu.boundingBox();
     expect(box?.width).toBeGreaterThan(200);
     await expect(menu.getByText("CLUB ของฉัน")).toBeVisible();
-    await page.waitForTimeout(500);
+    await settled(page);
+    expect(await dayNumberSize(page)).toBe(13);
     const m = await measure(page, MIN_TOUCH);
     expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
     await page.close();

@@ -108,7 +108,7 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
                   />
                 </span>
               </span>
-              <span className="w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
+              <span className="min-w-10 text-right text-xs font-bold whitespace-nowrap text-muted">
                 <span aria-hidden="true">
                   🔥{" "}
                   {member.isMe ? (
