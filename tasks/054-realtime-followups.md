@@ -21,12 +21,14 @@ prd: [US-9.1, E7]
 - [ ] `apps/web/src/service/club-stream.ts` (จาก 020) มีบั๊กเดียวกับที่ 039 แก้ใน `club-socket.ts`: ธง `refreshed` ถูกล้างเฉพาะตอนได้ `ready` ถ้าต่ออายุ Session สำเร็จแล้วเชื่อมต่อใหม่ล้มเหลวด้วยเหตุอื่นนานเกิน 15 นาที การ 401 ครั้งถัดไปจะพาผู้ใช้ไปหน้า Login ผิดพลาด (E7) · แก้ให้ล้างธงเมื่อ retry ที่ไม่ใช่ 401 และเพิ่ม test เหมือนของ 039
 - [ ] `apps/web/src/pages/club-page.test.tsx` บรรทัดราว 250 ("asks to confirm, cancels and refreshes the calendar") หมดเวลาเมื่อเครื่องโหลดหนัก ให้เพิ่ม `{ timeout: 3000 }` หรือปรับ `asyncUtilTimeout`
 - [ ] E2E helper ใช้บัญชี `e2e-owner` คงที่ ทำให้ชนเพดานสร้าง Club 10 ครั้งต่อวัน (`CLUB_CREATE_LIMIT`) เมื่อรันซ้ำบน DB เดียว · ให้ helper ล้าง `rate_limit_events` ของบัญชี E2E หรือใช้บัญชีสุ่มต่อรอบ (ห้ามผ่อนเพดานในโค้ด production)
+- [ ] helper ของ integration test ใน `apps/api/internal/handler` (profile, membership_leave, admin_reset, checkin_photo, storage_cleanup และ `newStreamServer` ที่แก้ไปแล้วใน 040) สร้าง connection pool ของ DB แต่ไม่ปิดตอนจบ test ทำให้รัน `-race` ชุดใหญ่ชน "too many clients" (Postgres max 100) · เพิ่ม `db.Close()` ใน cleanup ของทุก helper
 
 ## Acceptance Criteria
 
 - [ ] test ใหม่ของ club-stream ผ่าน และ Fail เมื่อถอดการแก้ออก
 - [ ] `pnpm test:web` ผ่านติดกัน 10 รอบ (รันขนานกับโหลดหนักได้ถ้าทำได้)
 - [ ] `pnpm test:e2e:web` รันซ้ำเกิน 10 รอบบน DB เดียวได้
+- [ ] `pnpm test:api:integration` พร้อม `-race -count=3` ของชุด Socket/Chat/Presence ผ่านโดยไม่ชน "too many clients"
 
 ## Test ที่ต้องมี (เขียนก่อนโค้ด)
 
