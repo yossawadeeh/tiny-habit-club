@@ -1,6 +1,11 @@
 package events
 
-import "sync"
+import (
+	"sync"
+	"time"
+
+	"tiny-habit-club/api/shared/utils"
+)
 
 // ChatMessage is a club's chat message, published after its commit (task 040).
 // Seq orders the club's messages; Data is the message as JSON, sent as is.
@@ -24,16 +29,26 @@ type ServerStopping struct{}
 // may have several (E17). It ends connections that lose their right to stay,
 // through the same buses as the SSE hub: the session revoked (logout,
 // password change — SessionRevocations), the member gone (MembershipRevoked)
-// or the club deleted (ClubDeleted). Chat (040) and presence (042) build on it.
+// or the club deleted (ClubDeleted). Chat (040) builds on it; presence (042,
+// club_presence.go) counts its connections per member.
 type ClubSocketHub struct {
 	mu     sync.Mutex
 	clubs  map[uint]map[*ClubSocketSubscription]struct{}
 	closed bool // after CloseAll: the server is stopping
+
+	// Presence (task 042), guarded by mu.
+	presence  map[uint]*clubPresence
+	now       func() time.Time
+	grace     time.Duration
+	afterFunc func(time.Duration, func()) (stop func() bool)
+	onOffline []func(LastSeen)
 }
 
 // NewClubSocketHub returns an empty hub subscribed to revocations and access.
-func NewClubSocketHub(revocations *SessionRevocations, access *ClubAccess) *ClubSocketHub {
-	h := &ClubSocketHub{clubs: map[uint]map[*ClubSocketSubscription]struct{}{}}
+// clock dates when a member was last seen (task 042).
+func NewClubSocketHub(revocations *SessionRevocations, access *ClubAccess, clock utils.Clock) *ClubSocketHub {
+	h := &ClubSocketHub{clubs: map[uint]map[*ClubSocketSubscription]struct{}{},
+		presence: map[uint]*clubPresence{}, now: clock.Now, grace: PresenceGrace, afterFunc: realAfterFunc}
 	revocations.Subscribe(h.closeSessions)
 	access.OnMembershipRevoked(h.closeMember)
 	access.OnClubDeleted(h.closeClub)
@@ -45,20 +60,30 @@ type ClubSocketSubscription struct {
 	hub       *ClubSocketHub
 	clubID    uint
 	userID    uint
+	memberID  string // the user's public id, as members are shown to clients
 	sessionID string
 	closed    chan struct{}
 	closeOnce sync.Once
 	cause     any // set once, before closed is closed
 	chat      chan ChatMessage
 	chatGap   chan struct{} // 1 slot: messages were dropped since the last read
+	presence  chan PresenceChange
+	presGap   chan struct{} // 1 slot: presence changes were dropped
+	// counted: the member's presence this connection counts in, set by
+	// Present under the hub's lock (nil until then, or after it was let go).
+	counted *memberPresence
 }
 
-// Subscribe registers a connection to clubID opened by userID with session
-// sessionPublicID. After CloseAll it returns a subscription that is already
-// closed (cause ServerStopping), so a quick reconnect can't hold up shutdown.
-func (h *ClubSocketHub) Subscribe(clubID, userID uint, sessionPublicID string) *ClubSocketSubscription {
-	s := &ClubSocketSubscription{hub: h, clubID: clubID, userID: userID, sessionID: sessionPublicID,
-		closed: make(chan struct{}), chat: make(chan ChatMessage, chatBuffer), chatGap: make(chan struct{}, 1)}
+// Subscribe registers a connection to clubID opened by userID (public id
+// memberID) with session sessionPublicID. It hears the club's chat and
+// presence from now on; it counts the member as online only once Present is
+// called (after the upgrade, task 042). After CloseAll it returns a
+// subscription that is already closed (cause ServerStopping), so a quick
+// reconnect can't hold up shutdown.
+func (h *ClubSocketHub) Subscribe(clubID, userID uint, memberID, sessionPublicID string) *ClubSocketSubscription {
+	s := &ClubSocketSubscription{hub: h, clubID: clubID, userID: userID, memberID: memberID, sessionID: sessionPublicID,
+		closed: make(chan struct{}), chat: make(chan ChatMessage, chatBuffer), chatGap: make(chan struct{}, 1),
+		presence: make(chan PresenceChange, presenceBuffer), presGap: make(chan struct{}, 1)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -73,6 +98,20 @@ func (h *ClubSocketHub) Subscribe(clubID, userID uint, sessionPublicID string) *
 	}
 	h.clubs[clubID][s] = struct{}{}
 	return s
+}
+
+// Present counts the connection for its member's presence: they are online
+// from now on (task 042). Call once the WebSocket is open, so a refused or
+// plain request (the web client's probe) never shows anyone online. Does
+// nothing once closed; safe to call more than once.
+func (s *ClubSocketSubscription) Present() {
+	h := s.hub
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, open := h.clubs[s.clubID][s]; !open || s.counted != nil {
+		return
+	}
+	h.connected(s)
 }
 
 // Connections is how many connections to clubID are open.
@@ -102,13 +141,19 @@ func (h *ClubSocketHub) PublishChat(m ChatMessage) {
 }
 
 // CloseAll ends every connection and refuses new ones (server shutdown).
+// Every member still online, or within the grace of a reconnect, is last
+// seen now (or when their last connection closed) without telling anyone:
+// every connection is closing (task 042).
 func (h *ClubSocketHub) CloseAll() {
 	h.mu.Lock()
 	h.closed = true
 	h.mu.Unlock()
 	for _, s := range h.matching(func(*ClubSocketSubscription) bool { return true }) {
-		s.closeWith(ServerStopping{})
+		s.closeWith(ServerStopping{}, leaveStopping)
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.flushPending()
 }
 
 func (h *ClubSocketHub) closeSessions(ev SessionsRevoked) {
@@ -117,7 +162,7 @@ func (h *ClubSocketHub) closeSessions(ev SessionsRevoked) {
 		revoked[id] = true
 	}
 	for _, s := range h.matching(func(s *ClubSocketSubscription) bool { return revoked[s.sessionID] }) {
-		s.closeWith(ev)
+		s.closeWith(ev, leaveGrace)
 	}
 }
 
@@ -125,14 +170,21 @@ func (h *ClubSocketHub) closeMember(ev MembershipRevoked) {
 	for _, s := range h.matching(func(s *ClubSocketSubscription) bool {
 		return s.clubID == ev.ClubID && s.userID == ev.UserID
 	}) {
-		s.closeWith(ev)
+		s.closeWith(ev, leaveGone)
 	}
+	// Also when no connection was open: one may be within its grace.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.forget(ev.ClubID, ev.UserID)
 }
 
 func (h *ClubSocketHub) closeClub(ev ClubDeleted) {
 	for _, s := range h.matching(func(s *ClubSocketSubscription) bool { return s.clubID == ev.ClubID }) {
-		s.closeWith(ev)
+		s.closeWith(ev, leaveGone)
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.forgetClub(ev.ClubID)
 }
 
 func (h *ClubSocketHub) matching(keep func(*ClubSocketSubscription) bool) []*ClubSocketSubscription {
@@ -171,18 +223,32 @@ func (s *ClubSocketSubscription) Cause() any {
 	}
 }
 
-// Close unsubscribes. Safe to call more than once.
-func (s *ClubSocketSubscription) Close() { s.closeWith(nil) }
+// Close unsubscribes. Safe to call more than once. When it was the member's
+// last connection they stay online for PresenceGrace, so a reconnect (a
+// refresh, or the 4401 close of an expired access token) doesn't flicker.
+func (s *ClubSocketSubscription) Close() { s.closeWith(nil, leaveGrace) }
+
+// CloseDead unsubscribes a connection that stopped answering pings: it was
+// already silent for long enough, so a last connection goes offline at once
+// (RT-W7, within 30 s).
+func (s *ClubSocketSubscription) CloseDead() { s.closeWith(nil, leaveNow) }
+
+// CloseGone unsubscribes a user found not to be a member any more: they
+// leave the club's presence at once, with no last seen (RT-W9).
+func (s *ClubSocketSubscription) CloseGone() { s.closeWith(nil, leaveGone) }
 
 // closeWith unsubscribes with cause; only the first close counts.
-func (s *ClubSocketSubscription) closeWith(cause any) {
+func (s *ClubSocketSubscription) closeWith(cause any, how leaving) {
 	s.closeOnce.Do(func() {
 		s.cause = cause
 		h := s.hub
 		h.mu.Lock()
-		delete(h.clubs[s.clubID], s)
-		if len(h.clubs[s.clubID]) == 0 {
-			delete(h.clubs, s.clubID)
+		if _, ok := h.clubs[s.clubID][s]; ok {
+			delete(h.clubs[s.clubID], s)
+			if len(h.clubs[s.clubID]) == 0 {
+				delete(h.clubs, s.clubID)
+			}
+			h.disconnected(s, how)
 		}
 		h.mu.Unlock()
 		close(s.closed)

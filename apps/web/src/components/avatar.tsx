@@ -45,26 +45,41 @@ export type AvatarProps = VariantProps<typeof avatarVariants> & {
   name: string;
   src?: string | null;
   className?: string;
+  /** Online in the club being viewed: a green dot (US-11.1 AC2, Look D motion.dc.html). */
+  online?: boolean;
 };
 
 /** Profile picture, or the first letter of the name in a colored circle (F2 AC4). */
-export function Avatar({ name, src, size, className }: AvatarProps) {
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={name}
-        className={cn(avatarVariants({ size }), "object-cover", className)}
-      />
-    );
-  }
-  return (
+export function Avatar({ name, src, size, className, online = false }: AvatarProps) {
+  const label = online ? `${name} (ออนไลน์)` : name;
+  const face = src ? (
+    <img
+      src={src}
+      alt={label}
+      className={cn(avatarVariants({ size }), "object-cover", online ? undefined : className)}
+    />
+  ) : (
     <span
       role="img"
-      aria-label={name}
-      className={cn(avatarVariants({ size }), PALETTE[paletteIndexOf(name)], className)}
+      aria-label={label}
+      className={cn(
+        avatarVariants({ size }),
+        PALETTE[paletteIndexOf(name)],
+        online ? undefined : className,
+      )}
     >
       {initialOf(name)}
+    </span>
+  );
+  if (!online) return face;
+  return (
+    <span className={cn("relative inline-flex shrink-0", className)}>
+      {face}
+      <span
+        aria-hidden="true"
+        data-online-dot=""
+        className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success"
+      />
     </span>
   );
 }

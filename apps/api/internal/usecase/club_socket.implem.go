@@ -57,6 +57,8 @@ type socketChat interface {
 type clubSocketUsecase struct {
 	clubs        socketClubs
 	chat         socketChat
+	presence     repository.PresenceRepository
+	loc          *time.Location
 	hub          *events.ClubSocketHub
 	sessions     SessionChecker
 	logger       *zap.Logger
@@ -71,20 +73,27 @@ type clubSocketUsecase struct {
 	mu       sync.Mutex
 	stopping bool
 	running  sync.WaitGroup
+	// Last seen writes in flight (task 042). Added only under the hub's lock
+	// and never after its CloseAll, so Shutdown can wait for them.
+	writes sync.WaitGroup
 }
 
 // NewClubSocketUsecase returns the ClubSocketUsecase. cfg.WSHeartbeat
 // (default 20 s) is how often it pings; a connection silent for 1.5 times
-// that (30 s) is dropped.
+// that (30 s) is dropped. It stores members' last seen as the hub reports it
+// (task 042).
 func NewClubSocketUsecase(cfg *config.Config, clubs repository.ClubRepository, chat ChatUsecase,
-	hub *events.ClubSocketHub, sessions SessionChecker, logger *zap.Logger) ClubSocketUsecase {
+	presence repository.PresenceRepository, hub *events.ClubSocketHub, sessions SessionChecker,
+	logger *zap.Logger) ClubSocketUsecase {
 	every, dead := socketPingEvery, socketDeadAfter
 	if cfg.WSHeartbeat > 0 {
 		every, dead = cfg.WSHeartbeat, cfg.WSHeartbeat*3/2
 	}
-	return &clubSocketUsecase{clubs: clubs, chat: chat, hub: hub, sessions: sessions, logger: logger,
-		pingEvery: every, pongWait: dead - every, checkTimeout: socketCheckTimeout,
-		newTicker: realTicker, after: time.After}
+	u := &clubSocketUsecase{clubs: clubs, chat: chat, presence: presence, loc: cfg.Location, hub: hub,
+		sessions: sessions, logger: logger, pingEvery: every, pongWait: dead - every,
+		checkTimeout: socketCheckTimeout, newTicker: realTicker, after: time.After}
+	hub.OnOffline(u.storeLastSeen)
+	return u
 }
 
 func (u *clubSocketUsecase) Open(ctx context.Context, p utils.Principal, accessToken, clubPublicID string) (ClubSocket, error) {
@@ -95,15 +104,16 @@ func (u *clubSocketUsecase) Open(ctx context.Context, p utils.Principal, accessT
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
-	s := &clubSocket{u: u, sub: u.hub.Subscribe(clubID, p.UserID, p.SessionPublicID),
+	s := &clubSocket{u: u, sub: u.hub.Subscribe(clubID, p.UserID, p.UserPublicID, p.SessionPublicID),
 		clubID: clubID, userID: p.UserID, token: accessToken}
 	// Check again now that it is subscribed: access that ended after the
 	// check above was published before the subscription (as task 049 does).
 	if ok, err := u.clubs.IsActiveMember(ctx, clubID, p.UserID); err != nil || !ok {
-		s.Close()
 		if err != nil {
+			s.Close()
 			return nil, apperror.Internal(err)
 		}
+		s.sub.CloseGone() // not a member: no presence, no last seen
 		return nil, ErrClubNotFound
 	}
 	return s, nil
@@ -113,10 +123,11 @@ func (u *clubSocketUsecase) Shutdown(ctx context.Context) {
 	u.mu.Lock()
 	u.stopping = true
 	u.mu.Unlock()
-	u.hub.CloseAll()
+	u.hub.CloseAll() // hands over the last seen of everyone still online
 	done := make(chan struct{})
 	go func() {
 		u.running.Wait()
+		u.writes.Wait()
 		close(done)
 	}()
 	select {
@@ -146,6 +157,10 @@ type clubSocket struct {
 	// client's chat.resume; then every message after lastSent, in seq order.
 	resumed  bool
 	lastSent int64
+	// Presence delivery (task 042), used by the loop only: nothing before the
+	// client's presence.sync; then changes after the snapshot's version.
+	presenceSynced  bool
+	presenceVersion uint64
 }
 
 func (s *clubSocket) Close() { s.sub.Close() }
@@ -157,10 +172,15 @@ type ending struct {
 	code   SocketCloseCode
 	reason string
 	drop   bool
+	// silent: it stopped answering pings, so its member goes offline at once;
+	// notMember: found not to be a member, so they leave the presence (042).
+	silent    bool
+	notMember bool
 }
 
 var (
 	endDead     = ending{drop: true}
+	endSilent   = ending{drop: true, silent: true}
 	endStopping = ending{code: SocketCloseGoingAway, reason: "server stopping"}
 )
 
@@ -170,6 +190,9 @@ func (s *clubSocket) Run(ctx context.Context, conn SocketConn) error {
 		return conn.Close(SocketCloseGoingAway, endStopping.reason)
 	}
 	defer s.u.running.Done()
+	// Upgraded: only now is the member online (task 042), so the web
+	// client's plain-GET probe (426) never shows them.
+	s.sub.Present()
 
 	// ctx is cancelled only after the close below: the library drops the
 	// connection when a Read's context ends.
@@ -190,6 +213,12 @@ func (s *clubSocket) Run(ctx context.Context, conn SocketConn) error {
 	}()
 
 	end := s.loop(ctx, conn, msgs, readErr, beats, dead)
+	switch { // how the member's presence takes it; the deferred Close keeps a grace
+	case end.silent:
+		s.sub.CloseDead()
+	case end.notMember:
+		s.sub.CloseGone()
+	}
 	err := s.finish(ctx, conn, end)
 	cancel()
 	wg.Wait()
@@ -213,7 +242,7 @@ func (s *clubSocket) loop(ctx context.Context, conn SocketConn, msgs <-chan []by
 		case <-readErr:
 			return endDead // the client closed, or the connection broke
 		case <-dead:
-			return endDead // no pong in time (RT-W7)
+			return endSilent // no pong in time (RT-W7)
 		case data := <-msgs:
 			if err := s.answer(ctx, conn, data); err != nil {
 				return s.failed(err)
@@ -224,6 +253,14 @@ func (s *clubSocket) loop(ctx context.Context, conn SocketConn, msgs <-chan []by
 			}
 		case <-s.sub.ChatGap():
 			if err := s.catchUp(ctx, conn); err != nil {
+				return s.failed(err)
+			}
+		case c := <-s.sub.Presence():
+			if err := s.presenceChanged(ctx, conn, c); err != nil {
+				return s.failed(err)
+			}
+		case <-s.sub.PresenceGap():
+			if err := s.presenceResync(ctx, conn); err != nil {
 				return s.failed(err)
 			}
 		case <-beats:
@@ -239,8 +276,12 @@ func (s *clubSocket) failed(err error) ending {
 	switch {
 	case errors.Is(err, errSocketClosed):
 		return s.lost()
-	case errors.Is(err, errChatRead):
+	case errors.Is(err, errChatRead), errors.Is(err, errPresenceRead):
 		return ending{code: SocketCloseInternal, reason: "try again"}
+	case errors.Is(err, context.DeadlineExceeded):
+		// The peer stopped reading for socketWriteTimeout: as good as a
+		// silent connection, so no reconnect grace (042).
+		return endSilent
 	default:
 		return endDead
 	}
@@ -336,6 +377,8 @@ func (s *clubSocket) answer(ctx context.Context, conn SocketConn, data []byte) e
 		return s.chatSend(ctx, conn, m)
 	case SocketChatResume:
 		return s.chatResume(ctx, conn, m)
+	case SocketPresenceSync:
+		return s.presenceSync(ctx, conn)
 	default:
 		return s.send(ctx, conn, socketError(m.ID, "UNSUPPORTED_MESSAGE"))
 	}
@@ -391,7 +434,7 @@ func (s *clubSocket) stillAllowed(ctx context.Context) (ending, bool) {
 		return ending{code: SocketCloseInternal, reason: "try again"}, false
 	}
 	if !ok {
-		return ending{code: SocketCloseGone, reason: "not a member"}, false
+		return ending{code: SocketCloseGone, reason: "not a member", notMember: true}, false
 	}
 	return ending{}, true
 }

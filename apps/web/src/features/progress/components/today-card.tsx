@@ -3,6 +3,7 @@ import { Avatar } from "@/components/avatar";
 import { Bump } from "@/components/bump";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { PhotoViewer } from "@/components/photo-viewer";
+import { onlineCount, type ClubPresence } from "@/hooks/use-club-presence";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -18,14 +19,16 @@ export interface TodayCardProps {
   /** The club's emoji, shown large like Look D's 👟. */
   emoji?: string;
   progress: ClubProgress;
+  /** Who is online (task 042); without it, or before the first snapshot, no dots or count. */
+  presence?: ClubPresence;
 }
 
 /**
  * "☀️ วันนี้ของ Club" (US-7.1 AC1, Look D club.dc.html): who checked in today,
- * with the time and a photo thumbnail (US-6.1 AC1.7), and who hasn't yet.
- * The online count arrives with F11.
+ * with the time and a photo thumbnail (US-6.1 AC1.7), and who hasn't yet,
+ * a green dot on whoever is online and "ออนไลน์ X คน" (US-11.1 AC2).
  */
-export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
+export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps) {
   const [photo, setPhoto] = useState<CheckIn | null>(null);
   const done = progress.checkedIn.length;
   const total = progress.memberCount;
@@ -33,6 +36,13 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
   // M3 (PRD 7.1): whoever just moved to "ทำแล้ว" pops in, with or without a live event.
   const reduced = useReducedMotion();
   const justDone = useFreshKeys(progress.checkedIn.map((c) => c.member.id));
+  const isOnline = (id: string) => presence?.members.get(id)?.online === true;
+  const online = presence?.ready
+    ? onlineCount(presence, [
+        ...progress.checkedIn.map((c) => c.member.id),
+        ...progress.notCheckedIn.map((m) => m.id),
+      ])
+    : null;
   return (
     <section
       aria-labelledby="today-card-title"
@@ -85,7 +95,12 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
                     justDone.has(member.id) && !reduced && "animate-pop",
                   )}
                 >
-                  <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+                  <Avatar
+                    name={member.displayName}
+                    src={member.avatarUrl}
+                    size="sm"
+                    online={isOnline(member.id)}
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-bold">{memberName(member)}</span>
                     <span className="text-xs text-warn-ink">
@@ -118,14 +133,26 @@ export function TodayCard({ clubId, emoji, progress }: TodayCardProps) {
           )}
         </div>
         <div className="flex flex-col gap-1.5">
-          <h3 className="m-0 text-xs font-bold text-warn-ink">ยังไม่ทำ</h3>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="m-0 text-xs font-bold text-warn-ink">ยังไม่ทำ</h3>
+            {online === null ? null : (
+              <span data-testid="online-count" className="text-xs font-bold whitespace-nowrap">
+                <span aria-hidden="true">🟢 </span>ออนไลน์ {online} คน
+              </span>
+            )}
+          </div>
           {progress.notCheckedIn.length === 0 ? (
             <p className="m-0 text-sm text-warn-ink">ทุกคนทำแล้ว 🎉</p>
           ) : (
             <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
               {progress.notCheckedIn.map((member) => (
                 <li key={member.id} className="opacity-75">
-                  <Avatar name={member.displayName} src={member.avatarUrl} size="sm" />
+                  <Avatar
+                    name={member.displayName}
+                    src={member.avatarUrl}
+                    size="sm"
+                    online={isOnline(member.id)}
+                  />
                 </li>
               ))}
             </ul>

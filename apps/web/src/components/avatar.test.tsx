@@ -19,6 +19,17 @@ describe("Avatar", () => {
     expect(avatar.tagName).toBe("SPAN");
     expect(avatar.textContent).toBe("ม");
   });
+
+  it("adds a green dot and says so when the member is online (US-11.1 AC2)", () => {
+    const { container, rerender } = render(<Avatar name="ต้น" online />);
+    expect(screen.getByRole("img", { name: "ต้น (ออนไลน์)" })).toBeTruthy();
+    expect(container.querySelector("[data-online-dot]")).not.toBeNull();
+    rerender(<Avatar name="ต้น" src="https://example.test/a.webp" online />);
+    expect(screen.getByRole("img", { name: "ต้น (ออนไลน์)" }).tagName).toBe("IMG");
+    rerender(<Avatar name="ต้น" online={false} />);
+    expect(screen.getByRole("img", { name: "ต้น" })).toBeTruthy();
+    expect(container.querySelector("[data-online-dot]")).toBeNull();
+  });
 });
 
 describe("initialOf", () => {

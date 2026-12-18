@@ -82,6 +82,7 @@ type fakeConn struct {
 	closed    chan struct{}
 	closeCode usecase.SocketCloseCode // -1 = CloseNow
 	afterEnd  int                     // writes attempted after the close
+	writeErr  error                   // every write fails with it (task 042)
 }
 
 func newFakeConn() *fakeConn {
@@ -101,6 +102,12 @@ func (c *fakeConn) Read(ctx context.Context) ([]byte, error) {
 }
 
 func (c *fakeConn) Write(_ context.Context, data []byte) error {
+	c.mu.Lock()
+	failed := c.writeErr
+	c.mu.Unlock()
+	if failed != nil {
+		return failed
+	}
 	select {
 	case <-c.closed:
 		c.mu.Lock()
@@ -206,6 +213,9 @@ type socketEnv struct {
 	access      *events.ClubAccess
 	hub         *events.ClubSocketHub
 	chat        *fakeChat
+	presence    *fakePresence
+	clock       *syncClock
+	graces      chan graceReq
 	uc          usecase.ClubSocketUsecase
 	tick        chan time.Time
 	tickEvery   chan time.Duration
@@ -236,9 +246,29 @@ func newSocketEnv(t *testing.T) *socketEnv {
 	}
 	e.sessions.set("tok7", &e.owner)
 	e.sessions.set("tok8", &e.friend)
-	e.hub = events.NewClubSocketHub(e.revocations, e.access)
+	e.clock = &syncClock{t: time.Date(2026, 11, 25, 13, 0, 0, 0, time.UTC)}
+	e.presence = newFakePresence(e.clubs)
+	e.graces = make(chan graceReq, 16)
+	e.hub = events.NewClubSocketHub(e.revocations, e.access, e.clock)
+	e.hub.SetPresenceTiming(events.PresenceGrace, func(d time.Duration, f func()) func() bool {
+		g := graceReq{d: d, fire: make(chan struct{}), stop: make(chan struct{})}
+		go func() {
+			select {
+			case <-g.fire:
+				f()
+			case <-g.stop:
+			}
+		}()
+		e.graces <- g
+		var once sync.Once
+		return func() bool {
+			stopped := false
+			once.Do(func() { close(g.stop); stopped = true })
+			return stopped
+		}
+	})
 	e.chat = &fakeChat{hub: e.hub, clubs: e.clubs}
-	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.chat, e.hub, e.sessions, zap.NewNop())
+	e.uc = usecase.NewClubSocketUsecase(testConfig(t), e.clubs, e.chat, e.presence, e.hub, e.sessions, zap.NewNop())
 	usecase.SetSocketTiming(e.uc,
 		func(d time.Duration) (<-chan time.Time, func()) {
 			e.tickEvery <- d

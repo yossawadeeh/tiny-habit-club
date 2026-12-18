@@ -30,6 +30,9 @@ type ClubMember struct {
 	Role     string
 	JoinedAt time.Time
 	LeftAt   *time.Time
+	// LastSeenAt: when the member's last connection to the club page closed
+	// (task 042, RT-W13); nil = not seen yet.
+	LastSeenAt *time.Time
 }
 
 // Goal types (BR-G1).

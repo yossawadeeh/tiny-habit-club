@@ -54,6 +54,7 @@ func newServeCmd() *cobra.Command {
 					repository.NewActivityRepository,
 					repository.NewReactionRepository,
 					repository.NewChatRepository,
+					repository.NewPresenceRepository,
 					// third-party
 					storage.NewS3Storage,
 					// usecases
