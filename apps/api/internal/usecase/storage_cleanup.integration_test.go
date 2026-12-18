@@ -32,6 +32,7 @@ func openPostgresAndMinIO(t *testing.T) (*repo.DB, storage.Storage) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	if cfg.Storage.Endpoint == "" {
 		t.Fatal("STORAGE_ENDPOINT is empty: integration tests need MinIO from docker compose")
 	}

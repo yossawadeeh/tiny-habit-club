@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 10 | 4 | 0 |
 | User Story | 22 | 2 | 0 |
-| Task | 51 | 0 | 5 |
+| Task | 52 | 0 | 4 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -60,7 +60,7 @@
 - ✅ **US-9.1** ในฐานะสมาชิก ฉันต้องการเห็นกิจกรรมล่าสุดของ Club แบบ Real-time — done · [020](../../tasks/020-activity-sse-stream.md), [021](../../tasks/021-activity-feed.md), [022](../../tasks/022-activity-club-events.md)
 - ✅ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — done
 - ✅ [053](../../tasks/053-club-stream-resync-cancel-inflight.md) หน้า Club ยกเลิกการโหลดที่ค้างก่อนโหลดใหม่เมื่อ Stream resync (ไม่พลาดการเปลี่ยนแปลงตอนเปิดหน้า) — done
-- ⬜ [054](../../tasks/054-realtime-followups.md) งานตามหลังรีวิว Real-time (club-stream refreshed ค้าง, test หน้า Club ไม่เสถียร, E2E ชนเพดานสร้าง Club) — todo
+- ✅ [054](../../tasks/054-realtime-followups.md) งานตามหลังรีวิว Real-time (club-stream refreshed ค้าง, test หน้า Club ไม่เสถียร, E2E ชนเพดานสร้าง Club) — done
 
 ## F10 · Group Chat (WebSocket) — ✅ done
 

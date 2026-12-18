@@ -47,6 +47,7 @@ func newProfileServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	// Storage is the MinIO service from docker-compose (STORAGE_* in .env).
 	st, err := storage.NewS3Storage(cfg)
 	if err != nil {

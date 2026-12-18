@@ -93,6 +93,9 @@ export function openClubStream(o: ClubStreamOptions): () => void {
 
   const scheduleReconnect = () => {
     if (state.closed) return;
+    // The last try failed for another reason than 401: a later 401 (say the
+    // new access token expired meanwhile) deserves a refresh of its own.
+    refreshed = false;
     o.onStatus("reconnecting");
     retryTimer = setTimeout(() => {
       retryTimer = undefined;

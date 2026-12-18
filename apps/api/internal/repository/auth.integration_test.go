@@ -31,6 +31,7 @@ func openMigratedDB(t *testing.T) *repo.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = db.Close() }) // else every test leaks a pool
 	return db
 }
 

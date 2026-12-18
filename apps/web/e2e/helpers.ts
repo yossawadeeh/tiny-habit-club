@@ -4,6 +4,7 @@ import {
   type Browser,
   type BrowserContext,
 } from "@playwright/test";
+import { clearE2ERateLimits } from "./db";
 
 export interface Account {
   email: string;
@@ -68,6 +69,8 @@ async function signIn(request: APIRequestContext, account: Account): Promise<voi
 /** Deletes the owner's clubs left by an earlier run, then creates a daily club. */
 export async function createClub(owner: APIRequestContext): Promise<E2EClub> {
   await deleteE2EClubs(owner);
+  // The accounts are fixed: without this, repeated runs hit CLUB_CREATE_LIMIT.
+  clearE2ERateLimits();
   const res = await owner.post("/api/clubs", {
     data: { name: E2E_CLUB_NAME, emoji: "🏃", goalType: "daily", goalTarget: 1 },
   });
