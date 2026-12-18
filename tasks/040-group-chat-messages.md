@@ -5,7 +5,7 @@ feature: group-chat
 kind: story
 covers: []
 touches: ["US-10.1 ขาด AC10 Typing (041)"]
-status: todo
+status: in-progress
 week: 4
 estimate: 1d
 risk: high # high = รอผู้ใช้โอเคแผนก่อนลงมือ
