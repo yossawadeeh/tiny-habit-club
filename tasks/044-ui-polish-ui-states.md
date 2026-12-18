@@ -3,7 +3,7 @@ id: 044
 title: UI States ครบทุกหน้า (Skeleton, Empty, Toast, Error) ตาม PRD 6.2
 feature: ui-polish
 kind: story
-status: review
+status: done
 week: 5
 estimate: 1d
 risk: medium
@@ -84,3 +84,4 @@ touches: []
 
 - โครงสร้าง: Page ใช้ feature ผ่าน barrel (`JoinSkeleton`), ไม่มี import ข้าม feature, `NotFoundPage` อยู่ `pages/`
 - `pnpm test:web` 59 files / 468 tests ผ่าน · `pnpm typecheck:web` ผ่าน · `pnpm lint:web` ผ่าน · ไม่แตะ E2E
+- **รีวิว (Sonnet medium, 18 ธ.ค. 2569):** ไม่พบ Blocker · ข้ามโดยตั้งใจ (เรื่องเล็ก): `aria-label` บน wrapper ของ skeleton ที่ไม่มี role (skeleton เป็น `aria-hidden` อยู่แล้ว), ปุ่ม "ลองใหม่" ของ ClubNav ไม่มีตัวบอกว่ากำลังโหลดซ้ำ · หน้า 404 อยู่ใต้ PublicShell ตั้งใจให้ไม่มีเมนูแอป ทางกลับคือปุ่ม "กลับหน้าแรก" (ผู้ที่ยังไม่ Login จะถูกพาไป Login ก่อนผ่าน RequireAuth)
