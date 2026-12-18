@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 8 | 4 | 2 |
-| User Story | 20 | 2 | 2 |
-| Task | 44 | 0 | 9 |
+| Feature | 8 | 5 | 1 |
+| User Story | 20 | 3 | 1 |
+| Task | 45 | 0 | 8 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -34,7 +34,7 @@
 
 ## F5 · Membership Management — 🟡 in progress
 
-- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [049](../../tasks/049-activity-revoke-access.md) · ⚠️ AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10) · ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049 · AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022
+- 🟡 **US-5.1** ในฐานะสมาชิก ฉันต้องการออกจาก Club — in progress · [021](../../tasks/021-activity-feed.md), [024](../../tasks/024-membership-leave.md), [039](../../tasks/039-group-chat-ws-connection.md), [049](../../tasks/049-activity-revoke-access.md) · ⚠️ AC4 ส่วน Activity Feed (ข้อความใน Chat อยู่ F10) · ส่วนออกจาก Club และเสียสิทธิ์ที่ API · Dialog แท็บอื่นของ AC3 ทำใน 049 · AC3 / US-5.2 AC2 / US-5.3 AC3 ส่วน WebSocket: ปิด Connection ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (ส่วน SSE ทำแล้วใน 049) · AC3 ส่วน SSE ครบ (ปิด WebSocket ของ Chat อยู่ 039) · AC6 Activity X ออกจาก Club อยู่ 022
 - ✅ **US-5.2** ในฐานะ Owner ฉันต้องการลบสมาชิกออกจาก Club — done · [025](../../tasks/025-membership-remove-member.md), [031](../../tasks/031-invite-join-reset-race.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.3** ในฐานะ Owner ฉันต้องการลบ Club — done · [026](../../tasks/026-club-delete.md), [032](../../tasks/032-storage-orphan-cleanup.md), [049](../../tasks/049-activity-revoke-access.md)
 - ✅ **US-5.4** ในฐานะผู้ใช้ที่เคยออกจาก Club ฉันต้องการกลับเข้า Club เดิมได้ — done · [024](../../tasks/024-membership-leave.md)
@@ -61,9 +61,9 @@
 - ✅ [049](../../tasks/049-activity-revoke-access.md) ตัดสิทธิ์ทันทีเมื่อออก/ถูกลบ/Club ถูกลบ (MembershipRevoked, ClubDeleted) และ E2E ของ E6 — done
 - ✅ [053](../../tasks/053-club-stream-resync-cancel-inflight.md) หน้า Club ยกเลิกการโหลดที่ค้างก่อนโหลดใหม่เมื่อ Stream resync (ไม่พลาดการเปลี่ยนแปลงตอนเปิดหน้า) — done
 
-## F10 · Group Chat (WebSocket) — ⬜ todo
+## F10 · Group Chat (WebSocket) — 🟡 in progress
 
-- ⬜ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — todo · [039](../../tasks/039-group-chat-ws-connection.md) todo, [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo
+- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md) todo, [041](../../tasks/041-group-chat-typing.md) todo · ⚠️ ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)
 
 ## F11 · Online Presence (WebSocket) — ⬜ todo
 

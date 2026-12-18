@@ -36,6 +36,7 @@ func newServeCmd() *cobra.Command {
 					events.NewSessionRevocations,
 					events.NewClubAccess,
 					events.NewClubStreamHub,
+					events.NewClubSocketHub,
 					repository.NewTransactor,
 					// repositories
 					repository.NewHealthRepository,
@@ -67,6 +68,7 @@ func newServeCmd() *cobra.Command {
 					usecase.NewStorageCleanupUsecase,
 					usecase.NewClubEventLog,
 					usecase.NewClubStreamUsecase,
+					usecase.NewClubSocketUsecase,
 					usecase.NewActivityUsecase,
 					usecase.NewReactionUsecase,
 					func(u usecase.AuthUsecase) usecase.SessionChecker { return u },
@@ -85,6 +87,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewProgressHandler,
 					handler.NewMembershipHandler,
 					handler.NewClubStreamHandler,
+					handler.NewClubSocketHandler,
 					handler.NewActivityHandler,
 					handler.NewReactionHandler,
 				),
@@ -100,12 +103,14 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterProgressRoutes,
 					routers.RegisterMembershipRoutes,
 					routers.RegisterClubStreamRoutes,
+					routers.RegisterClubSocketRoutes,
 					routers.RegisterActivityRoutes,
 					routers.RegisterReactionRoutes,
 					httpserver.RegisterDocs, // after all routes so the spec includes them
 					httpserver.Start,
 					worker.StartStorageCleanup,
 					worker.StartClubStream, // after httpserver.Start: its stop ends the streams first
+					worker.StartClubSocket, // likewise for the WebSockets
 				),
 			).Run()
 		},

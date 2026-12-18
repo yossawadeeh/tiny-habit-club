@@ -22,6 +22,7 @@ import { ClubToday, progressKeys } from "@/features/progress";
 import { MobileTabs, type MobileTab } from "@/components/mobile-tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ReconnectBanner } from "@/components/reconnect-banner";
+import { useClubSocket } from "@/hooks/use-club-socket";
 import { useClubStream, useClubStreamEvents, type ClubStreamSignal } from "@/hooks/use-club-stream";
 import { useServerToday } from "@/hooks/use-server-today";
 import { onSessionExpired } from "@/service/api";
@@ -43,8 +44,10 @@ const TABS: MobileTab<ClubTab>[] = [
 /**
  * Club page (Look D club.dc.html). Live updates come over the club's SSE
  * stream (F9): events only invalidate queries, the data comes from the API.
+ * The club's WebSocket (task 039) stays open alongside for chat and presence.
  * Losing access while the page is open (left in another tab, removed, club
- * deleted) shows a dialog that leads Home (task 049). The activity feed
+ * deleted) shows a dialog that leads Home (task 049), whichever of the two
+ * hears it first. The activity feed
  * (task 021) keeps itself live from the same stream; chat arrives with F10.
  * On phones the page has "วันนี้ / Activity" tabs (PRD 6.1).
  */
@@ -135,6 +138,9 @@ export function ClubPage() {
   );
   useClubStreamEvents(clubId, onStream);
   const streamStatus = useClubStream(clubId, { onEnd: onStreamEnd });
+  // Ends for the same reasons as the stream, so the same handling applies.
+  // The reconnect banner follows the stream only: chat shows its own state (040).
+  useClubSocket(clubId, { onEnd: onStreamEnd });
   const closeDialogs = useCallback(() => {
     setCancelling(null);
     setEditing(null);
