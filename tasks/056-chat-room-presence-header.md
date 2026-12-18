@@ -5,7 +5,7 @@ feature: online-presence
 kind: story
 touches: ["US-11.1 ส่วนหัวห้อง Chat"]
 covers: []
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low
