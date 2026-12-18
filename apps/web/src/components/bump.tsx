@@ -7,6 +7,8 @@ export interface BumpProps {
   value: number;
   children: ReactNode;
   className?: string;
+  /** What plays on an increase: the number's own bump, or a pop (the emoji of a reaction, M5). */
+  animation?: "bump" | "pop";
 }
 
 /**
@@ -14,7 +16,7 @@ export interface BumpProps {
  * and Streak, M3 X/Y). Going down, or the first time shown, changes quietly.
  * Under reduced motion it just changes.
  */
-export function Bump({ value, children, className }: BumpProps) {
+export function Bump({ value, children, className, animation = "bump" }: BumpProps) {
   const reduced = useReducedMotion();
   const [seen, setSeen] = useState(value);
   // Bumped once per increase; as the key it restarts the animation each time.
@@ -26,7 +28,11 @@ export function Bump({ value, children, className }: BumpProps) {
   return (
     <span
       key={bumps}
-      className={cn("inline-block", bumps > 0 && !reduced && "animate-bump", className)}
+      className={cn(
+        "inline-block",
+        bumps > 0 && !reduced && (animation === "pop" ? "animate-pop" : "animate-bump"),
+        className,
+      )}
     >
       {children}
     </span>

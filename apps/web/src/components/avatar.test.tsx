@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Avatar, initialOf, paletteIndexOf } from "@/components/avatar";
+import { mockReducedMotion } from "@/test-utils";
 
 afterEach(cleanup);
 
@@ -48,5 +49,23 @@ describe("initialOf", () => {
 describe("paletteIndexOf", () => {
   it("gives the same color to the same name every time", () => {
     expect(paletteIndexOf("มายด์")).toBe(paletteIndexOf("มายด์"));
+  });
+});
+
+describe("Avatar online dot motion (PRD 7.1 M6)", () => {
+  it("blinks only when it just came online", () => {
+    render(<Avatar name="ต้น" online justOnline />);
+    expect(document.querySelector("[data-online-dot]")?.className).toContain("animate-blink");
+    cleanup();
+    render(<Avatar name="ต้น" online />);
+    expect(document.querySelector("[data-online-dot]")?.className).not.toContain("animate-blink");
+  });
+
+  it("does not blink under reduced motion", () => {
+    const restore = mockReducedMotion(true);
+    render(<Avatar name="ต้น" online justOnline />);
+    expect(document.querySelector("[data-online-dot]")).not.toBeNull();
+    expect(document.querySelector(".animate-blink")).toBeNull();
+    restore();
   });
 });

@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { Bump } from "@/components/bump";
+import { useFreshKeys } from "@/hooks/use-fresh-keys";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import type { ReactionGroup } from "../api/activity-api";
 import { REACTION_EMOJIS, REACTION_LABEL, reactorNames } from "../utils/reactions";
@@ -52,6 +55,8 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
   const plus = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  // M5 (PRD 7.1): an emoji nobody had given before pops in; opening the page does not.
+  const fresh = useFreshKeys(reactions.map((g) => g.emoji));
 
   const close = (refocus: boolean) => {
     setPicking(null);
@@ -96,6 +101,7 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
           key={g.emoji}
           group={g}
           mine={g.emoji === myReaction}
+          isNew={fresh.has(g.emoji)}
           onPress={() => {
             onReact(g.emoji === myReaction ? null : g.emoji);
           }}
@@ -139,7 +145,7 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
             const at = items.findIndex((b) => b === document.activeElement);
             items[(at + step + items.length) % items.length]?.focus();
           }}
-          className="fixed z-[60] flex gap-1 rounded-full bg-card p-1.5 shadow-pop"
+          className="fixed z-[60] flex animate-menu-in gap-1 rounded-full bg-card p-1.5 shadow-pop motion-reduce:animate-fade"
         >
           {REACTION_EMOJIS.map((emoji) => (
             <button
@@ -171,10 +177,13 @@ export function ReactionBar({ reactions, myReaction, onReact }: ReactionBarProps
 interface ReactionChipProps {
   group: ReactionGroup;
   mine: boolean;
+  /** First time this emoji is on the check-in while it is open. */
+  isNew: boolean;
   onPress: () => void;
 }
 
-function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
+function ReactionChip({ group, mine, isNew, onPress }: ReactionChipProps) {
+  const reduced = useReducedMotion();
   // Where the who-gave-it list is, while it is shown.
   const [who, setWho] = useState<CSSProperties | null>(null);
   const whoId = useId();
@@ -226,7 +235,10 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
   };
 
   return (
-    <span data-reaction-chip={group.emoji} className="relative inline-flex">
+    <span
+      data-reaction-chip={group.emoji}
+      className={cn("relative inline-flex", isNew && !reduced && "animate-pop")}
+    >
       <button
         ref={chipButton}
         type="button"
@@ -283,14 +295,17 @@ function ReactionChip({ group, mine, onPress }: ReactionChipProps) {
           if (longPressed.current) e.preventDefault();
         }}
       >
-        {group.emoji} {group.count}
+        <Bump value={group.count} animation="pop">
+          {group.emoji}
+        </Bump>{" "}
+        <Bump value={group.count}>{group.count}</Bump>
       </button>
       {who ? (
         <span
           id={whoId}
           role="tooltip"
           style={who}
-          className="fixed z-[60] w-max max-w-56 rounded-input bg-ink-strong px-3 py-1.5 text-xs font-bold break-words text-white shadow-pop"
+          className="fixed z-[60] w-max max-w-56 animate-fade rounded-input bg-ink-strong px-3 py-1.5 text-xs font-bold break-words text-white shadow-pop"
         >
           {group.emoji} {names}
         </span>

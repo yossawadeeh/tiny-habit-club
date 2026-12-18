@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/button";
+import { useJustBecame } from "@/hooks/use-just-became";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import { formatThaiTime } from "@/lib/thai-date";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,8 @@ function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
  */
 export function ClubCard({ club, action }: ClubCardProps) {
   const p = club.myProgress;
+  // M4 (PRD 7.1): the 🎉 chip pops and the bar turns green when the goal is reached just now.
+  const justReached = useJustBecame(p?.reached === true);
   const highlight = p ? !p.checkedInToday && !isAtRisk(p) && p.badge !== "failed" : false;
   const status = p ? statusOf(p, club.myCheckIn?.createdAt) : null;
   return (
@@ -99,7 +102,13 @@ export function ClubCard({ club, action }: ClubCardProps) {
             <span className="text-note font-semibold text-muted-strong">
               {thisPeriod(p.goalType)}ของฉัน
             </span>
-            <span className={cn("rounded-full px-2.5 py-[3px] text-xs font-bold", status.tone)}>
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-[3px] text-xs font-bold",
+                status.tone,
+                justReached && "animate-pop",
+              )}
+            >
               {status.text}
             </span>
           </div>
@@ -116,7 +125,7 @@ export function ClubCard({ club, action }: ClubCardProps) {
           >
             <div
               className={cn(
-                "h-2.5 rounded-full",
+                "h-2.5 rounded-full transition-[width,background-color] duration-[600ms] ease-bar",
                 p.reached
                   ? "bg-success"
                   : isAtRisk(p) || p.badge === "failed"

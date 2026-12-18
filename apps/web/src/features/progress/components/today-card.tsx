@@ -3,7 +3,7 @@ import { Avatar } from "@/components/avatar";
 import { Bump } from "@/components/bump";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { PhotoViewer } from "@/components/photo-viewer";
-import { onlineCount, type ClubPresence } from "@/hooks/use-club-presence";
+import { onlineCount, useJustOnline, type ClubPresence } from "@/hooks/use-club-presence";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,7 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
   const period = thisPeriod(progress.goal.type);
   // M3 (PRD 7.1): whoever just moved to "ทำแล้ว" pops in, with or without a live event.
   const reduced = useReducedMotion();
+  const justOnline = useJustOnline(presence);
   const justDone = useFreshKeys(progress.checkedIn.map((c) => c.member.id));
   const isOnline = (id: string) => presence?.members.get(id)?.online === true;
   const online = presence?.ready
@@ -100,6 +101,7 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
                     src={member.avatarUrl}
                     size="sm"
                     online={isOnline(member.id)}
+                    justOnline={justOnline.has(member.id)}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-bold">{memberName(member)}</span>
@@ -152,6 +154,7 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
                     src={member.avatarUrl}
                     size="sm"
                     online={isOnline(member.id)}
+                    justOnline={justOnline.has(member.id)}
                   />
                 </li>
               ))}

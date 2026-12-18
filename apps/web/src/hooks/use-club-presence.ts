@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { SocketMessage } from "@/service/club-socket";
+import { useFreshKeys } from "./use-fresh-keys";
 import { sendOnClubSocket, useClubSocketMessages, useClubSocketState } from "./use-club-socket";
 
 /** A member's presence (task 042, US-11.1): online, or when they were last seen (null = never). */
@@ -110,4 +111,17 @@ export function useClubPresence(clubId: string): ClubPresence {
 /** How many of memberIds are online (US-11.1 AC2): members only, so a leaver isn't counted. */
 export function onlineCount(presence: ClubPresence, memberIds: readonly string[]): number {
   return memberIds.filter((id) => presence.members.get(id)?.online === true).length;
+}
+
+/**
+ * Who came online since the presence last changed, for the dot's soft blink
+ * (PRD 7.1 M6). Nobody counts until the first snapshot is in, so opening the
+ * page (everyone already online) does not blink; only a presence.online after
+ * that does.
+ */
+export function useJustOnline(presence: ClubPresence | undefined): ReadonlySet<string> {
+  const ids = presence?.ready
+    ? [...presence.members].filter(([, p]) => p.online).map(([id]) => id)
+    : undefined;
+  return useFreshKeys(ids);
 }

@@ -170,6 +170,31 @@ describe("chat panel (task 040, US-10.1)", () => {
     expect(bodies).toEqual(["ดู https://example.com", "ไปวิ่งกัน", "ข้อความ 43", "ข้อความ 44"]);
   });
 
+  it("fades in only the messages that arrive live, not the history or older pages (PRD 7.1 M6)", async () => {
+    fakeApi({
+      "": { items: [msg(41), msg(42)], nextBefore: "41" },
+      "41": { items: [msg(39), msg(40)], nextBefore: null },
+    });
+    renderChat();
+    socket().open();
+    await screen.findByText("ข้อความ 42");
+    const fading = () =>
+      within(list())
+        .getAllByRole("listitem")
+        .filter((li) => li.className.includes("animate-fade-in"))
+        .map((li) => li.querySelector("p")?.textContent);
+    expect(fading()).toEqual([]);
+
+    // An older page loads on top: still not news.
+    await userEvent.click(screen.getByRole("button", { name: "ดูข้อความก่อนหน้า" }));
+    await screen.findByText("ข้อความ 39");
+    expect(fading()).toEqual([]);
+
+    // A live one fades in; the ones before it do not.
+    socket().say({ type: "chat.message", id: "43", payload: msg(43) });
+    expect(fading()).toEqual(["ข้อความ 43"]);
+  });
+
   it("waits for the history before resuming, and an empty room invites (PRD 6.2)", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));

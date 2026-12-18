@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
+import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
@@ -38,6 +39,13 @@ export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps)
   const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
   const { data: today } = useServerToday();
   const toast = useToast();
+  // M6 (PRD 7.1): only a message that arrives live fades in. Newest first, so
+  // "leading" counts what lands at the end and not older pages loaded above,
+  // and nothing is fresh until the history is in (the first load).
+  const fresh = useFreshKeys(
+    history.data ? messages.map((m) => String(m.seq)).reverse() : undefined,
+    { leading: true },
+  );
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
@@ -165,7 +173,12 @@ export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps)
             m.sender.id === meId ? (
               <MyMessage key={m.seq} message={m} today={today} />
             ) : (
-              <OtherMessage key={m.seq} message={m} today={today} />
+              <OtherMessage
+                key={m.seq}
+                message={m}
+                today={today}
+                fresh={fresh.has(String(m.seq))}
+              />
             ),
           )}
           {pending.map((p) => (

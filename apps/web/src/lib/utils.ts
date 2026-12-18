@@ -4,6 +4,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 // Teach tailwind-merge our custom `--spacing-touch` (main.css), so `min-h-touch`
 // and a later `min-h-12` count as the same property and the later one wins (task 030).
 // Same for our `--radius-*` tokens, so `rounded-card` and `rounded-full` replace each other (task 051).
+// And our `--animate-*` tokens, so two animations passed through cn() replace each other (task 047).
 // And our `--text-note` / `--text-fine` sizes (14px on phones, PRD 7.2), so `text-note` is a font size
 // that `text-sm` replaces, and not mistaken for a text colour that would drop `text-muted` (task 045).
 const twMerge = extendTailwindMerge({
@@ -12,6 +13,20 @@ const twMerge = extendTailwindMerge({
       spacing: ["touch"],
       radius: ["input", "panel", "card", "frame"],
       text: ["note", "fine"],
+      animate: [
+        "pop",
+        "rise",
+        "bump",
+        "slide-in",
+        "fade",
+        "fade-out",
+        "fade-in",
+        "blink",
+        "menu-in",
+        "sheet-in",
+        "dialog-in",
+        "toast-in",
+      ],
     },
   },
 });

@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 const avatarVariants = cva(
@@ -47,10 +48,20 @@ export type AvatarProps = VariantProps<typeof avatarVariants> & {
   className?: string;
   /** Online in the club being viewed: a green dot (US-11.1 AC2, Look D motion.dc.html). */
   online?: boolean;
+  /** Came online just now: the dot blinks softly (PRD 7.1 M6). */
+  justOnline?: boolean;
 };
 
 /** Profile picture, or the first letter of the name in a colored circle (F2 AC4). */
-export function Avatar({ name, src, size, className, online = false }: AvatarProps) {
+export function Avatar({
+  name,
+  src,
+  size,
+  className,
+  online = false,
+  justOnline = false,
+}: AvatarProps) {
+  const reduced = useReducedMotion();
   const label = online ? `${name} (ออนไลน์)` : name;
   const face = src ? (
     <img
@@ -78,7 +89,10 @@ export function Avatar({ name, src, size, className, online = false }: AvatarPro
       <span
         aria-hidden="true"
         data-online-dot=""
-        className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success"
+        className={cn(
+          "absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-success",
+          justOnline && !reduced && "animate-blink",
+        )}
       />
     </span>
   );

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TOAST_DURATION_MS, ToastProvider, useToast } from "@/components/toast";
+import { TOAST_DURATION_MS, TOAST_EXIT_MS, ToastProvider, useToast } from "@/components/toast";
+import { mockReducedMotion } from "@/test-utils";
 
 function Trigger({ message, tone }: { message: string; tone?: "success" | "error" }) {
   const toast = useToast();
@@ -100,5 +101,47 @@ describe("Toast", () => {
     expect(() => render(<Trigger message="x" />)).toThrow(
       "useToast must be used inside <ToastProvider>",
     );
+  });
+});
+
+describe("Toast motion (PRD 7.1 M7)", () => {
+  const show = () => {
+    render(
+      <ToastProvider>
+        <Trigger message="บันทึกแล้ว" />
+      </ToastProvider>,
+    );
+    act(() => {
+      screen.getByRole("button", { name: "show" }).click();
+    });
+    return screen.getByRole("status");
+  };
+
+  it("slides in, fades out in the last 200ms, then leaves", () => {
+    const toast = show();
+    expect(toast.className).toContain("animate-toast-in");
+    act(() => {
+      vi.advanceTimersByTime(TOAST_DURATION_MS - TOAST_EXIT_MS);
+    });
+    expect(screen.getByRole("status").className).toContain("animate-fade-out");
+    expect(screen.getByRole("status").className).not.toContain("animate-toast-in");
+    act(() => {
+      vi.advanceTimersByTime(TOAST_EXIT_MS);
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("only fades under reduced motion", () => {
+    const restore = mockReducedMotion(true);
+    const toast = show();
+    expect(toast.className).toContain("animate-fade");
+    expect(toast.className).not.toContain("animate-toast-in");
+    restore();
+  });
+
+  it("clears its timers when unmounted", () => {
+    show();
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
