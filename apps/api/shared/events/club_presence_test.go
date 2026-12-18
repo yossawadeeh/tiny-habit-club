@@ -124,9 +124,9 @@ func online(t *testing.T, h *ClubSocketHub, member string) PresenceState {
 // (US-11.1 AC1, AC3, AC4, E17, RT-W8, RT-W13).
 func TestPresenceCountsMembersNotTabs(t *testing.T) {
 	e := newPresenceEnv()
-	watcher := e.h.Subscribe(1, 8, "u8", "s8")
-	tab1 := e.h.Subscribe(1, 7, "u7", "s7")
-	tab2 := e.h.Subscribe(1, 7, "u7", "s7")
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	tab1 := present(e.h.Subscribe(1, 7, "u7", "s7"))
+	tab2 := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	got := changes(watcher)
 	if len(got) != 2 || !got[0].Online || got[0].MemberID != "u8" || !got[1].Online || got[1].MemberID != "u7" {
 		t.Fatalf("changes = %+v, want u8 then u7 online once each", got)
@@ -162,13 +162,13 @@ func TestPresenceCountsMembersNotTabs(t *testing.T) {
 // access token) is no change at all: no offline, no online, no last seen.
 func TestPresenceReconnectWithinTheGraceChangesNothing(t *testing.T) {
 	e := newPresenceEnv()
-	watcher := e.h.Subscribe(1, 8, "u8", "s8")
-	tab := e.h.Subscribe(1, 7, "u7", "s7")
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	tab := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	changes(watcher)
 	tab.Close()
 	g := e.lastTimer(t)
 	e.clock.advance(3 * time.Second)
-	again := e.h.Subscribe(1, 7, "u7", "s7")
+	again := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	if !g.isStopped() {
 		t.Fatal("grace still running after the reconnect")
 	}
@@ -191,8 +191,8 @@ func TestPresenceReconnectWithinTheGraceChangesNothing(t *testing.T) {
 // its member turns offline at once, no grace on top (RT-W7, AC3).
 func TestPresenceSilentConnectionTurnsOfflineAtOnce(t *testing.T) {
 	e := newPresenceEnv()
-	watcher := e.h.Subscribe(1, 8, "u8", "s8")
-	tab := e.h.Subscribe(1, 7, "u7", "s7")
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	tab := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	changes(watcher)
 	tab.CloseDead()
 	got := changes(watcher)
@@ -221,8 +221,8 @@ func TestPresenceRevokedMemberLeavesWithoutLastSeen(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newPresenceEnv()
-			watcher := e.h.Subscribe(1, 8, "u8", "s8")
-			tab := e.h.Subscribe(1, 7, "u7", "s7")
+			watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+			tab := present(e.h.Subscribe(1, 7, "u7", "s7"))
 			changes(watcher)
 			tc.lose(e, tab)
 			got := changes(watcher)
@@ -246,8 +246,8 @@ func TestPresenceRevokedMemberLeavesWithoutLastSeen(t *testing.T) {
 // after it, so a connection neither misses nor repeats one.
 func TestPresenceSnapshotVersionOrdersLaterChanges(t *testing.T) {
 	e := newPresenceEnv()
-	me := e.h.Subscribe(1, 8, "u8", "s8")
-	friend := e.h.Subscribe(1, 7, "u7", "s7")
+	me := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	friend := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	v, snap := e.h.PresenceSnapshot(1)
 	if v != 2 || !snap["u7"].Online || !snap["u8"].Online {
 		t.Fatalf("v %d snap %+v", v, snap)
@@ -271,9 +271,9 @@ func TestPresenceSnapshotVersionOrdersLaterChanges(t *testing.T) {
 // holding up the hub.
 func TestPresenceOverflowSignalsAGap(t *testing.T) {
 	e := newPresenceEnv()
-	slow := e.h.Subscribe(1, 8, "u8", "s8")
+	slow := present(e.h.Subscribe(1, 8, "u8", "s8"))
 	for i := 0; i < presenceBuffer+3; i++ {
-		e.h.Subscribe(1, uint(100+i), "x", "s").CloseDead()
+		present(e.h.Subscribe(1, uint(100+i), "x", "s")).CloseDead()
 	}
 	if len(slow.Presence()) != presenceBuffer || len(slow.PresenceGap()) != 1 {
 		t.Fatalf("buffered %d, gap %d", len(slow.Presence()), len(slow.PresenceGap()))
@@ -285,8 +285,8 @@ func TestPresenceOverflowSignalsAGap(t *testing.T) {
 // A timer that fires afterwards stores nothing more.
 func TestPresenceShutdownStoresLastSeenOnce(t *testing.T) {
 	e := newPresenceEnv()
-	watcher := e.h.Subscribe(1, 8, "u8", "s8")
-	tab := e.h.Subscribe(1, 7, "u7", "s7")
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	tab := present(e.h.Subscribe(1, 7, "u7", "s7"))
 	changes(watcher)
 	tab.Close()
 	pending := e.lastTimer(t)
@@ -312,9 +312,76 @@ func TestPresenceShutdownStoresLastSeenOnce(t *testing.T) {
 // A deleted club's presence goes with it.
 func TestPresenceOfADeletedClubIsForgotten(t *testing.T) {
 	e := newPresenceEnv()
-	e.h.Subscribe(1, 7, "u7", "s7")
+	present(e.h.Subscribe(1, 7, "u7", "s7"))
 	e.access.PublishClubDeleted(ClubDeleted{ClubID: 1})
 	if v, snap := e.h.PresenceSnapshot(1); v != 0 || len(snap) != 0 || len(e.savedLastSeen()) != 0 {
 		t.Fatalf("v %d snap %+v saved %+v", v, snap, e.savedLastSeen())
+	}
+}
+
+// present counts s as the tests' connections are upgraded ones.
+func present(s *ClubSocketSubscription) *ClubSocketSubscription {
+	s.Present()
+	return s
+}
+
+// A grace timer that had already fired, but waited for the lock while the
+// member reconnected and closed again, must not end the new grace early.
+func TestPresenceStaleGraceTimerDoesNothing(t *testing.T) {
+	e := newPresenceEnv()
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	tab := present(e.h.Subscribe(1, 7, "u7", "s7"))
+	changes(watcher)
+	tab.Close()
+	old := e.lastTimer(t)
+	again := present(e.h.Subscribe(1, 7, "u7", "s7"))
+	again.Close()
+	fresh := e.lastTimer(t)
+	if fresh == old {
+		t.Fatal("no new grace")
+	}
+	old.f() // fired before the reconnect stopped it; ran only now
+	if got := changes(watcher); len(got) != 0 || !online(t, e.h, "u7").Online {
+		t.Fatalf("old timer turned offline early: %+v", got)
+	}
+	fresh.fire()
+	if got := changes(watcher); len(got) != 1 || got[0].Online {
+		t.Fatalf("changes = %+v, want offline", got)
+	}
+}
+
+// A member dropped from the presence (left, removed) who joins again: a
+// connection of theirs from before can't change the new presence.
+func TestPresenceOldConnectionOfARejoinedMemberIsIgnored(t *testing.T) {
+	e := newPresenceEnv()
+	old := present(e.h.Subscribe(1, 7, "u7", "s7"))
+	e.h.mu.Lock()
+	e.h.forget(1, 7) // as on MembershipRevoked, racing the old connection's close
+	e.h.mu.Unlock()
+	fresh := present(e.h.Subscribe(1, 7, "u7", "s7"))
+	old.Close()
+	if e.timerCount() != 0 || !online(t, e.h, "u7").Online {
+		t.Fatal("the old connection's close touched the new presence")
+	}
+	fresh.Close()
+	if e.timerCount() != 1 {
+		t.Fatal("the new connection's close started no grace")
+	}
+}
+
+// A subscription that never became a WebSocket (refused, or the web
+// client's plain-GET probe) shows nobody online and stores nothing.
+func TestPresenceCountsOnlyUpgradedConnections(t *testing.T) {
+	e := newPresenceEnv()
+	watcher := present(e.h.Subscribe(1, 8, "u8", "s8"))
+	changes(watcher)
+	probe := e.h.Subscribe(1, 7, "u7", "s7")
+	if got := changes(watcher); len(got) != 0 || online(t, e.h, "u7").Online {
+		t.Fatalf("not upgraded but online: %+v", got)
+	}
+	probe.Close()
+	probe.Present() // too late: closed
+	if e.timerCount() != 0 || len(changes(watcher)) != 0 || len(e.savedLastSeen()) != 0 {
+		t.Fatal("a probe left a trace")
 	}
 }

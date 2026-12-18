@@ -154,3 +154,32 @@ func TestRemovedMemberLeavesThePresenceWithoutLastSeenRTW9(t *testing.T) {
 		t.Fatalf("snapshot = %+v", snap)
 	}
 }
+
+// The web client's plain GET probe (426) passes every check but never
+// becomes a WebSocket: nobody sees the member online and no last seen is
+// written (task 042 review).
+func TestPlainGetProbeShowsNobodyOnline(t *testing.T) {
+	s := newStreamServer(t, 25*time.Second)
+	s.socketHub.SetPresenceTiming(presenceGrace, nil)
+	owner, _ := signUpAs(t, s.srv, "มายด์")
+	friend, _ := signUpAs(t, s.srv, "บอส")
+	base, _ := newStreamClub(t, s, owner, friend)
+	friendID := myID(t, s, friend)
+	clubID := clubDBID(t, s, base)
+	me := openSocket(t, owner, base)
+	me.syncPresence(t)
+
+	if st, _ := send(t, friend, http.MethodGet, base+"/ws", "", nil, nil); st != http.StatusUpgradeRequired {
+		t.Fatalf("probe: %d, want 426", st)
+	}
+	time.Sleep(2 * presenceGrace)
+	me.alive(t) // no presence.online / offline came first
+	var row models.ClubMember
+	s.db.Where("club_id = ? AND user_id = (SELECT id FROM users WHERE public_id = ?)", clubID, friendID).Take(&row)
+	if row.LastSeenAt != nil {
+		t.Fatalf("probe wrote last seen %v", row.LastSeenAt)
+	}
+	if snap := me.syncPresence(t); snap[friendID].Online || snap[friendID].LastSeenAt != nil {
+		t.Fatalf("snapshot = %+v", snap[friendID])
+	}
+}

@@ -88,6 +88,30 @@ prd: [US-11.1, RT-W7, RT-W8, RT-W9, RT-W13, E17]
   4. M6 จุดออนไลน์กะพริบเบา ๆ ตอนมีคนเข้ามา (Should) ยังไม่ทำ
 - **Edge case:** สิทธิ์ตรวจฝั่ง Server (เฉพาะสมาชิกเปิด Socket ได้, ตรวจซ้ำทุก Heartbeat, คนถูกตัดสิทธิ์หายทันที) · ข้อความผิดรูปถูกข้าม (Test) · ID ที่ไม่อยู่ในรายชื่อไม่ถูกนับ (Test)
 
+### แก้ตามรีวิว (พ. 18 ธ.ค. 2569)
+
+ทุกข้อมี Test ที่ fail เมื่อถอดตัวกันออก (ลองถอดจริงแล้วทุกข้อ)
+
+1. **ข้าม change ที่อยู่ใน snapshot แล้ว** (`c.Version <= s.presenceVersion`): `TestPresenceChangeBeforeTheSnapshotIsNotSentAgain` กั้นการเขียนของ Socket ไว้ให้ change กับ `presence.sync` รอพร้อมกัน แล้ววน 30 รอบ (select สุ่มลำดับ) ต้องได้ snapshot อย่างเดียว
+2. **Timer ช่วงผ่อนเก่าที่ยิงช้า** (`p.gen != gen`): `TestPresenceStaleGraceTimerDoesNothing` ปิด → ต่อใหม่ → ปิดอีก แล้วให้ timer เก่าทำงาน ต้องยังออนไลน์จนช่วงผ่อนใหม่จบ
+3. **`Shutdown` รอการเขียน Last seen**: `TestShutdownWaitsForLastSeenWrites` (การเขียนถูกกั้นไว้ `Shutdown` ต้องยังไม่คืน)
+4. **Heartbeat พบว่าไม่ใช่สมาชิก** → หายทันที `lastSeenAt: null` ไม่มีช่วงผ่อน/Last seen: `TestHeartbeatFindingANonMemberDropsTheirPresence`
+5. **`Open` ที่ตรวจซ้ำแล้วไม่ใช่สมาชิก** ไม่ทิ้งร่องรอย: `TestRefusedOpenLeavesNoPresence` (หลังข้อ 6 ตัวกันจริงคือการนับหลัง Upgrade ถ้าย้ายไปนับตอน `Open` Test นี้ fail)
+6. **นับ Presence หลัง Upgrade เท่านั้น** (`Subscribe` ไม่นับแล้ว `Run` เรียก `Present()`) การตรวจสมาชิกยังอยู่ก่อน Upgrade เหมือนเดิม · `TestPresenceCountsOnlyUpgradedConnections` (hub) + integration `TestPlainGetProbeShowsNobodyOnline` (GET ธรรมดาได้ 426 ไม่มี `presence.online` และไม่เขียน `last_seen_at`)
+7. **ถูกตัดออกแล้วเข้าร่วมใหม่เร็ว:** Subscription จำ `*memberPresence` ที่ตัวเองถูกนับ ถ้าไม่ใช่ตัวปัจจุบันจะไม่ไปลดของใหม่ และ `forget` เพิ่ม `gen` · `TestPresenceOldConnectionOfARejoinedMemberIsIgnored`
+8. **เขียนไม่ทันใน 10 วิ (`context.DeadlineExceeded`)** → ออฟไลน์ทันทีแบบ Connection ที่ตายเงียบ (coder/websocket คืน `ctx.Err()` ที่ห่อด้วย `%w`) · `TestWriteTimeoutTurnsOfflineAtOnce`
+
+**ไม่ทำ (ตามรีวิว):**
+
+- จำกัดอัตรา `presence.sync`: แบบเดียวกับ `chat.resume` ที่ยังไม่จำกัด ควรทำพร้อม Rate Limit ของ Socket (RT-W11)
+- จุดเขียวค้างระหว่าง Socket หลุดนาน: เป็น follow-up 1 ของ frontend-review ข้างบนอยู่แล้ว
+- Integration test ใช้ sleep จริง (ช่วงผ่อน 300 ms): ยอมรับได้ใน layer ที่ต่อ WebSocket และ DB จริง ส่วน unit test ใช้ timer ปลอมทั้งหมด
+
+**Task แยกที่เสนอ (ยังไม่ได้สร้าง):**
+
+- หัว Chat "🟢 แฟน, ต้น, มายด์ อยู่ในห้อง" ตาม Mockup `club.dc.html` (ต้องมีชื่อสมาชิกใน Chat: ส่งชื่อมากับ Presence หรือใช้รายชื่อจาก progress ผ่าน shared hook)
+- M6 (PRD 7.1, Should): จุดออนไลน์กะพริบเบา ๆ ตอนมีคนเข้ามา (เคารพ "ลดการเคลื่อนไหว")
+
 ### รอคุณยืนยัน
 
 1. **ข้อความ Last seen:** "ออนไลน์ล่าสุด เมื่อสักครู่" (< 1 นาที), "ออนไลน์ล่าสุด N นาทีที่แล้ว", "… N ชั่วโมงที่แล้ว", "… N วันที่แล้ว" (1–7 วัน), เกิน 7 วัน "ออนไลน์ล่าสุด พ. 18 พ.ย. 2569" · ใช้คำ "ออนไลน์ล่าสุด" และ "ชั่วโมง" ตาม PRD AC5 ไม่ใช่ "ล่าสุด 2 ชม.ที่แล้ว" ของ Mockup
@@ -110,3 +134,8 @@ prd: [US-11.1, RT-W7, RT-W8, RT-W9, RT-W13, E17]
 2. Login 2 บัญชี (คนละ Browser) เปิด Club เดียวกัน → เห็นจุดเขียวของอีกฝ่ายและ "🟢 ออนไลน์ 2 คน"
 3. ฝั่ง A เปิด 2 แท็บ ปิด 1 → B ยังเห็นจุดเขียว · ปิดแท็บสุดท้าย → ราว 10 วินาที B เห็น "ออนไลน์ล่าสุด เมื่อสักครู่"
 4. จุดที่ควรอ่านโค้ด: `apps/api/shared/events/club_presence.go` (นับ/ช่วงผ่อน/Version) และ `apps/api/internal/usecase/club_socket_presence.go` (snapshot + ลำดับ)
+
+- **รันซ้ำหลังแก้ตามรีวิว:**
+  - API: `pnpm test:api` และ `pnpm test:api:integration` ผ่านทุก package (handler 24.5s) · Race `-count=3`: `shared/events`, `internal/usecase -run 'Presence|Socket|Shutdown|LastSeen|NonMember|RefusedOpen|WriteTimeout'`, `internal/repository`, `internal/handler -run 'Presence|Socket|Removed|Chat|PlainGet'` (59.8s) PASS · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน
+  - Web: `pnpm test:web` 53 files / 437 tests ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
+  - E2E: `pnpm test:e2e:web` (18042/15042) 10 passed

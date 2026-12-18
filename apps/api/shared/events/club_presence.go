@@ -134,6 +134,7 @@ func (h *ClubSocketHub) connected(s *ClubSocketSubscription) {
 		cp.members[s.userID] = p
 	}
 	p.conns++
+	s.counted = p
 	if p.stop != nil { // back within the grace: still online, nothing to tell
 		p.stop()
 		p.stop = nil
@@ -147,13 +148,16 @@ func (h *ClubSocketHub) connected(s *ClubSocketSubscription) {
 
 // disconnected uncounts s; its member's last connection decides by how. Under mu.
 func (h *ClubSocketHub) disconnected(s *ClubSocketSubscription, how leaving) {
-	cp := h.presence[s.clubID]
-	if cp == nil {
-		return // the club was deleted
-	}
-	p := cp.members[s.userID]
+	p := s.counted
+	s.counted = nil
 	if p == nil {
-		return // no longer a member
+		return // never counted (closed before Present)
+	}
+	cp := h.presence[s.clubID]
+	if cp == nil || cp.members[s.userID] != p {
+		// The club was deleted, or the member was dropped (left, removed)
+		// and this is not the presence they have now (they joined again).
+		return
 	}
 	p.conns--
 	if p.conns > 0 {
@@ -240,7 +244,9 @@ func (h *ClubSocketHub) forget(clubID, userID uint) {
 	}
 	if p.stop != nil {
 		p.stop()
+		p.stop = nil
 	}
+	p.gen++ // a grace timer already running for it does nothing
 	delete(cp.members, userID)
 	if p.online {
 		h.publishPresence(clubID, PresenceChange{MemberID: p.memberID, Left: true})

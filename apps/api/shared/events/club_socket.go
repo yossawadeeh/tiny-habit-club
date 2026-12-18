@@ -69,12 +69,17 @@ type ClubSocketSubscription struct {
 	chatGap   chan struct{} // 1 slot: messages were dropped since the last read
 	presence  chan PresenceChange
 	presGap   chan struct{} // 1 slot: presence changes were dropped
+	// counted: the member's presence this connection counts in, set by
+	// Present under the hub's lock (nil until then, or after it was let go).
+	counted *memberPresence
 }
 
 // Subscribe registers a connection to clubID opened by userID (public id
-// memberID) with session sessionPublicID; the member is online from now on
-// (task 042). After CloseAll it returns a subscription that is already closed
-// (cause ServerStopping), so a quick reconnect can't hold up shutdown.
+// memberID) with session sessionPublicID. It hears the club's chat and
+// presence from now on; it counts the member as online only once Present is
+// called (after the upgrade, task 042). After CloseAll it returns a
+// subscription that is already closed (cause ServerStopping), so a quick
+// reconnect can't hold up shutdown.
 func (h *ClubSocketHub) Subscribe(clubID, userID uint, memberID, sessionPublicID string) *ClubSocketSubscription {
 	s := &ClubSocketSubscription{hub: h, clubID: clubID, userID: userID, memberID: memberID, sessionID: sessionPublicID,
 		closed: make(chan struct{}), chat: make(chan ChatMessage, chatBuffer), chatGap: make(chan struct{}, 1),
@@ -92,8 +97,21 @@ func (h *ClubSocketHub) Subscribe(clubID, userID uint, memberID, sessionPublicID
 		h.clubs[clubID] = map[*ClubSocketSubscription]struct{}{}
 	}
 	h.clubs[clubID][s] = struct{}{}
-	h.connected(s)
 	return s
+}
+
+// Present counts the connection for its member's presence: they are online
+// from now on (task 042). Call once the WebSocket is open, so a refused or
+// plain request (the web client's probe) never shows anyone online. Does
+// nothing once closed; safe to call more than once.
+func (s *ClubSocketSubscription) Present() {
+	h := s.hub
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, open := h.clubs[s.clubID][s]; !open || s.counted != nil {
+		return
+	}
+	h.connected(s)
 }
 
 // Connections is how many connections to clubID are open.

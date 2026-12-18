@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -22,6 +23,8 @@ type fakePresence struct {
 	seen  map[[2]uint]time.Time
 	fail  bool
 	saved chan [2]uint
+	// hold, when set, keeps SetLastSeen waiting until it is closed.
+	hold chan struct{}
 }
 
 func newFakePresence(clubs *socketClubs) *fakePresence {
@@ -51,6 +54,12 @@ func (f *fakePresence) ActiveMembers(_ context.Context, clubID uint) ([]reposito
 }
 
 func (f *fakePresence) SetLastSeen(_ context.Context, clubID, userID uint, at time.Time) error {
+	f.mu.Lock()
+	hold := f.hold
+	f.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
 	f.clubs.mu.Lock()
 	active := f.clubs.members[clubID][userID]
 	f.clubs.mu.Unlock()
@@ -338,7 +347,9 @@ func TestPresenceGapSendsAFreshSnapshot(t *testing.T) {
 	// Nobody reads me.out: once its 64 slots are full my socket's writes
 	// block, and the changes after that overflow its queue.
 	for i := 0; i < 200; i++ {
-		e.hub.Subscribe(socketClub, uint(100+i), "x", "s").CloseDead()
+		sub := e.hub.Subscribe(socketClub, uint(100+i), "x", "s")
+		sub.Present()
+		sub.CloseDead()
 	}
 	deadline := time.After(2 * time.Second)
 	for {
@@ -379,4 +390,135 @@ func TestShutdownStoresLastSeenOfOnlineMembers(t *testing.T) {
 		t.Fatalf("last seen %v %v", at, ok)
 	}
 	me.nothingWritten(t)
+}
+
+// A change that was already queued when the snapshot was taken is in the
+// snapshot: it must not come again after it. The socket's writes are held so
+// the change and presence.sync wait together; which one the socket takes
+// first is random, so this runs many times.
+func TestPresenceChangeBeforeTheSnapshotIsNotSentAgain(t *testing.T) {
+	for i := range 30 {
+		e := newSocketEnv(t)
+		me, _ := e.run(t, e.owner, "tok7")
+		for range cap(me.out) {
+			me.out <- json.RawMessage(`{"type":"filler"}`)
+		}
+		me.in <- []byte(`{"type":"ping","id":"hold"}`) // its pong waits for room
+		friend := e.hub.Subscribe(socketClub, 8, "u8", "s8")
+		friend.Present() // presence.online queued for me
+		me.in <- []byte(`{"type":"presence.sync"}`)
+		time.Sleep(2 * time.Millisecond)
+		var got []string
+		deadline := time.After(time.Second)
+	read:
+		for {
+			select {
+			case raw := <-me.out:
+				var m usecase.SocketMessage
+				_ = json.Unmarshal(raw, &m)
+				if strings.HasPrefix(m.Type, "presence.") {
+					got = append(got, m.Type)
+				}
+				if m.Type == "presence.snapshot" {
+					deadline = time.After(50 * time.Millisecond) // then wait for any repeat
+				}
+			case <-deadline:
+				break read
+			}
+		}
+		if len(got) != 1 || got[0] != "presence.snapshot" {
+			t.Fatalf("run %d: got %v, want the snapshot only", i, got)
+		}
+		friend.Close()
+	}
+}
+
+// Shutdown returns only after the last seen of everyone still online is
+// stored.
+func TestShutdownWaitsForLastSeenWrites(t *testing.T) {
+	e := newSocketEnv(t)
+	e.run(t, e.owner, "tok7")
+	e.presence.mu.Lock()
+	e.presence.hold = make(chan struct{})
+	e.presence.mu.Unlock()
+	stopped := make(chan struct{})
+	go func() {
+		e.uc.Shutdown(context.Background())
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+		t.Fatal("Shutdown returned before the last seen was stored")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(e.presence.hold)
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("Shutdown didn't return")
+	}
+	if _, ok := e.presence.lastSeen(socketClub, 7); !ok {
+		t.Fatal("last seen not stored")
+	}
+}
+
+// A heartbeat that finds the member gone (no event told us) drops them from
+// the presence at once, without a grace or a last seen (RT-W9).
+func TestHeartbeatFindingANonMemberDropsTheirPresence(t *testing.T) {
+	e := newSocketEnv(t)
+	watcher := e.hub.Subscribe(socketClub, 7, "u7", "s-watch")
+	defer watcher.Close()
+	c, done := e.run(t, e.friend, "tok8")
+	c.autoPong = true
+	drain(watcher)
+	e.clubs.setMember(socketClub, 8, false)
+	e.heartbeat(t)
+	wantClosed(t, c, done, usecase.SocketCloseGone)
+	got := drain(watcher)
+	if len(got) != 1 || !got[0].Left || got[0].MemberID != "u8" {
+		t.Fatalf("changes = %+v, want u8 left", got)
+	}
+	e.noGrace(t)
+	e.nothingSaved(t)
+	if _, snap := e.hub.PresenceSnapshot(socketClub); snap["u8"] != (events.PresenceState{}) {
+		t.Fatalf("still in the presence: %+v", snap["u8"])
+	}
+}
+
+// Open refusing a user who stopped being a member between its two checks
+// leaves no presence trace: nobody saw them online, no grace, no last seen.
+func TestRefusedOpenLeavesNoPresence(t *testing.T) {
+	e := newSocketEnv(t)
+	watcher := e.hub.Subscribe(socketClub, 7, "u7", "s-watch")
+	defer watcher.Close()
+	e.clubs.set(func(f *socketClubs) { f.stale = true })
+	e.clubs.setMember(socketClub, 8, false)
+	_, err := e.uc.Open(context.Background(), e.friend, "tok8", socketClubID)
+	wantAppError(t, err, usecase.ErrClubNotFound)
+	if got := drain(watcher); len(got) != 0 {
+		t.Fatalf("told %+v", got)
+	}
+	e.noGrace(t)
+	e.nothingSaved(t)
+}
+
+// A write that times out (the peer stopped reading) counts as a silent
+// connection: offline at once, no reconnect grace.
+func TestWriteTimeoutTurnsOfflineAtOnce(t *testing.T) {
+	e := newSocketEnv(t)
+	watcher := e.hub.Subscribe(socketClub, 7, "u7", "s-watch")
+	defer watcher.Close()
+	c, done := e.run(t, e.friend, "tok8")
+	drain(watcher)
+	c.mu.Lock()
+	c.writeErr = fmt.Errorf("failed to write frame: %w", context.DeadlineExceeded)
+	c.mu.Unlock()
+	c.in <- []byte(`{"type":"ping","id":"p1"}`)
+	ended(t, done)
+	got := drain(watcher)
+	if len(got) != 1 || got[0].Online || got[0].Left {
+		t.Fatalf("changes = %+v, want offline", got)
+	}
+	e.noGrace(t)
+	e.wantSaved(t, 8)
 }

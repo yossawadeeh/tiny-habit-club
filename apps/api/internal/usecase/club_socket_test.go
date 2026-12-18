@@ -82,6 +82,7 @@ type fakeConn struct {
 	closed    chan struct{}
 	closeCode usecase.SocketCloseCode // -1 = CloseNow
 	afterEnd  int                     // writes attempted after the close
+	writeErr  error                   // every write fails with it (task 042)
 }
 
 func newFakeConn() *fakeConn {
@@ -101,6 +102,12 @@ func (c *fakeConn) Read(ctx context.Context) ([]byte, error) {
 }
 
 func (c *fakeConn) Write(_ context.Context, data []byte) error {
+	c.mu.Lock()
+	failed := c.writeErr
+	c.mu.Unlock()
+	if failed != nil {
+		return failed
+	}
 	select {
 	case <-c.closed:
 		c.mu.Lock()

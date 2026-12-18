@@ -190,6 +190,9 @@ func (s *clubSocket) Run(ctx context.Context, conn SocketConn) error {
 		return conn.Close(SocketCloseGoingAway, endStopping.reason)
 	}
 	defer s.u.running.Done()
+	// Upgraded: only now is the member online (task 042), so the web
+	// client's plain-GET probe (426) never shows them.
+	s.sub.Present()
 
 	// ctx is cancelled only after the close below: the library drops the
 	// connection when a Read's context ends.
@@ -275,6 +278,10 @@ func (s *clubSocket) failed(err error) ending {
 		return s.lost()
 	case errors.Is(err, errChatRead), errors.Is(err, errPresenceRead):
 		return ending{code: SocketCloseInternal, reason: "try again"}
+	case errors.Is(err, context.DeadlineExceeded):
+		// The peer stopped reading for socketWriteTimeout: as good as a
+		// silent connection, so no reconnect grace (042).
+		return endSilent
 	default:
 		return endDead
 	}
