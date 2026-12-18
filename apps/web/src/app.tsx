@@ -1,6 +1,5 @@
 import { BrowserRouter, Outlet, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/app-layout";
-import { PagePlaceholder } from "@/components/page-placeholder";
 import { ToastProvider } from "@/components/toast";
 import { AccountMenu, RequireAuth, useSession } from "@/features/auth";
 import { ClubNav } from "@/features/clubs";
@@ -14,6 +13,7 @@ import { LandingPage } from "@/pages/landing-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
 import { ProfilePage } from "@/pages/profile-page";
 import { LoginPage } from "@/pages/login-page";
+import { NotFoundPage } from "@/pages/not-found-page";
 import { RegisterPage } from "@/pages/register-page";
 
 /**
@@ -39,6 +39,7 @@ export function AppRoutes() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="join/:token" element={<JoinPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* signed in — RequireAuth sends guests to /login?next=… (US-1.2 AC5) */}
@@ -51,8 +52,6 @@ export function AppRoutes() {
         <Route path="account/profile" element={<ProfilePage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />
       </Route>
-
-      <Route path="*" element={<PagePlaceholder title="ไม่พบหน้านี้" task="—" />} />
     </Routes>
   );
 }

@@ -58,8 +58,9 @@ describe("Home club list", () => {
   it("invites the user to create a first club when there are none", async () => {
     vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [], maxClubs: 20 });
     renderWithProviders(<ClubList />);
-    expect(await screen.findByRole("heading", { name: "ยังไม่มี Club เลย" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "＋ สร้าง Club แรก" }).getAttribute("href")).toBe(
+    expect(await screen.findByRole("heading", { name: "เริ่ม Habit แรกของคุณ" })).toBeTruthy();
+    expect(screen.getByText("สร้าง Club แล้วชวนแฟนหรือเพื่อนมาทำด้วยกัน")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "สร้าง Club แรก" }).getAttribute("href")).toBe(
       "/clubs/new",
     );
   });

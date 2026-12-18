@@ -50,12 +50,12 @@ export function ClubList({ renderAction }: ClubListProps) {
         <span aria-hidden="true" className="text-5xl">
           🌱
         </span>
-        <h2 className="m-0 text-2xl font-extrabold">ยังไม่มี Club เลย</h2>
+        <h2 className="m-0 text-2xl font-extrabold">เริ่ม Habit แรกของคุณ</h2>
         <p className="m-0 max-w-md leading-relaxed text-warn-ink">
-          สร้าง Club สำหรับ Habit ที่อยากทำ แล้วส่งลิงก์ชวนแฟนหรือเพื่อนมาทำไปด้วยกัน
+          สร้าง Club แล้วชวนแฟนหรือเพื่อนมาทำด้วยกัน
         </p>
         <Link to="/clubs/new" className={buttonVariants({ intent: "primary" })}>
-          ＋ สร้าง Club แรก
+          <span aria-hidden="true">🚀 </span>สร้าง Club แรก
         </Link>
       </section>
     );

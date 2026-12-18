@@ -1,6 +1,6 @@
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { SET_NEW_PASSWORD_PATH, useSession } from "@/features/auth";
-import { JoinClub } from "@/features/clubs";
+import { JoinClub, JoinSkeleton } from "@/features/clubs";
 
 /**
  * /join/:token — public; joins right away when signed in (US-4.3). A user
@@ -10,7 +10,6 @@ export function JoinPage() {
   const { token = "" } = useParams();
   const [params] = useSearchParams();
   const session = useSession();
-  if (session.isPending) return null;
   if (session.data?.mustChangePassword) return <Navigate to={SET_NEW_PASSWORD_PATH} replace />;
   return (
     <div className="mx-auto flex max-w-[480px] flex-col gap-[18px]">
@@ -23,11 +22,15 @@ export function JoinPage() {
         </span>
         <span className="font-extrabold">Tiny Habit Club</span>
       </div>
-      <JoinClub
-        token={token}
-        signedIn={Boolean(session.data)}
-        autoJoin={params.get("auto") === "1"}
-      />
+      {session.isPending ? (
+        <JoinSkeleton />
+      ) : (
+        <JoinClub
+          token={token}
+          signedIn={Boolean(session.data)}
+          autoJoin={params.get("auto") === "1"}
+        />
+      )}
     </div>
   );
 }
