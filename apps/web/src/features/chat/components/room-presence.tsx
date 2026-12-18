@@ -24,7 +24,7 @@ export function RoomPresence({ clubId, members }: RoomPresenceProps) {
     <span
       data-testid="chat-presence"
       role="status"
-      className="min-w-0 truncate text-[13px] text-muted"
+      className="min-w-0 truncate text-note text-muted"
     >
       <span aria-hidden="true">🟢 </span>
       {text}

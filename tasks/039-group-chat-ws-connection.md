@@ -3,7 +3,7 @@ id: 039
 title: WebSocket Connection ของ Club (ADR 0005, ยืนยันตัวตน, Heartbeat, ตัดสิทธิ์ทันที)
 feature: group-chat
 kind: story
-covers: []
+covers: [US-5.1]
 touches:
   [
     "US-10.1 ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041)",
@@ -35,7 +35,7 @@ prd: [US-10.1, RT-W1, RT-W2, RT-W7, RT-W9, RT-W10, E5, E7, E12, E17, PRD-10]
 
 - [x] RT-W1, RT-W2 (ส่วนเข้าห้อง), RT-W7, RT-W9, RT-W10 · E12 · E17
 - [x] Connection ของคนที่ออก/ถูกลบ หรือของ Club ที่ถูกลบ ปิดภายใน 2 วินาที
-- [ ] ADR 0005 merged (อยู่ใน Branch แล้ว ติ๊กตอน Merge)
+- [x] ADR 0005 merged (อยู่ใน Branch แล้ว ติ๊กตอน Merge) · ตรวจใน 050: อยู่ใน develop แล้ว
 
 ## Test ที่ต้องมี (เขียนก่อนโค้ด)
 

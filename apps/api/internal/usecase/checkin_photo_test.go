@@ -214,8 +214,13 @@ func TestPhotoURLOnlyForActiveMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.uc.PhotoURL(ctx, 8, e.clubID, c.PublicID); err != nil {
+	url, err := e.uc.PhotoURL(ctx, 8, e.clubID, c.PublicID)
+	if err != nil {
 		t.Fatalf("a member sees friends' photos: %v", err)
+	}
+	// E20 [C #31]: a URL handed out earlier stops working within 60 seconds.
+	if !strings.HasSuffix(url, "?ttl=1m0s") {
+		t.Fatalf("photo URL = %q, want a presigned URL that lives 60 seconds", url)
 	}
 	_, err = e.uc.PhotoURL(ctx, 99, e.clubID, c.PublicID)
 	wantCode(t, err, "CLUB_NOT_FOUND")
