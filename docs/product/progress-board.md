@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 9 | 5 | 0 |
-| User Story | 21 | 3 | 0 |
-| Task | 47 | 1 | 6 |
+| Feature | 10 | 4 | 0 |
+| User Story | 22 | 2 | 0 |
+| Task | 48 | 0 | 6 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -62,9 +62,9 @@
 - ✅ [053](../../tasks/053-club-stream-resync-cancel-inflight.md) หน้า Club ยกเลิกการโหลดที่ค้างก่อนโหลดใหม่เมื่อ Stream resync (ไม่พลาดการเปลี่ยนแปลงตอนเปิดหน้า) — done
 - ⬜ [054](../../tasks/054-realtime-followups.md) งานตามหลังรีวิว Real-time (club-stream refreshed ค้าง, test หน้า Club ไม่เสถียร, E2E ชนเพดานสร้าง Club) — todo
 
-## F10 · Group Chat (WebSocket) — 🟡 in progress
+## F10 · Group Chat (WebSocket) — ✅ done
 
-- 🟡 **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — in progress · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md) review · ⚠️ ส่วน Connection (ข้อความอยู่ 040, Typing อยู่ 041) · ขาด AC10 Typing Indicator (041)
+- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md)
 
 ## F11 · Online Presence (WebSocket) — ✅ done
 
