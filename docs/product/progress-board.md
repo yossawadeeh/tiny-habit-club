@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 11 | 3 | 0 |
 | User Story | 22 | 2 | 0 |
-| Task | 53 | 0 | 3 |
+| Task | 53 | 1 | 2 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -68,7 +68,7 @@
 
 ## F11 · Online Presence (WebSocket) — ✅ done
 
-- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md) todo
+- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md) review
 
 ## F12 · Admin Password Reset — ✅ done
 

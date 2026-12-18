@@ -9,6 +9,7 @@ import { useChatRoom } from "../api/use-chat-room";
 import { useChatTyping } from "../hooks/use-chat-typing";
 import { ChatComposer } from "./chat-composer";
 import { MyMessage, OtherMessage, PendingMyMessage } from "./chat-message-item";
+import { RoomPresence } from "./room-presence";
 import { TypingIndicator } from "./typing-indicator";
 
 export interface ChatPanelProps {
@@ -198,6 +199,7 @@ export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps)
         <h2 id="chat-title" className="m-0 text-[15px] font-bold">
           💬 Chat
         </h2>
+        <RoomPresence clubId={clubId} members={members} />
         {status === "reconnecting" ? (
           <span role="status" className="text-xs text-muted">
             กำลังเชื่อมต่อใหม่…
