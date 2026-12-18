@@ -1,3 +1,5 @@
+import { TAB_DRAFTS_PREFIX } from "@/lib/tab-drafts";
+
 /** A message of mine the server hasn't confirmed: kept so it never disappears silently (E7). */
 export interface UnsentMessage {
   clientMsgId: string;
@@ -5,7 +7,9 @@ export interface UnsentMessage {
   createdAt: string;
 }
 
-const key = (userId: string, clubId: string) => `thc.chat.unsent.${userId}.${clubId}`;
+// Under the tab-drafts prefix: logging out clears it (clearTabDrafts).
+const key = (userId: string, clubId: string) =>
+  `${TAB_DRAFTS_PREFIX}chat.unsent.${userId}.${clubId}`;
 
 /**
  * Unsent messages of this tab, kept in sessionStorage: when the session

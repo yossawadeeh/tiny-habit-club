@@ -47,4 +47,12 @@ describe("checkBody (US-10.1 AC2)", () => {
     expect(checkBody("ก่".repeat(1000)).problem).toBeNull();
     expect(checkBody("ก่".repeat(1001)).problem).toBe("too-long");
   });
+
+  it("is also at most 16 KB of UTF-8, like the API, so it always fits the socket's frame", () => {
+    const family = "👨‍👩‍👧‍👦"; // one character, 25 bytes
+    expect(checkBody(family.repeat(1000)).problem).toBe("too-long");
+    const atCap = family.repeat(655) + "123456789"; // 664 characters, 16,384 bytes
+    expect(checkBody(atCap).problem).toBeNull();
+    expect(checkBody(atCap + "1").problem).toBe("too-long");
+  });
 });

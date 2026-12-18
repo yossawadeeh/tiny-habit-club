@@ -5,6 +5,7 @@ import {
   useClubSocketMessages,
   useClubSocketState,
 } from "@/hooks/use-club-socket";
+import { randomId } from "@/lib/uuid";
 import type { SocketMessage } from "@/service/club-socket";
 import { addMessage, allMessages, newestSeq, type ChatHistory } from "../utils/messages";
 import { loadUnsent, saveUnsent, type UnsentMessage } from "../utils/unsent";
@@ -122,9 +123,15 @@ export function useChatRoom(clubId: string, meId: string | undefined) {
     resume(qc.getQueryData<ChatHistory>(chatKeys.history(clubId)));
   }, [newest, socket.status, socket.opens, resume, qc, clubId]);
 
-  // Too much missed: load the latest page again (older ones on scrolling) and resume from it.
+  // Too much missed, or our last seq is past the club's: load the latest page
+  // again (older ones on scrolling) and resume from it. The live messages go:
+  // between them and the new latest page there may be messages we never got,
+  // and older pages bring them back in order. The last seq goes too, so the
+  // resume starts from the new page, not from a seq the server refused.
   const resync = useCallback(async () => {
     const key = chatKeys.history(clubId);
+    setLive([]);
+    lastSeq.current = 0;
     await qc.cancelQueries({ queryKey: key });
     qc.setQueryData<ChatHistory>(key, (d) =>
       d ? { pages: d.pages.slice(0, 1), pageParams: d.pageParams.slice(0, 1) } : d,
@@ -182,7 +189,7 @@ export function useChatRoom(clubId: string, meId: string | undefined) {
   /** Sends a new message (body already checked). */
   const send = useCallback(
     (body: string) => {
-      transmit({ clientMsgId: crypto.randomUUID(), body, createdAt: new Date().toISOString() });
+      transmit({ clientMsgId: randomId(), body, createdAt: new Date().toISOString() });
     },
     [transmit],
   );

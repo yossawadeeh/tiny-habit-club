@@ -311,21 +311,45 @@ describe("chat panel (task 040, US-10.1)", () => {
     expect(screen.queryByRole("button", { name: "ดูข้อความก่อนหน้า" })).toBeNull();
   });
 
-  it("chat.resync reloads the latest page and resumes from it", async () => {
+  it("chat.resync reloads the latest page and resumes from it, dropping live messages so no gap hides", async () => {
     let latest: ChatPage = { items: [msg(1)], nextBefore: null };
-    fakeApi({ "": () => latest });
+    fakeApi({ "": () => latest, "150": { items: [msg(149)], nextBefore: null } });
     renderChat();
     socket().open();
     await screen.findByText("ข้อความ 1");
+    socket().say({ type: "chat.message", id: "2", payload: msg(2) });
+    expect(screen.getByText("ข้อความ 2")).toBeTruthy();
     latest = { items: [msg(150), msg(151)], nextBefore: "150" };
     socket().say({ type: "chat.resync", payload: {} });
     await screen.findByText("ข้อความ 151");
+    // 2 then 150 would hide 3–149: only the latest page shows, older ones on scrolling.
+    expect(screen.queryByText("ข้อความ 2")).toBeNull();
+    expect(screen.getByRole("button", { name: "ดูข้อความก่อนหน้า" })).toBeTruthy();
     await waitFor(() => {
       expect(
         socket()
           .of("chat.resume")
           .map((m) => m.payload),
       ).toEqual([{ afterSeq: 1 }, { afterSeq: 151 }]);
+    });
+  });
+
+  it("chat.resync after a seq the club never reached resumes from the new latest page, not the old seq", async () => {
+    let latest: ChatPage = { items: [msg(1), msg(2), msg(3)], nextBefore: null };
+    fakeApi({ "": () => latest });
+    renderChat();
+    socket().open();
+    await screen.findByText("ข้อความ 3");
+    // The club's chat was reset: its latest seq is now 1.
+    latest = { items: [msg(1, { body: "ใหม่ 1" })], nextBefore: null };
+    socket().say({ type: "chat.resync", payload: {} });
+    await screen.findByText("ใหม่ 1");
+    await waitFor(() => {
+      expect(
+        socket()
+          .of("chat.resume")
+          .map((m) => m.payload),
+      ).toEqual([{ afterSeq: 3 }, { afterSeq: 1 }]);
     });
   });
 

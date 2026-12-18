@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { clearTabDrafts } from "@/lib/tab-drafts";
 import { isUnauthorizedError } from "@/service/api-error";
 import {
   changePassword,
@@ -57,13 +58,17 @@ export function useRegister() {
   });
 }
 
-/** Logs out this device. Clears all cached data so nothing from the old session shows. */
+/**
+ * Logs out this device. Clears all cached data, and what the tab kept for
+ * this user (unsent chat messages), so nothing from the old session shows.
+ */
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: logout,
     onSettled: () => {
       qc.clear();
+      clearTabDrafts();
       qc.setQueryData(authKeys.me(), null);
     },
   });
