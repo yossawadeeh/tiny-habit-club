@@ -5,7 +5,7 @@ feature: check-in
 kind: story
 covers: []
 touches: ["US-6.1", "US-7.2"]
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low
