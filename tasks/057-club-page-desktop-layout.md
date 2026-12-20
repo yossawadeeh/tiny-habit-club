@@ -3,7 +3,7 @@ id: 057
 title: หน้า Club บน Desktop จัดแบบ Layout B (การ์ดเป็นคู่ + Chat เป็นแถบขวา) และตัดชิปเป้าในการ์ดวันนี้
 feature: ui-polish
 kind: fix
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low

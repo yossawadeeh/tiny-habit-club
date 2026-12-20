@@ -37,6 +37,11 @@ describe("validateAvatarFile", () => {
 });
 
 describe("profile form", () => {
+  it("fills the width of the page instead of stopping at a narrow box", () => {
+    const { container } = renderWithProviders(<ProfileForm user={me} />);
+    expect(container.querySelector("section")?.className).not.toMatch(/max-w-/);
+  });
+
   it("saves a new display name and confirms with a toast", async () => {
     vi.mocked(authApi.updateProfile).mockResolvedValue({ ...me, displayName: "แฟน" });
     renderWithProviders(<ProfileForm user={me} />);

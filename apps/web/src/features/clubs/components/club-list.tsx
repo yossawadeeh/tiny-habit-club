@@ -61,7 +61,7 @@ export function ClubList({ renderAction }: ClubListProps) {
     );
   }
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-[18px]">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-[18px]">
       {clubs.data.clubs.map((club) => (
         <ClubCard key={club.id} club={club} action={renderAction?.(club)} />
       ))}

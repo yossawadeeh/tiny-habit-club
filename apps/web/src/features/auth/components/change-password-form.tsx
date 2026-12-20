@@ -35,7 +35,7 @@ export function ChangePasswordForm() {
   return (
     <form
       noValidate
-      className="flex max-w-[560px] flex-col gap-[18px] rounded-card border-[1.5px] border-dashed border-line bg-card p-7"
+      className="flex flex-col gap-[18px] rounded-card border-[1.5px] border-dashed border-line bg-card p-7"
       onSubmit={(e) => {
         void handleSubmit((values) => {
           mutation.mutate(values, {

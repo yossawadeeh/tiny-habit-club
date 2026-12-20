@@ -47,6 +47,16 @@ describe("Home club list", () => {
     );
   });
 
+  it("keeps a lone club card at one column's width instead of stretching across the page", async () => {
+    vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [club], maxClubs: 20 });
+    renderWithProviders(<ClubList />);
+    const heading = await screen.findByRole("heading", { name: /วิ่งเช้า 3 กม\./ });
+    const grid = heading.closest("section")?.parentElement;
+    // auto-fill keeps the empty columns; auto-fit would collapse them and stretch the one card.
+    expect(grid?.className).toContain("auto-fill");
+    expect(grid?.className).not.toContain("auto-fit");
+  });
+
   it("shows the action the page passes for each card", async () => {
     vi.mocked(clubsApi.listClubs).mockResolvedValue({ clubs: [club], maxClubs: 20 });
     renderWithProviders(
