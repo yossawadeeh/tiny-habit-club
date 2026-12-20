@@ -3,7 +3,7 @@ id: 069
 title: กรอบแอปตรึงติดหน้าต่าง เลื่อนเฉพาะเนื้อหา
 feature: ui-polish
 kind: story
-status: review
+status: done
 week: 6
 estimate: 0.3d
 risk: medium
