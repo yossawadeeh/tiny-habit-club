@@ -8,7 +8,8 @@ import type { Club } from "../api/clubs-api";
 import { useCreateClub, useMyClubs } from "../api/use-clubs";
 import { DEFAULT_CLUB_EMOJI } from "../utils/club-emojis";
 import { clubSchema, type ClubForm } from "../utils/club-schema";
-import { goalLabel, periodUnit } from "../utils/goal";
+import { buildPreviewClub } from "../utils/preview-club";
+import { ClubCard } from "./club-card";
 import { EmojiPicker } from "./emoji-picker";
 import { GoalPicker } from "./goal-picker";
 
@@ -131,16 +132,15 @@ export function CreateClubForm({ onCreated }: CreateClubFormProps) {
 
       <aside aria-label="ตัวอย่างการ์ด" className="flex flex-[1_1_280px] flex-col gap-4">
         <span className="text-sm font-bold">👀 ตัวอย่างการ์ด</span>
-        <div className="relative flex flex-col gap-2 overflow-hidden rounded-card bg-sun p-6">
-          <span className="text-xl font-extrabold break-words">
-            {emoji} {name.trim() || "ชื่อ Club"}
-          </span>
-          <span className="text-sm font-semibold text-warn-ink">
-            🎯 {goalLabel({ type: goalType, target: goalTarget })}
-          </span>
-          <span className="text-sm text-warn-ink">
-            🔥 Streak 0 {periodUnit(goalType)} · 👥 1/30
-          </span>
+        {/* The real Home card with sample progress ([C #73]); inert = no click, focus or reading. */}
+        <div inert>
+          <ClubCard
+            preview
+            club={buildPreviewClub({ emoji, name, goalType, goalTarget })}
+            action={
+              <span className={buttonVariants({ size: "lg", block: true })}>✓ Check-in วันนี้</span>
+            }
+          />
         </div>
         <div className="flex flex-col gap-1.5 rounded-card bg-ink-strong p-5 text-white">
           <b>🔗 ขั้นต่อไป: ชวนเพื่อน</b>
