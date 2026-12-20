@@ -366,11 +366,39 @@ test.describe("responsive (PRD 7.2)", () => {
     return boxes;
   }
 
+  /** Row 1 is 340px tall ([C #72]) and nothing in its three cards is cut off or leaks out of them. */
+  async function expectRowOneFits(page: Page, b: Awaited<ReturnType<typeof cardBoxes>>) {
+    for (const card of [b.today, b.streak, b.goal]) expect(card.h).toBeCloseTo(340, 0);
+    for (const id of ["#today-card-title", "#streak-card-title", "#goal-box-title"]) {
+      const section = page.locator(`section:has(${id})`);
+      // What would not fit shows up as overflow of the card (lists scroll inside their own box).
+      const o = await section.evaluate((el) => ({
+        over: el.scrollHeight - el.clientHeight,
+        overW: el.scrollWidth - el.clientWidth,
+        // every visible descendant that is not inside a scrolling list ends inside the card
+        leaks: [...el.querySelectorAll("*")]
+          .filter((c) => {
+            const r = c.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false;
+            for (let p = c.parentElement; p && p !== el; p = p.parentElement) {
+              if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return false;
+            }
+            return r.bottom > el.getBoundingClientRect().bottom + 0.5;
+          })
+          .map((c) => c.tagName.toLowerCase()),
+      }));
+      expect(o.leaks, `${id} content outside the card`).toEqual([]);
+      expect(o.over, `${id} content taller than the card`).toBeLessThanOrEqual(0);
+      expect(o.overW, `${id} content wider than the card`).toBeLessThanOrEqual(0);
+    }
+  }
+
   for (const width of [1200, 1280, 1440]) {
     test(`desktop (${String(width)} px): 3 columns, equal rows, Chat behind the 💬 button`, async () => {
       const page = await owner.newPage();
       await page.setViewportSize({ width, height: 900 });
       const b = await cardBoxes(page);
+      await expectRowOneFits(page, b);
       // Row 1: today | streak | goal, the same top and height, side by side.
       for (const card of [b.streak, b.goal]) {
         expect(Math.abs(card.y - b.today.y)).toBeLessThan(1);
@@ -459,6 +487,46 @@ test.describe("responsive (PRD 7.2)", () => {
     });
   }
 
+  for (const width of [1200, 1280, 1440]) {
+    for (const total of [6, 30]) {
+      test(`desktop (${String(width)} px), ${String(total)} members: row 1 stays 340px and its cards fit`, async () => {
+        const page = await owner.newPage();
+        await page.setViewportSize({ width, height: 900 });
+        await page.route(`**/api/clubs/${club.id}/progress`, async (route) => {
+          const res = await route.fetch();
+          const body = (await res.json()) as { data: { item: ManyProgress } };
+          body.data.item = withMembers(body.data.item, total);
+          await route.fulfill({ response: res, json: body });
+        });
+        await expectRowOneFits(page, await cardBoxes(page));
+        await page.close();
+      });
+    }
+  }
+
+  test("desktop (1200 px), 30-character names and a 100-week streak: the Streak card still fits in 340px", async () => {
+    const page = await owner.newPage();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    const name = "สมชายสมหญิงนามสกุลยาวมากๆๆๆๆๆ"; // 30 characters, the limit
+    await page.route(`**/api/clubs/${club.id}/progress`, async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { data: { item: LongNameProgress } };
+      const p = body.data.item;
+      const mine = p.members.find((m) => m.member.isMe);
+      if (!mine) throw new Error("not a member");
+      Object.assign(mine.progress.streak, { current: 100, longest: 100, goalType: "weekly" });
+      Object.assign(mine.progress, { goalType: "weekly", count: 12, target: 14 });
+      p.longestStreak = {
+        member: { id: "x", displayName: name, avatarUrl: null, isMe: false },
+        longest: 100,
+        goalType: "weekly",
+      };
+      await route.fulfill({ response: res, json: body });
+    });
+    await expectRowOneFits(page, await cardBoxes(page));
+    await page.close();
+  });
+
   test("desktop (1280 px), 30 members: today and goal scroll inside, 'ยังไม่ทำ' is one row with +N", async () => {
     const page = await owner.newPage();
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -471,6 +539,7 @@ test.describe("responsive (PRD 7.2)", () => {
       await route.fulfill({ response: res, json: body });
     });
     const b = await cardBoxes(page);
+    await expectRowOneFits(page, b);
     for (const card of [b.streak, b.goal]) {
       expect(Math.abs(card.h - b.today.h)).toBeLessThan(1);
     }
@@ -495,6 +564,15 @@ test.describe("responsive (PRD 7.2)", () => {
     await page.close();
   });
 });
+
+/** What the long-names test changes in the progress the club page loads. */
+interface LongNameProgress {
+  members: {
+    member: { isMe: boolean };
+    progress: { streak: object; goalType: string; count: number; target: number };
+  }[];
+  longestStreak: unknown;
+}
 
 /** The progress the club page loads, as much of it as the many-members test changes. */
 interface ManyProgress {
