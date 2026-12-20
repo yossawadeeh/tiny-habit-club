@@ -5,7 +5,7 @@ feature: ui-polish
 kind: chore
 covers: []
 touches: ["US-10.1", "US-7.1", "US-11.1"]
-status: review
+status: done
 week: 6
 estimate: 0.25d
 risk: low
