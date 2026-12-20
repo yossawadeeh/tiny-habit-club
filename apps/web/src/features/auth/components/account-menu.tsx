@@ -89,7 +89,7 @@ export interface AccountMenuItemsProps {
   onLogout: () => void;
 }
 
-/** The three account actions; used by the desktop menu and the mobile /account page. */
+/** The four account actions; used by the desktop menu and the mobile /account page. */
 export function AccountMenuItems({ onNavigate, onLogout }: AccountMenuItemsProps) {
   return (
     <>
@@ -98,6 +98,9 @@ export function AccountMenuItems({ onNavigate, onLogout }: AccountMenuItemsProps
       </Link>
       <Link role="menuitem" to="/account/password" className={itemClass} onClick={onNavigate}>
         🔑 เปลี่ยนรหัสผ่าน
+      </Link>
+      <Link role="menuitem" to="/account/join" className={itemClass} onClick={onNavigate}>
+        🔗 เข้าร่วม Club
       </Link>
       <div className="mx-1.5 my-1 border-t border-line-soft" />
       <button

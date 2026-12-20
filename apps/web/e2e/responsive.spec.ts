@@ -145,6 +145,7 @@ test.describe("responsive (PRD 7.2)", () => {
           "/account",
           "/account/profile",
           "/account/password",
+          "/account/join",
           `/clubs/${club.id}/settings`,
         ]) {
           await page.goto(path);

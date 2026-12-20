@@ -31,7 +31,7 @@ function MenuRoutes() {
 }
 
 describe("account menu", () => {
-  it("shows the user and opens the three account actions", async () => {
+  it("shows the user and opens the account actions, with join-a-club before logout", async () => {
     renderWithProviders(<MenuRoutes />, { path: "/home" });
     const button = await screen.findByRole("button", { name: "เมนูบัญชี" });
     expect(button.textContent).toContain("mind@x.com");
@@ -41,7 +41,10 @@ describe("account menu", () => {
     const items = within(menu)
       .getAllByRole("menuitem")
       .map((el) => el.textContent);
-    expect(items).toEqual(["👤 โปรไฟล์ของฉัน", "🔑 เปลี่ยนรหัสผ่าน", "🚪 ออกจากระบบ"]);
+    expect(items).toEqual(["👤 โปรไฟล์ของฉัน", "🔑 เปลี่ยนรหัสผ่าน", "🔗 เข้าร่วม Club", "🚪 ออกจากระบบ"]);
+    expect(
+      within(menu).getByRole("menuitem", { name: "🔗 เข้าร่วม Club" }).getAttribute("href"),
+    ).toBe("/account/join");
   });
 
   it("asks for confirmation, then logs out, clears the tab's unsent chat and goes to the landing page", async () => {

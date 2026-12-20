@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 59 | 0 | 1 |
+| Task | 60 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -30,7 +30,7 @@
 
 - ✅ **US-4.1** ในฐานะสมาชิก ฉันต้องการคัดลอก Invite Link ไปส่งให้เพื่อน — done · [010](../../tasks/010-invite-link-join.md)
 - ✅ **US-4.2** ในฐานะ Owner ฉันต้องการรีเซ็ตลิงก์เมื่อลิงก์หลุดไปที่อื่น — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md)
-- ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md)
+- ✅ **US-4.3** ในฐานะคนที่ได้รับลิงก์ ฉันต้องการกดลิงก์แล้วเข้า Club ได้ทันที — done · [010](../../tasks/010-invite-link-join.md), [031](../../tasks/031-invite-join-reset-race.md), [062](../../tasks/062-join-by-link-menu.md)
 
 ## F5 · Membership Management — ✅ done
 

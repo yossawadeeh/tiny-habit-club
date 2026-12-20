@@ -57,6 +57,9 @@ describe("account bottom sheet (PRD 7.2)", () => {
         .getAttribute("href"),
     ).toBe("/account/profile");
     expect(within(sheet).getByRole("menuitem", { name: /เปลี่ยนรหัสผ่าน/ })).toBeTruthy();
+    expect(
+      within(sheet).getByRole("menuitem", { name: "🔗 เข้าร่วม Club" }).getAttribute("href"),
+    ).toBe("/account/join");
     expect(within(sheet).getByText("mind@x.com")).toBeTruthy();
     // still on Home
     expect(screen.getByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();

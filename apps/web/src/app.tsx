@@ -8,6 +8,7 @@ import { CreateClubPage } from "@/pages/create-club-page";
 import { ClubPage } from "@/pages/club-page";
 import { ClubSettingsPage } from "@/pages/club-settings-page";
 import { HomePage } from "@/pages/home-page";
+import { JoinByLinkPage } from "@/pages/join-by-link-page";
 import { JoinPage } from "@/pages/join-page";
 import { LandingPage } from "@/pages/landing-page";
 import { ChangePasswordPage } from "@/pages/change-password-page";
@@ -51,6 +52,7 @@ export function AppRoutes() {
         <Route path="account" element={<AccountPage />} />
         <Route path="account/profile" element={<ProfilePage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />
+        <Route path="account/join" element={<JoinByLinkPage />} />
       </Route>
     </Routes>
   );
