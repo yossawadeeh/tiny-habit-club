@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 65 | 0 | 1 |
+| Task | 66 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -91,6 +91,7 @@
 - ✅ [064](../../tasks/064-auth-home-animation.md) Animation หน้า Login, สมัครสมาชิก และ Home (ดอกไม้หมุน, สติกเกอร์ลอย, เข้าฉาก, การ์ด Club เลื่อนขึ้นทีละใบ) — done
 - ✅ [067](../../tasks/067-sidebar-sticky.md) เมนูซ้ายค้างอยู่ในหน้าจอตอนเลื่อนหน้า — done
 - ✅ [068](../../tasks/068-logout-dialog-portal.md) กล่องยืนยันออกจากระบบถูกเมนูซ้ายและเนื้อหาหน้าทับ — done
+- ✅ [069](../../tasks/069-app-shell-fixed.md) กรอบแอปตรึงติดหน้าต่าง เลื่อนเฉพาะเนื้อหา — done
 
 ## Infrastructure — 🟡 in progress
 

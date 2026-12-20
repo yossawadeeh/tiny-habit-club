@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { NAV_LABEL } from "@/lib/nav-label";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/button";
+import { useKeyboardScroll } from "@/hooks/use-keyboard-scroll";
 
 export interface AppLayoutProps {
   children: ReactNode;
@@ -22,24 +23,38 @@ const navItem =
 
 /**
  * Signed-in app frame (PRD 6.1, 7.2):
- * - Desktop (≥1200px): left sidebar that stays in view while the page scrolls — logo, home,
- *   "CLUB ของฉัน" (scrolls by itself), create + account always pinned at its bottom.
+ * - Tablet and desktop (≥768px) are an app shell ([C #69]): the grey canvas is as tall as the
+ *   window and does not scroll, the frame is the window minus the 36px grey margin top and
+ *   bottom, and only <main> scrolls. So the frame, its corners and shadow stay still and the
+ *   sidebar fills the frame: create + account are always at its bottom (task 067's promise,
+ *   without `position: sticky`). No transform, filter or will-change on the shell: a `fixed`
+ *   child (dialogs, toasts) stays relative to the window.
+ * - Desktop (≥1200px): the sidebar is full — logo, home, "CLUB ของฉัน" (scrolls by itself).
  * - Tablet (768–1199px): the same sidebar collapsed to icons and emoji.
- * - Mobile (<768px): no sidebar; bottom bar with 3 buttons — home / create club / account.
+ * - Mobile (<768px): the window scrolls; no sidebar; bottom bar with 3 buttons — home / create
+ *   club / account.
  */
 export function AppLayout({ children, clubNav, accountSlot, accountSheet }: AppLayoutProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  // PageDown, Space and the like reach the content box (the window no longer scrolls)
+  useKeyboardScroll(main);
+  // A new page (or another club) starts at the top of the content. Only the path counts:
+  // a query or hash change keeps the place. On a phone main does not scroll, so this is a no-op there.
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = 0;
+  }, [pathname]);
   return (
-    <div className="min-h-dvh bg-canvas md:px-6 md:py-9">
-      <div className="mx-auto flex min-h-dvh max-w-[1360px] gap-5 bg-surface md:min-h-[calc(100dvh-72px)] md:rounded-frame md:p-3.5 md:shadow-frame">
-        {/* The column stretches to the page; the nav inside sticks to the window (task 067).
-            50px = the page padding (md:py-9) + the frame padding (md:p-3.5) and 100px is twice that,
-            so the menu is as tall as the window leaves room for, never taller than the frame on a short page. */}
-        <div className="hidden w-[76px] shrink-0 md:block min-[1200px]:w-[230px]">
+    <div className="min-h-dvh bg-canvas md:h-dvh md:overflow-hidden md:px-6 md:py-9">
+      <div className="mx-auto flex min-h-dvh max-w-[1360px] gap-5 bg-surface md:h-[calc(100dvh-72px)] md:min-h-0 md:rounded-frame md:p-3.5 md:shadow-frame">
+        {/* The column is as tall as the frame and the nav fills it. The nav is a layer above the
+            content (z-20): a lifted card (hover = a transform) is painted later in the page and would
+            otherwise cover the account menu, which opens upward and reaches over the content. */}
+        <div className="hidden w-[76px] shrink-0 md:flex md:flex-col min-[1200px]:w-[230px]">
           <nav
             aria-label="เมนูหลัก"
-            className="flex flex-col gap-7 rounded-[20px] bg-card px-2.5 py-6 md:sticky md:top-[50px] md:h-[calc(100dvh-100px)] min-[1200px]:px-4"
+            className="relative z-20 flex flex-col gap-7 rounded-[20px] bg-card px-2.5 py-6 md:min-h-0 md:flex-1 min-[1200px]:px-4"
           >
             <Link
               to="/home"
@@ -87,7 +102,12 @@ export function AppLayout({ children, clubNav, accountSlot, accountSheet }: AppL
           </nav>
         </div>
 
-        <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-5 pb-28 md:px-2.5 md:pt-[18px] md:pb-2.5">
+        <main
+          ref={main}
+          // md:relative: a sr-only (absolute) child belongs to this box, so it scrolls and is clipped here, not
+          // against the window (it would make the window itself scrollable and the frame slide away).
+          className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-5 pb-28 md:relative md:min-h-0 md:overflow-y-auto md:px-2.5 md:pt-[18px] md:pb-2.5 md:[scrollbar-color:var(--color-line)_transparent] md:[scrollbar-width:thin]"
+        >
           {children}
         </main>
       </div>
