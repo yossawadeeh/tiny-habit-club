@@ -5,6 +5,7 @@ import { chatTime } from "./chat-time";
 import { presenceText } from "./presence";
 import { typingText } from "./typing";
 import { addMessage, allMessages, newestSeq } from "./messages";
+import { countNewFromOthers, mayHaveOlderUnread, unreadBadge, unreadLabel } from "./unread";
 
 const m = (seq: number): ChatMessage => ({
   seq,
@@ -81,5 +82,56 @@ describe("presenceText (US-11.1, Look D club.dc.html)", () => {
 
   it("names the first 3 and counts the rest", () => {
     expect(presenceText(["ก", "ข", "ค", "ง", "จ"])).toBe("ก, ข, ค และอีก 2 คน อยู่ในห้อง");
+  });
+
+  it("says คุณ for me, always first, and keeps it when counting the rest", () => {
+    expect(presenceText([], true)).toBe("คุณอยู่ในห้อง");
+    expect(presenceText(["ต้น", "แฟน"], true)).toBe("คุณ, ต้น, แฟน อยู่ในห้อง");
+    expect(presenceText(["ก", "ข", "ค", "ง"], true)).toBe("คุณ, ก, ข และอีก 2 คน อยู่ในห้อง");
+  });
+});
+
+describe("unread badge on the chat button (US-10.1 AC12, C #65)", () => {
+  const from = (seq: number, sender: string): ChatMessage => ({
+    ...m(seq),
+    sender: { id: sender, displayName: sender, avatarUrl: null, hasLeft: false },
+  });
+
+  it("counts only messages from others after the last seq seen", () => {
+    const list = [from(1, "u2"), from(2, "me"), from(3, "u2"), from(4, "u3"), from(5, "me")];
+    expect(countNewFromOthers(list, 0, "me")).toBe(3);
+    expect(countNewFromOthers(list, 2, "me")).toBe(2);
+    expect(countNewFromOthers(list, 5, "me")).toBe(0);
+    // Older pages loading above never count.
+    expect(countNewFromOthers([from(1, "u2")], 3, "me")).toBe(0);
+  });
+
+  it("shows the exact count up to 99, then 99+ (C #65)", () => {
+    expect(unreadBadge(0)).toBeNull();
+    expect(unreadBadge(1)).toBe("1");
+    expect(unreadBadge(10)).toBe("10");
+    expect(unreadBadge(99)).toBe("99");
+    expect(unreadBadge(100)).toBe("99+");
+    expect(unreadBadge(250, true)).toBe("99+");
+  });
+
+  it("adds + to the known count when older unread may be beyond the loaded page", () => {
+    expect(unreadBadge(50, true)).toBe("50+");
+    expect(unreadBadge(0, true)).toBeNull();
+  });
+
+  it("names the count for screen readers", () => {
+    expect(unreadLabel(0)).toBe("เปิดแชท");
+    expect(unreadLabel(2)).toBe("เปิดแชท (มีข้อความใหม่ 2 ข้อความ)");
+    expect(unreadLabel(50, true)).toBe("เปิดแชท (มีข้อความใหม่ 50 ข้อความขึ้นไป)");
+    expect(unreadLabel(120)).toBe("เปิดแชท (มีข้อความใหม่ 99 ข้อความขึ้นไป)");
+  });
+
+  it("knows older unread may exist only when an older page is left and it starts past the marker", () => {
+    const list = [from(45, "u2"), from(46, "u2")];
+    expect(mayHaveOlderUnread(list, 40, true)).toBe(true);
+    expect(mayHaveOlderUnread(list, 44, true)).toBe(false); // 45 follows the marker
+    expect(mayHaveOlderUnread(list, 40, false)).toBe(false); // nothing older
+    expect(mayHaveOlderUnread([], 40, true)).toBe(false);
   });
 });

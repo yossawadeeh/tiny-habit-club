@@ -16,6 +16,13 @@ export interface GoalBoxProps {
   onOpenMember?: (member: MemberSummary, progress: PeriodProgress) => void;
   /** Who is online (task 042): a dot and "🟢 ออนไลน์" / "ออนไลน์ล่าสุด …" by each name. */
   presence?: ClubPresence;
+  /**
+   * In the page's grid from 1200px (Layout D, [C #65]): the box takes its
+   * row's fixed height and the rows scroll under the title. Below 1200px the
+   * list keeps its own 300px box.
+   */
+  fill?: boolean;
+  className?: string;
 }
 
 function barColor(p: PeriodProgress): string {
@@ -49,31 +56,40 @@ function MemberBadge({
 }
 
 /**
- * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D club.dc.html): the goal, how many
+ * "🎯 เป้าของรอบนี้" (US-7.1 AC2, Look D club.dc.html): the days left, how many
  * reached it, then one row per member, most check-ins missing first
  * ([C #33]). Scrolls inside the box for 30 members (AC5). Each name says
  * whether they are online or when they last were (US-11.1 AC2, AC5).
  */
-export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
+export function GoalBox({
+  progress,
+  onOpenMember,
+  presence,
+  fill = false,
+  className,
+}: GoalBoxProps) {
   const now = useNow();
   const justOnline = useJustOnline(presence);
   const { goal } = progress;
   const period = thisPeriod(goal.type);
   const notStarted = progress.members.filter((m) => m.progress.badge === "not_started").length;
-  const target =
-    goal.type === "daily"
-      ? "ทุกวัน"
-      : `อย่างน้อย ${String(goal.target)} ครั้ง · เหลือ ${String(progress.daysLeft)} วัน`;
+  // [C #65]: the target ("อย่างน้อย 3 ครั้ง", "ทุกวัน") is in the 🎯 chip under the
+  // club's name; the header keeps only the days left, and a day has none ([C #46]).
+  const daysLeft = goal.type === "daily" ? null : `เหลือ ${String(progress.daysLeft)} วัน`;
   return (
     <section
       aria-labelledby="goal-box-title"
-      className="flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+      className={cn(
+        "flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]",
+        fill && "min-[1200px]:h-full min-[1200px]:min-h-0 min-[1200px]:overflow-hidden",
+        className,
+      )}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="goal-box-title" className="m-0 text-[15px] font-bold">
           🎯 เป้า{period}
         </h2>
-        <span className="text-xs text-muted">{target}</span>
+        {daysLeft ? <span className="text-xs text-muted">{daysLeft}</span> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] bg-subtle px-3 py-2.5">
         <span className="text-[22px] font-extrabold">
@@ -91,7 +107,10 @@ export function GoalBox({ progress, onOpenMember, presence }: GoalBoxProps) {
         // Focusable so keyboard users can scroll 30 rows (Safari doesn't focus scroll boxes).
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="m-0 flex max-h-[300px] list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1.5"
+        className={cn(
+          "m-0 flex max-h-[300px] list-none flex-col gap-2.5 overflow-y-auto p-0 pr-1.5",
+          fill && "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1",
+        )}
       >
         {progress.members.map(({ member, progress: p }) => {
           const badge = p.badge ? BADGES[p.badge] : null;

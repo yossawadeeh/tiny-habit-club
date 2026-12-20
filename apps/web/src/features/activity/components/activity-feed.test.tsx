@@ -118,6 +118,32 @@ describe("ActivityFeed states (PRD 6.2)", () => {
   });
 });
 
+describe("ActivityFeed in the page's grid (Layout D, C #65)", () => {
+  it("fills its grid cell from 1200px and scrolls the list inside, under a title that stays", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page([activity(1)]));
+    renderWithProviders(<ActivityFeed clubId="c1" inviteLink="https://app.test/join/abc" fill />);
+    await screen.findByText("คน1");
+    const section = screen.getByRole("heading", { name: "⚡ Activity" }).closest("section");
+    expect(section?.className).toContain("min-[1200px]:h-full");
+    const scroller = feedList().parentElement;
+    expect(scroller?.className).toContain("overflow-y-auto");
+    expect(scroller?.className).toContain("min-[1200px]:flex-1");
+    expect(scroller?.className).toContain("min-[1200px]:min-h-0");
+    expect(scroller?.className).toContain("min-[1200px]:max-h-none");
+    // The title is outside the scrolling box, so it stays in place.
+    expect(scroller?.contains(screen.getByRole("heading", { name: "⚡ Activity" }))).toBe(false);
+  });
+
+  it("keeps its 560px box below that, and without fill", async () => {
+    vi.mocked(activityApi.getActivities).mockResolvedValue(page([activity(1)]));
+    renderFeed();
+    await screen.findByText("คน1");
+    const scroller = feedList().parentElement;
+    expect(scroller?.className).toContain("md:max-h-[560px]");
+    expect(scroller?.className).not.toContain("min-[1200px]:flex-1");
+  });
+});
+
 describe("ActivityFeed items (US-9.1, US-6.1, US-6.2, US-5.1)", () => {
   it("shows the check-in with message, edited, backdated and left labels", async () => {
     vi.mocked(activityApi.getActivities).mockResolvedValue(

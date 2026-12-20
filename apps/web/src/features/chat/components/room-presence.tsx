@@ -4,20 +4,22 @@ import { presenceText } from "../utils/presence";
 export interface RoomPresenceProps {
   clubId: string;
   members?: readonly { id: string; displayName: string }[];
+  /** Me, found by id (not by name): "คุณ", first ([C #65]). */
+  meId?: string;
 }
 
 /**
- * "🟢 แฟน, ต้น, มายด์ อยู่ในห้อง" in the chat room's header (US-11.1, Look D
- * club.dc.html). Members who are online now, me included, from the club's
- * presence (no request of its own); nothing while nobody is, or before the
- * members are known.
+ * "🟢 คุณ, ต้น, แฟน อยู่ในห้อง" in the chat room's header (US-11.1, Look D
+ * club.dc.html). Members who are online now from the club's presence (no
+ * request of its own): me as "คุณ" first, then the others in the members'
+ * order; nothing while nobody is, or before the members are known.
  */
-export function RoomPresence({ clubId, members }: RoomPresenceProps) {
+export function RoomPresence({ clubId, members, meId }: RoomPresenceProps) {
   const presence = useClubPresence(clubId);
+  const online = (members ?? []).filter((m) => presence.members.get(m.id)?.online === true);
   const text = presenceText(
-    (members ?? [])
-      .filter((m) => presence.members.get(m.id)?.online === true)
-      .map((m) => m.displayName),
+    online.filter((m) => m.id !== meId).map((m) => m.displayName),
+    online.some((m) => m.id === meId),
   );
   if (text === null) return null;
   return (

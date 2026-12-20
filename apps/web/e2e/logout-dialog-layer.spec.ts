@@ -53,10 +53,13 @@ async function openLogoutConfirm(page: Page): Promise<void> {
   await expect(page.getByRole("dialog", { name: "ออกจากระบบไหม?" })).toBeVisible();
 }
 
+/** The open dialog: the club page's closed chat popup is a hidden one ([C #65]). */
+const OPEN_DIALOG = '[role="dialog"]:not([hidden])';
+
 async function expectDialogOnTop(page: Page): Promise<void> {
-  const box = await topmostAtCenterOf(page, '[role="dialog"]');
+  const box = await topmostAtCenterOf(page, OPEN_DIALOG);
   expect(box, "centre of the dialog box").toMatchObject({ inDialog: true, inSidebar: false });
-  const confirm = await topmostAtCenterOf(page, '[role="dialog"] button.bg-danger');
+  const confirm = await topmostAtCenterOf(page, `${OPEN_DIALOG} button.bg-danger`);
   expect(confirm, "centre of the confirm button").toMatchObject({
     inDialog: true,
     inSidebar: false,
@@ -96,12 +99,16 @@ for (const { width, height, label } of [
       const page = await pageAt(width, height);
       await page.goto(`/clubs/${club.id}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.addStyleTag({ content: "main { min-height: 3000px; }" });
+      // The app frame is fixed ([C #69]): <main> is what scrolls, not the window.
+      await page.addStyleTag({
+        content: "main::after { content: ''; display: block; flex: none; height: 3000px; }",
+      });
       await page.evaluate(() => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
+        const main = document.querySelector("main");
+        if (main) main.scrollTop = main.scrollHeight;
       });
       await expect
-        .poll(() => page.evaluate(() => Math.round(window.scrollY)))
+        .poll(() => page.evaluate(() => Math.round(document.querySelector("main")?.scrollTop ?? 0)))
         .toBeGreaterThan(1500);
       await openLogoutConfirm(page);
       await expectDialogOnTop(page);
@@ -114,24 +121,24 @@ for (const { width, height, label } of [
 }
 
 test.describe("club page at 1280", () => {
-  test("the confirmation is above the club page and the chat column", async () => {
+  test("the confirmation is above the club page and the 💬 button", async () => {
     const page = await pageAt(1280, 720);
     await page.goto(`/clubs/${club.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await openLogoutConfirm(page);
     await expectDialogOnTop(page);
-    // Points over the page content, the chat column and the top edge: the backdrop is what is hit.
+    // Points over the page content, the 💬 button (Layout D, [C #65]) and the top edge: the backdrop is what is hit.
     const covered = await page.evaluate(() =>
       [
         { x: 900, y: 300 },
-        { x: 1150, y: 400 },
+        { x: 1230, y: 650 },
         { x: 640, y: 40 },
       ].map(({ x, y }) => {
         const top = document.elementFromPoint(x, y);
-        return top !== null && top.closest("main, nav") === null;
+        return top !== null && top.closest("main, nav, [data-chat-launcher]") === null;
       }),
     );
-    expect(covered, "the page content and chat column are under the backdrop").toEqual([
+    expect(covered, "the page content and the 💬 button are under the backdrop").toEqual([
       true,
       true,
       true,
@@ -153,7 +160,7 @@ test.describe("phone 390", () => {
     await page.getByRole("menuitem", { name: /ออกจากระบบ/ }).click();
     const dialog = page.getByRole("dialog", { name: "ออกจากระบบไหม?" });
     await expect(dialog).toBeVisible();
-    const hit = await topmostAtCenterOf(page, '[role="dialog"]');
+    const hit = await topmostAtCenterOf(page, OPEN_DIALOG);
     expect(hit.inDialog).toBe(true);
     await page.getByRole("button", { name: "ยกเลิก" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

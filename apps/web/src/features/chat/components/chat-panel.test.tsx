@@ -106,9 +106,14 @@ function Harness() {
   return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} />;
 }
 
-function RailHarness({ rail }: { rail: boolean }) {
+function PopupHarness({ onClose }: { onClose?: () => void }) {
   useClubSocket("c");
-  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} rail={rail} />;
+  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} onClose={onClose} />;
+}
+
+function UnreadHarness({ onUnread }: { onUnread: (count: number, more: boolean) => void }) {
+  useClubSocket("c");
+  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} onUnreadChange={onUnread} />;
 }
 
 function renderChat() {
@@ -175,19 +180,28 @@ describe("chat panel (task 040, US-10.1)", () => {
     expect(bodies).toEqual(["ดู https://example.com", "ไปวิ่งกัน", "ข้อความ 43", "ข้อความ 44"]);
   });
 
-  it("fills the height of the desktop rail when asked, and stays as it was otherwise (C #57)", async () => {
+  it("fills its popup: the header stays, the messages scroll, and ✕ closes it (US-10.1 AC12, C #65)", async () => {
     fakeApi({ "": { items: [msg(41)], nextBefore: null } });
-    const { rerender } = renderWithProviders(<RailHarness rail={false} />);
+    const onClose = vi.fn();
+    renderWithProviders(<PopupHarness onClose={onClose} />);
     socket().open();
     await screen.findByText("ข้อความ 41");
     const section = screen.getByRole("heading", { name: "💬 Chat" }).closest("section");
-    expect(section?.className).not.toContain("min-[1200px]:h-full");
-    expect(list().parentElement?.className).toContain("md:max-h-[420px]");
-    expect(list().parentElement?.className).not.toContain("min-[1200px]:max-h-none");
-    rerender(<RailHarness rail />);
-    expect(section?.className).toContain("min-[1200px]:h-full");
-    expect(list().parentElement?.className).toContain("min-[1200px]:max-h-none");
-    expect(list().parentElement?.className).toContain("min-[1200px]:flex-1");
+    expect(section?.className).toContain("h-full");
+    const scroller = list().parentElement;
+    expect(scroller?.className).toContain("overflow-y-auto");
+    expect(scroller?.className).toContain("flex-1");
+    expect(scroller?.className).toContain("min-h-0");
+    await userEvent.click(screen.getByRole("button", { name: "ปิดแชท" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no ✕ without onClose", async () => {
+    fakeApi({ "": { items: [], nextBefore: null } });
+    renderChat();
+    socket().open();
+    await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
+    expect(screen.queryByRole("button", { name: "ปิดแชท" })).toBeNull();
   });
 
   it("fades in only the messages that arrive live, not the history or older pages (PRD 7.1 M6)", async () => {
@@ -635,6 +649,39 @@ describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
   });
 });
 
+describe("read marker from another tab (US-10.1 AC12, C #65)", () => {
+  const KEY = `thc:chat-read:${ME}:c`;
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("follows a higher marker stored by another tab, ignores other keys and never goes down", async () => {
+    localStorage.setItem(KEY, "40");
+    fakeApi({ "": { items: [msg(41), msg(42), msg(43)], nextBefore: null } });
+    const onUnread = vi.fn();
+    renderWithProviders(<UnreadHarness onUnread={onUnread} />);
+    socket().open();
+    await waitFor(() => {
+      expect(onUnread).toHaveBeenLastCalledWith(3, false);
+    });
+    const otherTab = (key: string, value: string) => {
+      localStorage.setItem(key, value);
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
+      });
+    };
+    otherTab(`thc:chat-read:${ME}:d`, "99"); // another club
+    otherTab(`thc:chat-read:u2:c`, "99"); // another member on this browser
+    expect(onUnread).toHaveBeenLastCalledWith(3, false);
+    otherTab(KEY, "42");
+    expect(onUnread).toHaveBeenLastCalledWith(1, false);
+    otherTab(KEY, "41"); // lower: stays at 42
+    expect(onUnread).toHaveBeenLastCalledWith(1, false);
+    otherTab(KEY, "43");
+    expect(onUnread).toHaveBeenLastCalledWith(0, false);
+  });
+});
+
 describe("room header presence (task 056, US-11.1)", () => {
   const header = () => screen.queryByTestId("chat-presence")?.textContent.trim() ?? "";
   const snapshot = (...online: string[]) => {
@@ -653,21 +700,23 @@ describe("room header presence (task 056, US-11.1)", () => {
     expect(header()).toBe("");
   });
 
-  it("names who is online, me included, in the members' order, and follows presence live", async () => {
+  it("says คุณ for me, first, then the others in the members' order, and follows presence live", async () => {
     await openTypingRoom();
     snapshot("u2", ME);
-    expect(header()).toBe("🟢 ต้น, มายด์ อยู่ในห้อง");
+    expect(header()).toBe("🟢 คุณ, ต้น อยู่ในห้อง");
     socket().say({ type: "presence.online", payload: { memberId: "u3" } });
-    expect(header()).toBe("🟢 ต้น, แฟน, มายด์ อยู่ในห้อง");
+    expect(header()).toBe("🟢 คุณ, ต้น, แฟน อยู่ในห้อง");
     socket().say({
       type: "presence.offline",
       payload: { memberId: "u2", lastSeenAt: "2026-11-25T07:00:00+07:00" },
     });
-    expect(header()).toBe("🟢 แฟน, มายด์ อยู่ในห้อง");
+    expect(header()).toBe("🟢 คุณ, แฟน อยู่ในห้อง");
     socket().say({
       type: "presence.offline",
       payload: { memberId: "u3", lastSeenAt: "2026-11-25T07:00:00+07:00" },
     });
+    expect(header()).toBe("🟢 คุณอยู่ในห้อง");
+    expect(screen.getByRole("status").textContent).toContain("คุณอยู่ในห้อง");
     socket().say({
       type: "presence.offline",
       payload: { memberId: ME, lastSeenAt: "2026-11-25T07:00:00+07:00" },
@@ -675,11 +724,19 @@ describe("room header presence (task 056, US-11.1)", () => {
     expect(header()).toBe("");
   });
 
-  it("counts the rest when more than 3 are online, and ignores people who are not members", async () => {
+  it("counts the rest when more than 3 are online, keeps คุณ, and ignores people who are not members", async () => {
     await openTypingRoom(false, [...MEMBERS, { id: "u4", displayName: "บอส" }]);
-    snapshot("u2", "u3", ME, "u4", "u9");
-    expect(header()).toBe("🟢 ต้น, แฟน, มายด์ และอีก 1 คน อยู่ในห้อง");
+    snapshot("u2", "u3", "u4", ME, "u9");
+    expect(header()).toBe("🟢 คุณ, ต้น, แฟน และอีก 1 คน อยู่ในห้อง");
     snapshot("u2", "u9");
     expect(header()).toBe("🟢 ต้น อยู่ในห้อง");
+  });
+
+  it("finds me by id: a member with my name is still named", async () => {
+    await openTypingRoom(false, [...MEMBERS, { id: "u5", displayName: "มายด์" }]);
+    snapshot("u5");
+    expect(header()).toBe("🟢 มายด์ อยู่ในห้อง");
+    snapshot("u5", ME);
+    expect(header()).toBe("🟢 คุณ, มายด์ อยู่ในห้อง");
   });
 });

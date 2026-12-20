@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
@@ -469,13 +469,16 @@ const listedClubs = (client: ReturnType<typeof renderWithProviders>["client"]) =
   client.getQueryData<{ clubs: { id: string }[] }>(["clubs", "list"])?.clubs.map((c) => c.id);
 
 describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
-  it("shows the feed and switches between the วันนี้, Activity and Chat tabs", async () => {
+  it("shows the feed and switches between the วันนี้ and Activity tabs; Chat is not a tab any more (C #65)", async () => {
     fakeApi();
     renderClubPage();
     const user = userEvent.setup();
     await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
     const todayTab = screen.getByRole("tab", { name: "☀️ วันนี้" });
     const activityTab = screen.getByRole("tab", { name: "⚡ Activity" });
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.queryByRole("tab", { name: /Chat/ })).toBeNull();
+    expect(document.getElementById("club-panel-chat")).toBeNull();
     const activityPanel = document.getElementById("club-panel-activity");
     const todayPanel = document.getElementById("club-panel-today");
     expect(todayTab.getAttribute("aria-selected")).toBe("true");
@@ -483,7 +486,7 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
 
     await user.click(activityTab);
     expect(activityTab.getAttribute("aria-selected")).toBe("true");
-    expect(activityPanel?.className ?? "").not.toContain("hidden");
+    expect(activityPanel?.className ?? "").not.toMatch(/(^|\s)hidden(\s|$)/);
     expect(todayPanel?.className).toContain("hidden md:block");
 
     // Arrow keys move between tabs.
@@ -491,16 +494,13 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(todayTab.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(todayTab);
     await user.keyboard("{End}");
-    const chatTab = screen.getByRole("tab", { name: "💬 Chat" });
-    expect(document.activeElement).toBe(chatTab);
-    expect(document.getElementById("club-panel-chat")?.className ?? "").not.toContain("hidden");
-    expect(await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋")).toBeTruthy();
+    expect(document.activeElement).toBe(activityTab);
     await user.keyboard("{Home}");
     expect(document.activeElement).toBe(todayTab);
     expect(activityPanel?.getAttribute("role")).toBe("tabpanel");
   });
 
-  it("pins the check-in button on phones, except on the Chat tab where the composer takes the bottom (PRD 7.2)", async () => {
+  it("pins the check-in button on phones on both tabs, with room below the cards for it and the 💬 button (PRD 7.2)", async () => {
     fakeApi();
     renderClubPage();
     const user = userEvent.setup();
@@ -514,14 +514,16 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(pinned().className).toContain("max-md:fixed");
     expect(pinned().className).toContain("max-md:bottom-[calc(57px+env(safe-area-inset-bottom))]");
     expect(pinned().className).not.toContain("max-md:hidden");
-    expect(document.querySelector(".h-24.md\\:hidden")).not.toBeNull();
-    await user.click(screen.getByRole("tab", { name: "💬 Chat" }));
-    expect(pinned().className).toContain("max-md:hidden");
+    expect(document.querySelector(".h-28.md\\:hidden")).not.toBeNull();
+    // The 💬 button goes above the pinned bar.
+    expect(screen.getByRole("button", { name: /^เปิดแชท/ }).className).toContain(
+      "max-md:bottom-[calc(57px+84px+16px+env(safe-area-inset-bottom))]",
+    );
     await user.click(screen.getByRole("tab", { name: "⚡ Activity" }));
     expect(pinned().className).not.toContain("max-md:hidden");
   });
 
-  it("leaves the check-in chip in the header, with no pinned bar or spacer, once I have checked in", async () => {
+  it("leaves the check-in chip in the header, with no pinned bar, once I have checked in", async () => {
     fakeApi({
       "get /clubs/c": () => ({
         ...club,
@@ -539,33 +541,79 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     const wrapper = chip.parentElement;
     expect(wrapper?.className ?? "").not.toContain("max-md:fixed");
     expect(wrapper?.className ?? "").not.toContain("max-md:bg-surface");
-    expect(document.querySelector(".h-24.md\\:hidden")).toBeNull();
+    expect(document.querySelector(".h-28.md\\:hidden")).toBeNull();
+    // Only the 💬 button's own room is left, and it sits right above the bottom menu.
+    expect(document.querySelector(".h-8.md\\:hidden")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^เปิดแชท/ }).className).toContain(
+      "max-md:bottom-[calc(57px+16px+env(safe-area-inset-bottom))]",
+    );
   });
 
-  it("groups the cards and Activity in a left column and puts Chat in a rail from 1200px up (Layout B, C #57)", async () => {
+  it("puts the cards and Activity in one 3-column grid from 1200px, with no Chat rail (Layout D, C #65)", async () => {
     fakeApi();
     renderClubPage();
     await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    await screen.findByRole("heading", { name: /Streak/ });
     const today = document.getElementById("club-panel-today");
     const activity = document.getElementById("club-panel-activity");
-    const chat = document.getElementById("club-panel-chat");
-    const grid = chat?.parentElement;
-    const left = today?.parentElement;
-    // Both panels share one column; Chat is the other child of the grid, after it.
-    expect(activity?.parentElement).toBe(left);
-    expect(left?.parentElement).toBe(grid);
-    expect([...(grid?.children ?? [])]).toEqual([left, chat]);
-    expect([...(left?.children ?? [])]).toEqual([today, activity]);
-    // The grid is two columns only from 1200px (PRD 7.2): 1fr and a 340px rail.
-    expect(grid?.className).toContain("min-[1200px]:grid-cols-[minmax(0,1fr)_340px]");
-    // Below that the column adds no box of its own: everything stacks as before.
-    expect(left?.className).toMatch(/(^|\s)contents(\s|$)/);
+    const grid = today?.parentElement;
+    expect(activity?.parentElement).toBe(grid);
+    expect([...(grid?.children ?? [])]).toEqual([today, activity]);
+    // A stack below 1200px (as before), three equal columns and a fixed first row from it.
     expect(grid?.className).toMatch(/(^|\s)flex flex-col(\s|$)/);
-    // The rail pins to the screen and fills the column's height.
-    expect(chat?.firstElementChild?.className).toContain("min-[1200px]:sticky");
+    expect(grid?.className).toContain("min-[1200px]:grid");
+    expect(grid?.className).toContain("min-[1200px]:grid-cols-3");
+    expect(grid?.className).toMatch(/min-\[1200px\]:grid-rows-\[\d+px_auto\]/);
+    // The วันนี้ panel adds no box there: its cards are the grid's items.
+    expect(today?.className).toContain("min-[1200px]:contents");
+    // Activity spans columns 2-3 of the second row, beside my calendar, and fills it
+    // without making the row taller (the calendar sets the height).
+    expect(activity?.className).toContain("min-[1200px]:col-span-2");
+    expect(activity?.className).toContain("min-[1200px]:col-start-2");
+    expect(activity?.className).toContain("min-[1200px]:row-start-2");
+    expect(activity?.className).toContain("min-[1200px]:relative");
+    expect(activity?.firstElementChild?.className).toContain("min-[1200px]:absolute");
+    expect(activity?.firstElementChild?.className).toContain("min-[1200px]:inset-0");
     expect(
-      screen.getByRole("heading", { name: "💬 Chat" }).closest("section")?.className,
+      screen.getByRole("heading", { name: "⚡ Activity" }).closest("section")?.className,
     ).toContain("min-[1200px]:h-full");
+    // No chat card on the page: Chat is the floating button's popup, closed.
+    expect(screen.queryByRole("heading", { name: "💬 Chat" })).toBeNull();
+    expect(document.getElementById("club-chat-popup")?.hidden).toBe(true);
+  });
+
+  it("starts with Chat closed, also after moving to another club (US-10.1 AC12, C #65)", async () => {
+    const d = (path: string) => path.replace("/clubs/c", "/clubs/d");
+    const other: Record<string, () => unknown> = {};
+    for (const [key, value] of Object.entries(responses)) {
+      if (key.includes("/clubs/c"))
+        other[d(key)] = () => (key === "get /clubs/c" ? { ...club, id: "d", name: "วิ่ง" } : value);
+    }
+    fakeApi(other);
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/clubs/:clubId"
+          element={
+            <>
+              <ClubPage />
+              <Link to="/clubs/d">ไป Club วิ่ง</Link>
+            </>
+          }
+        />
+      </Routes>,
+      { path: "/clubs/c" },
+    );
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    const fab = () => screen.getByRole("button", { name: /^เปิดแชท/ });
+    expect(fab().getAttribute("aria-expanded")).toBe("false");
+    await user.click(fab());
+    expect(fab().getAttribute("aria-expanded")).toBe("true");
+    await user.click(screen.getByRole("link", { name: "ไป Club วิ่ง" }));
+    expect(await screen.findByRole("heading", { level: 1, name: /วิ่ง/ })).toBeTruthy();
+    expect(fab().getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById("club-chat-popup")?.hidden).toBe(true);
   });
 
   it("shows both panels as plain sections from md up, where the tabs are hidden", async () => {

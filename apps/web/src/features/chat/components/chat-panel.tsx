@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
-import { cn } from "@/lib/utils";
 import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
 import { useChatTyping } from "../hooks/use-chat-typing";
+import { loadReadMarker, readMarkerKey, saveReadMarker } from "../utils/read-marker";
+import { countNewFromOthers, mayHaveOlderUnread } from "../utils/unread";
 import { ChatComposer } from "./chat-composer";
 import { MyMessage, OtherMessage, PendingMyMessage } from "./chat-message-item";
 import { RoomPresence } from "./room-presence";
@@ -22,11 +23,19 @@ export interface ChatPanelProps {
   /** The club's members, to name who is typing (task 041). */
   members?: readonly { id: string; displayName: string }[];
   /**
-   * The desktop rail (Layout B, [C #57]): from 1200px up the panel fills the
-   * height its parent gives it and the messages scroll inside, instead of the
-   * fixed 420px box. Below that it is exactly as before.
+   * The popup it is in is showing. Each time it opens the room shows the
+   * latest message: a hidden box loses its scroll position, and landing at
+   * the top would load older pages on its own.
    */
-  rail?: boolean;
+  open?: boolean;
+  /** ✕ in the header: closes the popup it is in (US-10.1 AC12, [C #65]). */
+  onClose?: () => void;
+  /**
+   * Others' messages after my read marker, among what is loaded (the latest
+   * page and what came live), and whether more may be beyond the loaded page:
+   * the launcher's red dot while closed ([C #65]).
+   */
+  onUnreadChange?: (count: number, more: boolean) => void;
 }
 
 /** Within this many pixels of the bottom counts as reading the newest. */
@@ -42,7 +51,15 @@ const NEAR_BOTTOM = 80;
  * "ต้นกำลังพิมพ์…" while others type, and my own typing goes out as I type
  * (task 041, AC10).
  */
-export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanelProps) {
+export function ChatPanel({
+  clubId,
+  inviteLink,
+  meId,
+  members,
+  open,
+  onClose,
+  onUnreadChange,
+}: ChatPanelProps) {
   const { history, messages, pending, status, send, retry } = useChatRoom(clubId, meId);
   const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
   const { data: today } = useServerToday();
@@ -62,6 +79,55 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
     void fetchNextPage({ cancelRefetch: false });
   };
 
+  // My read marker on this device (US-10.1 AC12, [C #65]): the newest seq I
+  // have seen with the room open, kept per user and club across reloads and
+  // logins. Read again when who or which club changes.
+  const markerKey = meId ? readMarkerKey(meId, clubId) : null;
+  const [stored, setStored] = useState(() => ({
+    key: markerKey,
+    seq: meId ? loadReadMarker(meId, clubId) : null,
+  }));
+  if (stored.key !== markerKey) {
+    setStored({ key: markerKey, seq: meId ? loadReadMarker(meId, clubId) : null });
+  }
+  const marker = stored.seq;
+  const newest = messages.at(-1)?.seq ?? 0;
+  const loaded = history.data !== undefined;
+  // The first time on this device what is there counts as read; while open,
+  // everything shown is read. The marker only moves up.
+  useEffect(() => {
+    if (!meId || !loaded) return;
+    if (marker !== null && (!open || newest <= marker)) return;
+    const next = saveReadMarker(meId, clubId, newest);
+    setStored({ key: readMarkerKey(meId, clubId), seq: next });
+  }, [meId, clubId, loaded, open, newest, marker]);
+  // Read in another tab of this browser: follow it.
+  useEffect(() => {
+    if (!meId) return;
+    const key = readMarkerKey(meId, clubId);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key) return;
+      const seq = loadReadMarker(meId, clubId);
+      if (seq !== null) setStored((s) => (s.key === key && (s.seq ?? -1) < seq ? { key, seq } : s));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [meId, clubId]);
+  // Derived from the messages themselves: a resync or a resume that brings a
+  // message again cannot count it twice.
+  const unread = marker === null || !loaded ? 0 : countNewFromOthers(messages, marker, meId);
+  const more =
+    unread > 0 && marker !== null && mayHaveOlderUnread(messages, marker, history.hasNextPage);
+  const onUnreadRef = useRef(onUnreadChange);
+  useEffect(() => {
+    onUnreadRef.current = onUnreadChange;
+  }, [onUnreadChange]);
+  useEffect(() => {
+    onUnreadRef.current?.(unread, more);
+  }, [unread, more]);
+
   // Keep the view where it was: at the bottom when it was there (new
   // messages, my own), in place when older ones arrive on top.
   const first = messages.at(0)?.seq;
@@ -79,6 +145,15 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
     firstSeen.current = first;
     height.current = el.scrollHeight;
   }, [first, count]);
+  // Opening the popup: back to the latest, before the browser paints (and
+  // before the sentinel near the top could be seen and load an older page).
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!open || !el) return;
+    atBottom.current = true;
+    el.scrollTop = el.scrollHeight;
+    height.current = el.scrollHeight;
+  }, [open]);
   // A hidden panel (the phone's other tabs) has no height to scroll: when it
   // shows, or resizes, stay at the bottom if that is where the reader was.
   useEffect(() => {
@@ -197,23 +272,31 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
     );
   }
 
+  // The popup's room (Look D LayoutDOpen, [C #65]): the header and the
+  // composer stay, the messages scroll between them.
   return (
-    <section
-      aria-labelledby="chat-title"
-      className={cn(
-        "flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]",
-        rail && "min-[1200px]:h-full",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="chat-title" className="m-0 text-[15px] font-bold">
-          💬 Chat
-        </h2>
-        <RoomPresence clubId={clubId} members={members} />
-        {status === "reconnecting" ? (
-          <span role="status" className="text-xs text-muted">
-            กำลังเชื่อมต่อใหม่…
-          </span>
+    <section aria-labelledby="chat-title" className="flex h-full min-h-0 flex-col bg-card">
+      <div className="flex items-start justify-between gap-3 border-b border-line-soft px-[18px] py-3.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id="chat-title" className="m-0 text-[17px] font-extrabold">
+            💬 Chat
+          </h2>
+          <RoomPresence clubId={clubId} members={members} meId={meId} />
+          {status === "reconnecting" ? (
+            <span role="status" className="text-xs text-muted">
+              กำลังเชื่อมต่อใหม่…
+            </span>
+          ) : null}
+        </div>
+        {onClose ? (
+          <button
+            type="button"
+            aria-label="ปิดแชท"
+            onClick={onClose}
+            className="flex size-touch shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-card text-lg text-ink hover:bg-subtle"
+          >
+            ✕
+          </button>
         ) : null}
       </div>
       <div
@@ -222,22 +305,23 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
           const el = e.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
         }}
-        className={cn(
-          "flex max-h-[60vh] min-h-40 flex-col gap-3 overflow-y-auto pr-1 md:max-h-[420px]",
-          rail && "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1",
-        )}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-[18px] py-3"
       >
         {body}
       </div>
-      <TypingIndicator names={typing.map((id) => members?.find((m) => m.id === id)?.displayName)} />
-      <ChatComposer
-        onTyping={notifyTyping}
-        onSend={(text) => {
-          atBottom.current = true; // my own message: show it
-          stopTyping();
-          send(text);
-        }}
-      />
+      <div className="flex flex-col gap-2 border-t border-line-soft px-[18px] pt-2 pb-3.5">
+        <TypingIndicator
+          names={typing.map((id) => members?.find((m) => m.id === id)?.displayName)}
+        />
+        <ChatComposer
+          onTyping={notifyTyping}
+          onSend={(text) => {
+            atBottom.current = true; // my own message: show it
+            stopTyping();
+            send(text);
+          }}
+        />
+      </div>
     </section>
   );
 }

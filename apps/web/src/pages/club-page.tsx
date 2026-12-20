@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ActivityFeed } from "@/features/activity";
-import { ChatPanel } from "@/features/chat";
+import { ChatLauncher } from "@/features/chat";
 import { authKeys, useSession } from "@/features/auth";
 import {
   CancelCheckInDialog,
@@ -46,44 +46,60 @@ const PINNED =
   "max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(57px+env(safe-area-inset-bottom))] max-md:z-30 max-md:bg-surface max-md:px-4 max-md:pt-3.5 max-md:pb-3.5 max-md:shadow-[0_-10px_24px_rgb(30_25_20/0.06)] max-md:*:w-full max-md:*:justify-center";
 
 /**
- * Desktop Layout B (PRD 7.2, [C #57]): below 1200px the grid is the same
- * `gap-5` stack the page's `<main>` gave its children, and the left column is
- * `contents` (no box). From 1200px: the left column, then a 340px Chat rail.
+ * Desktop Layout D (PRD 7.2, [C #65]): below 1200px the same `gap-5` stack the
+ * page's `<main>` gives its children. From 1200px one 3-column grid: row 1 is
+ * today | streak | goal at a fixed height (their lists scroll inside), row 2 my
+ * calendar and Activity across columns 2-3. The วันนี้ panel is `contents`
+ * there, so its cards are the grid's items.
  */
 const DESKTOP_GRID =
-  "flex flex-col gap-5 min-[1200px]:grid min-[1200px]:grid-cols-[minmax(0,1fr)_340px] min-[1200px]:items-stretch";
-const DESKTOP_LEFT =
-  "contents min-[1200px]:flex min-[1200px]:min-w-0 min-[1200px]:flex-col min-[1200px]:gap-5";
-/** The rail stays in view while the left column scrolls, and is never taller than the screen. */
-const DESKTOP_RAIL =
-  "min-[1200px]:sticky min-[1200px]:top-3.5 min-[1200px]:h-[min(100%,calc(100dvh-28px))]";
+  "flex flex-col gap-5 min-[1200px]:grid min-[1200px]:grid-cols-3 min-[1200px]:grid-rows-[440px_auto] min-[1200px]:gap-[18px]";
+const DESKTOP_TODAY = "min-[1200px]:contents";
+/**
+ * Activity fills its cell without making the row taller: the calendar beside
+ * it sets the row's height, Activity is placed over the cell and scrolls inside.
+ * At least 420px, so it still shows while the calendar is loading.
+ */
+const DESKTOP_ACTIVITY =
+  "min-[1200px]:relative min-[1200px]:col-span-2 min-[1200px]:col-start-2 min-[1200px]:row-start-2 min-[1200px]:min-h-[420px]";
+const DESKTOP_ACTIVITY_FILL = "min-[1200px]:absolute min-[1200px]:inset-0";
 
-type ClubTab = "today" | "activity" | "chat";
+type ClubTab = "today" | "activity";
 
-/** Phone tabs (PRD 6.1, mobile-club.dc.html). */
+/** Phone tabs (PRD 6.1, mobile-club.dc.html); Chat is the 💬 button's sheet ([C #65]). */
 const TABS: MobileTab<ClubTab>[] = [
   { id: "today", label: "☀️ วันนี้", panelId: "club-panel-today" },
   { id: "activity", label: "⚡ Activity", panelId: "club-panel-activity" },
-  { id: "chat", label: "💬 Chat", panelId: "club-panel-chat" },
 ];
 
 /**
- * The chat with the club's members named, for "ต้นกำลังพิมพ์…" (task 041). The
- * members come from the progress query the today card already loads, so it
- * costs no request of its own.
+ * The chat's floating button and popup, with the club's members named for
+ * "ต้นกำลังพิมพ์…" and "🟢 … อยู่ในห้อง" (tasks 041, 056). The members come
+ * from the progress query the today card already loads, so it costs no
+ * request of its own.
  */
 function ClubChat({
   clubId,
   inviteLink,
   meId,
+  aboveCheckInBar,
 }: {
   clubId: string;
   inviteLink: string;
   meId?: string;
+  aboveCheckInBar: boolean;
 }) {
   const { data } = useClubProgress(clubId);
   const members = useMemo(() => data?.members.map((m) => m.member), [data]);
-  return <ChatPanel clubId={clubId} inviteLink={inviteLink} meId={meId} members={members} rail />;
+  return (
+    <ChatLauncher
+      clubId={clubId}
+      inviteLink={inviteLink}
+      meId={meId}
+      members={members}
+      aboveCheckInBar={aboveCheckInBar}
+    />
+  );
 }
 
 /**
@@ -95,7 +111,9 @@ function ClubChat({
  * deleted) shows a dialog that leads Home (task 049), whichever of the two
  * hears it first. The activity feed
  * (task 021) keeps itself live from the same stream; the chat (task 040)
- * from the WebSocket. On phones the page has "วันนี้ / Activity / Chat" tabs (PRD 6.1).
+ * from the WebSocket; it opens from a floating 💬 button and stays closed
+ * until asked, while the socket (and so presence) stays open ([C #65]). On
+ * phones the page has "วันนี้ / Activity" tabs (PRD 6.1).
  */
 export function ClubPage() {
   const { clubId = "" } = useParams();
@@ -220,12 +238,7 @@ export function ClubPage() {
             greeting={greeting}
             checkIn={
               // Pinned only while there is a check-in to make: the "✅ ทำแล้ว" chip stays in the header.
-              <div
-                className={cn(
-                  club.myCheckIn === null && PINNED,
-                  club.myCheckIn === null && tab === "chat" && "max-md:hidden",
-                )}
-              >
+              <div className={cn(club.myCheckIn === null && PINNED)}>
                 <CheckInControl
                   clubId={club.id}
                   checkIn={club.myCheckIn}
@@ -239,69 +252,67 @@ export function ClubPage() {
           <ReconnectBanner status={streamStatus} />
           <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
           {/*
-            Layout B ([C #57], PRD 7.2): from 1200px the cards and Activity are the
-            left column and Chat a 340px rail on the right. Below that this is the
-            same single stack as before (the column adds no box of its own), and on
+            Layout D ([C #65], PRD 7.2): from 1200px the cards and Activity share one
+            3-column grid. Below that this is the same single stack as before, and on
             a phone the panels are still the tabs.
           */}
           <div className={DESKTOP_GRID}>
-            <div className={DESKTOP_LEFT}>
-              <div
-                id="club-panel-today"
-                {...panelRole("club-panel-today")}
-                className={tab === "today" ? undefined : "hidden md:block"}
-              >
-                <ClubToday
-                  clubId={club.id}
-                  emoji={club.emoji}
-                  onCancelCheckIn={cancel}
-                  onEditCheckIn={setEditing}
-                  openToday={openToday}
-                  onCheckInToday={() => {
-                    setCheckInRequest((n) => n + 1);
-                  }}
-                  backdate={
-                    backdateTarget
-                      ? {
-                          date: backdateTarget,
-                          onOpen: () => {
-                            setBackdating(backdateTarget);
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              </div>
-              <div
-                id="club-panel-activity"
-                {...panelRole("club-panel-activity")}
-                className={tab === "activity" ? undefined : "hidden md:block"}
-              >
+            <div
+              id="club-panel-today"
+              {...panelRole("club-panel-today")}
+              className={cn(tab !== "today" && "hidden md:block", DESKTOP_TODAY)}
+            >
+              <ClubToday
+                clubId={club.id}
+                emoji={club.emoji}
+                onCancelCheckIn={cancel}
+                onEditCheckIn={setEditing}
+                openToday={openToday}
+                desktopGrid
+                onCheckInToday={() => {
+                  setCheckInRequest((n) => n + 1);
+                }}
+                backdate={
+                  backdateTarget
+                    ? {
+                        date: backdateTarget,
+                        onOpen: () => {
+                          setBackdating(backdateTarget);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </div>
+            <div
+              id="club-panel-activity"
+              {...panelRole("club-panel-activity")}
+              className={cn(tab !== "activity" && "hidden md:block", DESKTOP_ACTIVITY)}
+            >
+              <div className={DESKTOP_ACTIVITY_FILL}>
                 <ActivityFeed
                   clubId={club.id}
                   inviteLink={inviteUrl(club.inviteToken)}
                   me={user ? { id: user.id, displayName: user.displayName } : undefined}
-                />
-              </div>
-            </div>
-            <div
-              id="club-panel-chat"
-              {...panelRole("club-panel-chat")}
-              className={tab === "chat" ? undefined : "hidden md:block"}
-            >
-              <div className={DESKTOP_RAIL}>
-                <ClubChat
-                  clubId={club.id}
-                  inviteLink={inviteUrl(club.inviteToken)}
-                  meId={user?.id}
+                  fill
                 />
               </div>
             </div>
           </div>
-          {/* Room for the pinned check-in button, so it never covers the last card. */}
-          {tab === "chat" || club.myCheckIn !== null ? null : (
-            <div aria-hidden="true" className="h-24 md:hidden" />
-          )}
+          {/*
+            Phones: room under the last card for the pinned check-in bar and the 💬
+            button above it, or for the 💬 button alone once I have checked in.
+          */}
+          <div
+            aria-hidden="true"
+            className={cn(club.myCheckIn === null ? "h-28" : "h-8", "md:hidden")}
+          />
+          <ClubChat
+            clubId={club.id}
+            inviteLink={inviteUrl(club.inviteToken)}
+            meId={user?.id}
+            aboveCheckInBar={club.myCheckIn === null}
+          />
           {cancelling ? (
             <CancelCheckInDialog
               clubId={club.id}

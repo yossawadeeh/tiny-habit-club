@@ -116,7 +116,7 @@ describe("club today", () => {
     expect(card("🎯 เป้าสัปดาห์นี้").textContent).toContain("เหลือ 4 วัน");
   });
 
-  it("lays the four cards out in the order today, goal, calendar, streak (Layout B pairs, C #57)", async () => {
+  it("keeps the cards in the order today, goal, calendar, streak below 1200px", async () => {
     vi.mocked(progressApi.getClubProgress).mockResolvedValue(base);
     renderWithProviders(<ClubToday clubId="c" />);
     await screen.findByRole("heading", { name: "🎯 เป้าสัปดาห์นี้" });
@@ -127,6 +127,85 @@ describe("club today", () => {
       expect.stringContaining("ปฏิทินของฉัน"),
       expect.stringContaining("Streak"),
     ]);
+    // Without the page's grid nothing is placed or clipped.
+    expect(card("☀️ วันนี้ของ Club").className).not.toContain("min-[1200px]:col-start-1");
+    expect(card("🎯 เป้าสัปดาห์นี้").className).not.toContain("min-[1200px]:h-full");
+  });
+
+  it("places the cards in the page's 3-column grid from 1200px: today | streak | goal, then the calendar (Layout D, C #65)", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(base);
+    const { container } = renderWithProviders(<ClubToday clubId="c" desktopGrid />);
+    await screen.findByRole("heading", { name: "🎯 เป้าสัปดาห์นี้" });
+    // The cards join the page's grid: this wrapper has no box from 1200px.
+    expect((container.firstElementChild as HTMLElement).className).toContain(
+      "min-[1200px]:contents",
+    );
+    const place = (name: RegExp | string) =>
+      card(name)
+        .className.split(" ")
+        .filter((c) => /^min-\[1200px\]:(col|row)-start-/.test(c))
+        .sort();
+    expect(place("☀️ วันนี้ของ Club")).toEqual([
+      "min-[1200px]:col-start-1",
+      "min-[1200px]:row-start-1",
+    ]);
+    expect(place(/Streak/)).toEqual(["min-[1200px]:col-start-2", "min-[1200px]:row-start-1"]);
+    expect(place("🎯 เป้าสัปดาห์นี้")).toEqual(["min-[1200px]:col-start-3", "min-[1200px]:row-start-1"]);
+    expect(place(/ปฏิทินของฉัน/)).toEqual(["min-[1200px]:col-start-1", "min-[1200px]:row-start-2"]);
+    // "17/30 คน" keeps to one line in the narrower card.
+    expect(screen.getByTestId("today-checked-in-count").className).toContain(
+      "min-[1200px]:whitespace-nowrap",
+    );
+    // Today and goal take the row's fixed height; their lists scroll inside (US-7.1 AC5).
+    for (const name of ["☀️ วันนี้ของ Club", "🎯 เป้าสัปดาห์นี้"]) {
+      expect(card(name).className).toContain("min-[1200px]:h-full");
+      expect(card(name).className).toContain("min-[1200px]:min-h-0");
+    }
+    const done = screen.getByRole("list", { name: "รายชื่อคนที่ทำแล้ววันนี้" });
+    expect(done.className).toContain("overflow-y-auto");
+    expect(done.className).toContain("min-[1200px]:flex-1");
+    expect(done.className).toContain("min-[1200px]:max-h-none");
+    const rows = screen.getByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    expect(rows.className).toContain("overflow-y-auto");
+    expect(rows.className).toContain("min-[1200px]:flex-1");
+    expect(rows.className).toContain("min-[1200px]:max-h-none");
+  });
+
+  it("keeps 'ยังไม่ทำ' to one row with '+N' from 1200px when many have not checked in (US-7.1 AC5, C #65)", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => member(`n${String(i)}`, `คน${String(i)}`));
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue({
+      ...base,
+      memberCount: 10,
+      notCheckedIn: many,
+    });
+    renderWithProviders(<ClubToday clubId="c" desktopGrid />);
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    const strip = screen.getByRole("list", { name: "รายชื่อคนที่ยังไม่ทำวันนี้" });
+    expect(strip.className).toContain("min-[1200px]:flex-nowrap");
+    const items = within(strip).getAllByRole("listitem");
+    // All 8 are there (and wrap below 1200px); from 1200px 4 show, then "+4".
+    expect(items).toHaveLength(9);
+    expect(items.slice(0, 4).every((li) => !li.className.includes("min-[1200px]:hidden"))).toBe(
+      true,
+    );
+    expect(items.slice(4, 8).every((li) => li.className.includes("min-[1200px]:hidden"))).toBe(
+      true,
+    );
+    const more = items[8];
+    expect(more.textContent).toBe("+4");
+    expect(more.className).toContain("hidden");
+    expect(more.className).toContain("min-[1200px]:flex");
+    expect(within(more).getByLabelText("และอีก 4 คน")).toBeTruthy();
+  });
+
+  it("shows no '+N' when everyone who has not checked in fits the row", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(base);
+    renderWithProviders(<ClubToday clubId="c" desktopGrid />);
+    await screen.findByRole("heading", { name: "☀️ วันนี้ของ Club" });
+    const strip = screen.getByRole("list", { name: "รายชื่อคนที่ยังไม่ทำวันนี้" });
+    const items = within(strip).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items.some((li) => li.className.includes("min-[1200px]:hidden"))).toBe(false);
   });
 
   it("opens the full photo from a thumbnail", async () => {
@@ -147,7 +226,9 @@ describe("club today", () => {
     renderWithProviders(<ClubToday clubId="c" />);
     await screen.findByRole("heading", { name: "🎯 เป้าสัปดาห์นี้" });
     const box = card("🎯 เป้าสัปดาห์นี้");
-    expect(box.textContent).toContain("อย่างน้อย 3 ครั้ง · เหลือ 4 วัน");
+    // [C #65]: the target is under the club's name already; the header keeps the days left.
+    expect(box.textContent).not.toContain("อย่างน้อย");
+    expect(box.textContent).toContain("เหลือ 4 วัน");
     expect(box.textContent).toContain("1/4คนถึงเป้าแล้ว");
     expect(box.textContent).toContain("👀 1 คนยังไม่เริ่ม");
     const rows = within(box)
@@ -171,6 +252,9 @@ describe("club today", () => {
     expect(await screen.findByRole("heading", { name: "🎯 เป้าวันนี้" })).toBeTruthy();
     // [C #57]: the goal box stays for a daily goal, the today card has no goal chip.
     expect(card("🎯 เป้าวันนี้").textContent).toContain("1/4คนถึงเป้าแล้ว");
+    // [C #65]: no "ทุกวัน" (the club's chip says it) and no days left for a day.
+    expect(card("🎯 เป้าวันนี้").textContent).not.toContain("ทุกวัน");
+    expect(card("🎯 เป้าวันนี้").textContent).not.toContain("เหลือ");
     expect(card("☀️ วันนี้ของ Club").textContent).not.toContain("ถึงเป้า");
     expect(card("☀️ วันนี้ของ Club").textContent).not.toContain("เหลือ");
   });
