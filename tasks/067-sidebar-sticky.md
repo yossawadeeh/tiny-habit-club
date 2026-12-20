@@ -3,7 +3,7 @@ id: 067
 title: เมนูซ้ายค้างอยู่ในหน้าจอตอนเลื่อนหน้า
 feature: ui-polish
 kind: story
-status: review
+status: done
 week: 6
 estimate: 0.2d
 risk: low
