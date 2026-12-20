@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useClubPresence } from "@/hooks/use-club-presence";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import type { PeriodProgress } from "@/types/progress";
@@ -32,9 +33,23 @@ export interface ClubTodayProps {
    * can be backdated ([C #63]); the page owns the sheet.
    */
   backdate?: BackdateEntry;
+  /**
+   * The page's 3-column grid from 1200px (Layout D, [C #65]): the cards become
+   * its items (this wrapper has no box there) in row 1 today | streak | goal,
+   * equal and fixed in height with their lists scrolling inside, and my
+   * calendar in row 2, column 1. Below 1200px they are laid out as before.
+   */
+  desktopGrid?: boolean;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]";
+const PAGE_GRID = "min-[1200px]:contents";
+const PLACE = {
+  today: "min-[1200px]:col-start-1 min-[1200px]:row-start-1",
+  streak: "min-[1200px]:col-start-2 min-[1200px]:row-start-1",
+  goal: "min-[1200px]:col-start-3 min-[1200px]:row-start-1",
+  calendar: "min-[1200px]:col-start-1 min-[1200px]:row-start-2",
+} as const;
 
 /**
  * The club page's progress cards (Look D club.dc.html): today's card, this
@@ -48,6 +63,7 @@ export function ClubToday({
   onEditCheckIn,
   openToday,
   backdate,
+  desktopGrid = false,
 }: ClubTodayProps) {
   const progress = useClubProgress(clubId);
   const presence = useClubPresence(clubId);
@@ -56,7 +72,11 @@ export function ClubToday({
   );
   if (progress.isPending) {
     return (
-      <div aria-busy="true" aria-label="กำลังโหลดสถานะวันนี้" className={GRID}>
+      <div
+        aria-busy="true"
+        aria-label="กำลังโหลดสถานะวันนี้"
+        className={cn(GRID, desktopGrid && PAGE_GRID)}
+      >
         <Skeleton className="h-[300px] rounded-card" />
         <Skeleton className="h-[300px] rounded-card" />
       </div>
@@ -64,7 +84,13 @@ export function ClubToday({
   }
   if (progress.isError) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-card bg-card p-6">
+      <div
+        role="alert"
+        className={cn(
+          "flex flex-col items-start gap-3 rounded-card bg-card p-6",
+          desktopGrid && "min-[1200px]:col-span-3",
+        )}
+      >
         <p className="m-0">โหลดสถานะวันนี้ไม่สำเร็จ: {toApiError(progress.error).message}</p>
         <Button
           intent="secondary"
@@ -79,14 +105,23 @@ export function ClubToday({
   }
   const me = progress.data.members.find((m) => m.member.isMe);
   return (
-    <div className={GRID}>
-      <TodayCard clubId={clubId} emoji={emoji} progress={progress.data} presence={presence} />
+    <div className={cn(GRID, desktopGrid && PAGE_GRID)}>
+      <TodayCard
+        clubId={clubId}
+        emoji={emoji}
+        progress={progress.data}
+        presence={presence}
+        fill={desktopGrid}
+        className={desktopGrid ? PLACE.today : undefined}
+      />
       <GoalBox
         progress={progress.data}
         presence={presence}
         onOpenMember={(member, p) => {
           setFriend({ member, progress: p });
         }}
+        fill={desktopGrid}
+        className={desktopGrid ? PLACE.goal : undefined}
       />
       {me ? (
         <MyCalendarCard
@@ -97,9 +132,10 @@ export function ClubToday({
           onEditCheckIn={onEditCheckIn}
           openToday={openToday}
           backdate={backdate}
+          className={desktopGrid ? PLACE.calendar : undefined}
         />
       ) : null}
-      <StreakCard progress={progress.data} />
+      <StreakCard progress={progress.data} className={desktopGrid ? PLACE.streak : undefined} />
       {friend ? (
         <FriendCalendarDialog
           clubId={clubId}

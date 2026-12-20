@@ -21,14 +21,35 @@ export interface TodayCardProps {
   progress: ClubProgress;
   /** Who is online (task 042); without it, or before the first snapshot, no dots or count. */
   presence?: ClubPresence;
+  /**
+   * In the page's grid from 1200px (Layout D, [C #65]): the card takes its
+   * row's fixed height, "ทำแล้ว" scrolls inside and "ยังไม่ทำ" stays at the
+   * bottom as one row of avatars and "+N". Below 1200px nothing changes.
+   */
+  fill?: boolean;
+  className?: string;
 }
+
+/**
+ * How many avatars fit the one-row "ยังไม่ทำ" strip from 1200px: the card is
+ * about 272px wide at 1200px, room for five 32px circles. With more, four
+ * show and the fifth place says "+N".
+ */
+export const NOT_DONE_ROW = 5;
 
 /**
  * "☀️ วันนี้ของ Club" (US-7.1 AC1, Look D club.dc.html): who checked in today,
  * with the time and a photo thumbnail (US-6.1 AC1.7), and who hasn't yet,
  * a green dot on whoever is online and "ออนไลน์ X คน" (US-11.1 AC2).
  */
-export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps) {
+export function TodayCard({
+  clubId,
+  emoji,
+  progress,
+  presence,
+  fill = false,
+  className,
+}: TodayCardProps) {
   const [photo, setPhoto] = useState<CheckIn | null>(null);
   const done = progress.checkedIn.length;
   const total = progress.memberCount;
@@ -43,10 +64,17 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
         ...progress.notCheckedIn.map((m) => m.id),
       ])
     : null;
+  // From 1200px, past the row's room: four avatars, then "+N" for the rest.
+  const notDone = progress.notCheckedIn.length;
+  const shown = fill && notDone > NOT_DONE_ROW ? NOT_DONE_ROW - 1 : notDone;
   return (
     <section
       aria-labelledby="today-card-title"
-      className="flex min-h-[300px] flex-col gap-2.5 rounded-card bg-sun p-[22px]"
+      className={cn(
+        "flex min-h-[300px] flex-col gap-2.5 rounded-card bg-sun p-[22px]",
+        fill && "min-[1200px]:h-full min-[1200px]:min-h-0 min-[1200px]:overflow-hidden",
+        className,
+      )}
     >
       <h2 id="today-card-title" className="m-0 text-[15px] font-bold">
         ☀️ วันนี้ของ Club
@@ -55,7 +83,11 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
         <div className="flex flex-col gap-0.5">
           <span
             data-testid="today-checked-in-count"
-            className="text-[60px] leading-none font-extrabold tracking-tight"
+            className={cn(
+              "text-[60px] leading-none font-extrabold tracking-tight",
+              // The row's height is fixed: "17/30 คน" stays on one line in the narrow card.
+              fill && "min-[1200px]:text-[44px] min-[1200px]:whitespace-nowrap",
+            )}
           >
             <Bump value={done}>{done}</Bump>/{total}{" "}
             <span className="text-[22px] font-bold">คน</span>
@@ -63,7 +95,10 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
           <span className="text-sm text-warn-ink">ทำแล้ววันนี้</span>
         </div>
         {emoji ? (
-          <span aria-hidden="true" className="text-[56px] leading-none">
+          <span
+            aria-hidden="true"
+            className={cn("text-[56px] leading-none", fill && "min-[1200px]:text-[44px]")}
+          >
             {emoji}
           </span>
         ) : null}
@@ -74,8 +109,18 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
           style={{ width: `${String(progressPercent(done, total))}%` }}
         />
       </div>
-      <div className="flex flex-col gap-3 rounded-input bg-card/60 p-3">
-        <div className="flex flex-col gap-1.5">
+      <div
+        className={cn(
+          "flex flex-col gap-3 rounded-input bg-card/60 p-3",
+          fill && "min-[1200px]:min-h-0 min-[1200px]:flex-1",
+        )}
+      >
+        <div
+          className={cn(
+            "flex flex-col gap-1.5",
+            fill && "min-[1200px]:min-h-0 min-[1200px]:flex-1",
+          )}
+        >
           <h3 className="m-0 text-xs font-bold text-warn-ink">ทำแล้ว</h3>
           {done === 0 ? (
             <p className="m-0 text-sm text-warn-ink">ยังไม่มีใครทำวันนี้ เป็นคนแรกเลย!</p>
@@ -85,7 +130,10 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
               // Focusable so keyboard users can scroll it (Safari doesn't focus scroll boxes).
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
               tabIndex={0}
-              className="m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1"
+              className={cn(
+                "m-0 flex max-h-48 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1",
+                fill && "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1",
+              )}
             >
               {progress.checkedIn.map(({ member, checkIn, overGoal }) => (
                 <li
@@ -133,7 +181,7 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
             </ul>
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex shrink-0 flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="m-0 text-xs font-bold text-warn-ink">ยังไม่ทำ</h3>
             {online === null ? null : (
@@ -145,9 +193,18 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
           {progress.notCheckedIn.length === 0 ? (
             <p className="m-0 text-sm text-warn-ink">ทุกคนทำแล้ว 🎉</p>
           ) : (
-            <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
-              {progress.notCheckedIn.map((member) => (
-                <li key={member.id} className="opacity-75">
+            <ul
+              aria-label="รายชื่อคนที่ยังไม่ทำวันนี้"
+              className={cn(
+                "m-0 flex list-none flex-wrap gap-1 p-0",
+                fill && "min-[1200px]:flex-nowrap",
+              )}
+            >
+              {progress.notCheckedIn.map((member, i) => (
+                <li
+                  key={member.id}
+                  className={cn("opacity-75", i >= shown && "min-[1200px]:hidden")}
+                >
                   <Avatar
                     name={member.displayName}
                     src={member.avatarUrl}
@@ -157,6 +214,17 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
                   />
                 </li>
               ))}
+              {shown < notDone ? (
+                <li className="hidden min-[1200px]:flex">
+                  <span
+                    role="img"
+                    aria-label={`และอีก ${String(notDone - shown)} คน`}
+                    className="flex size-8 items-center justify-center rounded-full bg-card text-xs font-extrabold text-warn-ink"
+                  >
+                    +{notDone - shown}
+                  </span>
+                </li>
+              ) : null}
             </ul>
           )}
         </div>

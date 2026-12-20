@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 61 | 0 | 1 |
+| Task | 61 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -48,7 +48,7 @@
 
 ## F7 · Progress Tracking — ✅ done
 
-- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md)
+- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md), [065](../../tasks/065-club-chat-popup-layout-d.md) review
 - ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md), [063](../../tasks/063-check-in-backdate-in-calendar.md)
 
 ## F8 · Reaction — ✅ done
@@ -64,11 +64,11 @@
 
 ## F10 · Group Chat (WebSocket) — ✅ done
 
-- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md)
+- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md), [065](../../tasks/065-club-chat-popup-layout-d.md) review
 
 ## F11 · Online Presence (WebSocket) — ✅ done
 
-- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md)
+- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md), [065](../../tasks/065-club-chat-popup-layout-d.md) review
 
 ## F12 · Admin Password Reset — ✅ done
 

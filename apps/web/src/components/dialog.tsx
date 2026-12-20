@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { inertOutside, trapTab } from "@/lib/modal";
 import { cn } from "@/lib/utils";
 
 export interface DialogProps {
@@ -18,9 +19,6 @@ export interface DialogProps {
 
 /** Open dialogs, oldest first: only the top one answers Escape, so a popup over another closes alone. */
 const openDialogs: symbol[] = [];
-
-const FOCUSABLE =
-  'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal shell: a bottom sheet on mobile, centred on wider screens. Escape and
@@ -54,51 +52,21 @@ export function Dialog({
     first?.focus();
     const me = Symbol("dialog");
     openDialogs.push(me);
-    // Everything else in the body goes inert (no focus, no clicks, hidden from screen readers),
-    // except this dialog and the toast region, which has to stay readable above it (task 055).
-    const inerted: Element[] = [];
-    for (const el of Array.from(document.body.children)) {
-      if (
-        el === backdropRef.current ||
-        el.hasAttribute("data-toast-region") ||
-        el.hasAttribute("inert")
-      )
-        continue;
-      el.setAttribute("inert", "");
-      inerted.push(el);
-    }
+    // Everything else in the body goes inert, except this dialog and the toast region (task 055).
+    const undoInert = inertOutside(backdropRef.current);
     const onKey = (e: KeyboardEvent) => {
       if (openDialogs.at(-1) !== me) return;
       if (e.key === "Escape") {
         if (!busyRef.current) onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab" || !panelRef.current) return;
       // Tab and Shift+Tab cycle inside the panel.
-      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (items.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const first = items.at(0);
-      const last = items.at(-1);
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!panelRef.current.contains(active)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (panelRef.current) trapTab(e, panelRef.current);
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      for (const el of inerted) el.removeAttribute("inert");
+      undoInert();
       openDialogs.splice(openDialogs.indexOf(me), 1);
       previous?.focus();
     };

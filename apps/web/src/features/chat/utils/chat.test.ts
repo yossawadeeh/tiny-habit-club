@@ -5,6 +5,7 @@ import { chatTime } from "./chat-time";
 import { presenceText } from "./presence";
 import { typingText } from "./typing";
 import { addMessage, allMessages, newestSeq } from "./messages";
+import { countNewFromOthers, unreadBadge } from "./unread";
 
 const m = (seq: number): ChatMessage => ({
   seq,
@@ -81,5 +82,29 @@ describe("presenceText (US-11.1, Look D club.dc.html)", () => {
 
   it("names the first 3 and counts the rest", () => {
     expect(presenceText(["ก", "ข", "ค", "ง", "จ"])).toBe("ก, ข, ค และอีก 2 คน อยู่ในห้อง");
+  });
+});
+
+describe("unread badge on the chat button (US-10.1 AC12, C #65)", () => {
+  const from = (seq: number, sender: string): ChatMessage => ({
+    ...m(seq),
+    sender: { id: sender, displayName: sender, avatarUrl: null, hasLeft: false },
+  });
+
+  it("counts only messages from others after the last seq seen", () => {
+    const list = [from(1, "u2"), from(2, "me"), from(3, "u2"), from(4, "u3"), from(5, "me")];
+    expect(countNewFromOthers(list, 0, "me")).toBe(3);
+    expect(countNewFromOthers(list, 2, "me")).toBe(2);
+    expect(countNewFromOthers(list, 5, "me")).toBe(0);
+    // Older pages loading above never count.
+    expect(countNewFromOthers([from(1, "u2")], 3, "me")).toBe(0);
+  });
+
+  it("shows the count up to 9, then 9+", () => {
+    expect(unreadBadge(0)).toBeNull();
+    expect(unreadBadge(1)).toBe("1");
+    expect(unreadBadge(9)).toBe("9");
+    expect(unreadBadge(10)).toBe("9+");
+    expect(unreadBadge(250)).toBe("9+");
   });
 });

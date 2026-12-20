@@ -106,9 +106,23 @@ function Harness() {
   return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} />;
 }
 
-function RailHarness({ rail }: { rail: boolean }) {
+function PopupHarness({
+  onClose,
+  onNewFromOthers,
+}: {
+  onClose?: () => void;
+  onNewFromOthers?: (n: number) => void;
+}) {
   useClubSocket("c");
-  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} rail={rail} />;
+  return (
+    <ChatPanel
+      clubId="c"
+      inviteLink="https://x/join/t"
+      meId={ME}
+      onClose={onClose}
+      onNewFromOthers={onNewFromOthers}
+    />
+  );
 }
 
 function renderChat() {
@@ -175,19 +189,58 @@ describe("chat panel (task 040, US-10.1)", () => {
     expect(bodies).toEqual(["ดู https://example.com", "ไปวิ่งกัน", "ข้อความ 43", "ข้อความ 44"]);
   });
 
-  it("fills the height of the desktop rail when asked, and stays as it was otherwise (C #57)", async () => {
+  it("fills its popup: the header stays, the messages scroll, and ✕ closes it (US-10.1 AC12, C #65)", async () => {
     fakeApi({ "": { items: [msg(41)], nextBefore: null } });
-    const { rerender } = renderWithProviders(<RailHarness rail={false} />);
+    const onClose = vi.fn();
+    renderWithProviders(<PopupHarness onClose={onClose} />);
     socket().open();
     await screen.findByText("ข้อความ 41");
     const section = screen.getByRole("heading", { name: "💬 Chat" }).closest("section");
-    expect(section?.className).not.toContain("min-[1200px]:h-full");
-    expect(list().parentElement?.className).toContain("md:max-h-[420px]");
-    expect(list().parentElement?.className).not.toContain("min-[1200px]:max-h-none");
-    rerender(<RailHarness rail />);
-    expect(section?.className).toContain("min-[1200px]:h-full");
-    expect(list().parentElement?.className).toContain("min-[1200px]:max-h-none");
-    expect(list().parentElement?.className).toContain("min-[1200px]:flex-1");
+    expect(section?.className).toContain("h-full");
+    const scroller = list().parentElement;
+    expect(scroller?.className).toContain("overflow-y-auto");
+    expect(scroller?.className).toContain("flex-1");
+    expect(scroller?.className).toContain("min-h-0");
+    await userEvent.click(screen.getByRole("button", { name: "ปิดแชท" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no ✕ without onClose", async () => {
+    fakeApi({ "": { items: [], nextBefore: null } });
+    renderChat();
+    socket().open();
+    await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
+    expect(screen.queryByRole("button", { name: "ปิดแชท" })).toBeNull();
+  });
+
+  it("tells the launcher about new messages from others only, never the history, mine or older pages (C #65)", async () => {
+    fakeApi({
+      "": { items: [msg(41), msg(42)], nextBefore: "41" },
+      "41": { items: [msg(40)], nextBefore: null },
+    });
+    const onNew = vi.fn();
+    renderWithProviders(<PopupHarness onNewFromOthers={onNew} />);
+    socket().open();
+    await screen.findByText("ข้อความ 42");
+    expect(onNew).not.toHaveBeenCalled();
+    socket().say({ type: "chat.message", id: "43", payload: msg(43) });
+    expect(onNew).toHaveBeenLastCalledWith(1);
+    // Mine (from another tab) and the same one again: nothing.
+    socket().say({
+      type: "chat.message",
+      id: "44",
+      payload: msg(44, {
+        sender: { id: ME, displayName: "มายด์", avatarUrl: null, hasLeft: false },
+      }),
+    });
+    socket().say({ type: "chat.message", id: "43", payload: msg(43) });
+    expect(onNew).toHaveBeenCalledTimes(1);
+    // An older page on top is not news.
+    await userEvent.click(screen.getByRole("button", { name: "ดูข้อความก่อนหน้า" }));
+    await screen.findByText("ข้อความ 40");
+    expect(onNew).toHaveBeenCalledTimes(1);
+    socket().say({ type: "chat.message", id: "45", payload: msg(45) });
+    expect(onNew).toHaveBeenCalledTimes(2);
   });
 
   it("fades in only the messages that arrive live, not the history or older pages (PRD 7.1 M6)", async () => {

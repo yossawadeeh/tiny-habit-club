@@ -1,10 +1,12 @@
 import { Bump } from "@/components/bump";
+import { cn } from "@/lib/utils";
 import { periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import type { ClubProgress } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
 
 export interface StreakCardProps {
   progress: ClubProgress;
+  className?: string;
 }
 
 /**
@@ -12,7 +14,7 @@ export interface StreakCardProps {
  * longest streak, my count this period and the club's longest streak among
  * current members.
  */
-export function StreakCard({ progress }: StreakCardProps) {
+export function StreakCard({ progress, className }: StreakCardProps) {
   const mine = progress.members.find((m) => m.member.isMe)?.progress;
   if (!mine) return null;
   const unit = periodUnit(mine.streak.goalType);
@@ -20,7 +22,10 @@ export function StreakCard({ progress }: StreakCardProps) {
   return (
     <section
       aria-labelledby="streak-card-title"
-      className="flex flex-col gap-3 rounded-card bg-ink-strong p-[22px] text-white"
+      className={cn(
+        "flex flex-col gap-3 rounded-card bg-ink-strong p-[22px] text-white",
+        className,
+      )}
     >
       <h2 id="streak-card-title" className="m-0 text-[15px] font-bold">
         🔥 Streak

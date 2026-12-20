@@ -3,11 +3,11 @@ import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
-import { cn } from "@/lib/utils";
 import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
 import { useChatTyping } from "../hooks/use-chat-typing";
+import { countNewFromOthers } from "../utils/unread";
 import { ChatComposer } from "./chat-composer";
 import { MyMessage, OtherMessage, PendingMyMessage } from "./chat-message-item";
 import { RoomPresence } from "./room-presence";
@@ -21,12 +21,14 @@ export interface ChatPanelProps {
   meId?: string;
   /** The club's members, to name who is typing (task 041). */
   members?: readonly { id: string; displayName: string }[];
+  /** ✕ in the header: closes the popup it is in (US-10.1 AC12, [C #65]). */
+  onClose?: () => void;
   /**
-   * The desktop rail (Layout B, [C #57]): from 1200px up the panel fills the
-   * height its parent gives it and the messages scroll inside, instead of the
-   * fixed 420px box. Below that it is exactly as before.
+   * New messages from others arrived (live, or brought back by a resume or
+   * resync), never the history it opened with, mine or older pages: the
+   * launcher's red dot counts them while closed ([C #65]).
    */
-  rail?: boolean;
+  onNewFromOthers?: (count: number) => void;
 }
 
 /** Within this many pixels of the bottom counts as reading the newest. */
@@ -42,7 +44,14 @@ const NEAR_BOTTOM = 80;
  * "ต้นกำลังพิมพ์…" while others type, and my own typing goes out as I type
  * (task 041, AC10).
  */
-export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanelProps) {
+export function ChatPanel({
+  clubId,
+  inviteLink,
+  meId,
+  members,
+  onClose,
+  onNewFromOthers,
+}: ChatPanelProps) {
   const { history, messages, pending, status, send, retry } = useChatRoom(clubId, meId);
   const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
   const { data: today } = useServerToday();
@@ -61,6 +70,25 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
   const loadOlder = () => {
     void fetchNextPage({ cancelRefetch: false });
   };
+
+  // The newest seq already accounted for: what came after it from others is
+  // news for the launcher's dot. Starts once the history is in (not news).
+  const seen = useRef<number | null>(null);
+  const onNewRef = useRef(onNewFromOthers);
+  useEffect(() => {
+    onNewRef.current = onNewFromOthers;
+  }, [onNewFromOthers]);
+  useEffect(() => {
+    if (history.data === undefined) return;
+    const newest = messages.at(-1)?.seq ?? 0;
+    if (seen.current === null) {
+      seen.current = newest;
+      return;
+    }
+    const news = countNewFromOthers(messages, seen.current, meId);
+    seen.current = Math.max(seen.current, newest);
+    if (news > 0) onNewRef.current?.(news);
+  }, [history.data, messages, meId]);
 
   // Keep the view where it was: at the bottom when it was there (new
   // messages, my own), in place when older ones arrive on top.
@@ -197,23 +225,31 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
     );
   }
 
+  // The popup's room (Look D LayoutDOpen, [C #65]): the header and the
+  // composer stay, the messages scroll between them.
   return (
-    <section
-      aria-labelledby="chat-title"
-      className={cn(
-        "flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]",
-        rail && "min-[1200px]:h-full",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="chat-title" className="m-0 text-[15px] font-bold">
-          💬 Chat
-        </h2>
-        <RoomPresence clubId={clubId} members={members} />
-        {status === "reconnecting" ? (
-          <span role="status" className="text-xs text-muted">
-            กำลังเชื่อมต่อใหม่…
-          </span>
+    <section aria-labelledby="chat-title" className="flex h-full min-h-0 flex-col bg-card">
+      <div className="flex items-start justify-between gap-3 border-b border-line-soft px-[18px] py-3.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id="chat-title" className="m-0 text-[17px] font-extrabold">
+            💬 Chat
+          </h2>
+          <RoomPresence clubId={clubId} members={members} />
+          {status === "reconnecting" ? (
+            <span role="status" className="text-xs text-muted">
+              กำลังเชื่อมต่อใหม่…
+            </span>
+          ) : null}
+        </div>
+        {onClose ? (
+          <button
+            type="button"
+            aria-label="ปิดแชท"
+            onClick={onClose}
+            className="flex size-touch shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-card text-lg text-ink hover:bg-subtle"
+          >
+            ✕
+          </button>
         ) : null}
       </div>
       <div
@@ -222,22 +258,23 @@ export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanel
           const el = e.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
         }}
-        className={cn(
-          "flex max-h-[60vh] min-h-40 flex-col gap-3 overflow-y-auto pr-1 md:max-h-[420px]",
-          rail && "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1",
-        )}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-[18px] py-3"
       >
         {body}
       </div>
-      <TypingIndicator names={typing.map((id) => members?.find((m) => m.id === id)?.displayName)} />
-      <ChatComposer
-        onTyping={notifyTyping}
-        onSend={(text) => {
-          atBottom.current = true; // my own message: show it
-          stopTyping();
-          send(text);
-        }}
-      />
+      <div className="flex flex-col gap-2 border-t border-line-soft px-[18px] pt-2 pb-3.5">
+        <TypingIndicator
+          names={typing.map((id) => members?.find((m) => m.id === id)?.displayName)}
+        />
+        <ChatComposer
+          onTyping={notifyTyping}
+          onSend={(text) => {
+            atBottom.current = true; // my own message: show it
+            stopTyping();
+            send(text);
+          }}
+        />
+      </div>
     </section>
   );
 }

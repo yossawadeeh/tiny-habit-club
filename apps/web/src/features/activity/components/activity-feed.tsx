@@ -7,6 +7,7 @@ import { useToast } from "@/components/toast";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useNow } from "@/hooks/use-now";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { cn } from "@/lib/utils";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import { useActivityFeed, useActivityLiveUpdates } from "../api/use-activities";
@@ -24,6 +25,12 @@ export interface ActivityFeedProps {
   inviteLink: string;
   /** Who is looking, so my reaction shows at once under my name (US-8.1 AC3). */
   me?: { id: string; displayName: string };
+  /**
+   * In the page's grid from 1200px (Layout D, [C #65]): the card fills the
+   * cell it is given (as tall as my calendar beside it) and the list scrolls
+   * inside under the title. Below 1200px the list keeps its 560px box.
+   */
+  fill?: boolean;
 }
 
 const NOBODY = { id: "", displayName: "" };
@@ -34,7 +41,7 @@ const NOBODY = { id: "", displayName: "" };
  * with older ones loaded on scrolling (AC2), kept live from the club's stream (AC3). Shows a skeleton while
  * loading, an invitation in an empty club and the error with a retry (PRD 6.2).
  */
-export function ActivityFeed({ clubId, inviteLink, me = NOBODY }: ActivityFeedProps) {
+export function ActivityFeed({ clubId, inviteLink, me = NOBODY, fill = false }: ActivityFeedProps) {
   useActivityLiveUpdates(clubId);
   const feed = useActivityFeed(clubId);
   const now = useNow();
@@ -184,12 +191,23 @@ export function ActivityFeed({ clubId, inviteLink, me = NOBODY }: ActivityFeedPr
   return (
     <section
       aria-labelledby="activity-title"
-      className="flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+      className={cn(
+        "flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]",
+        fill && "min-[1200px]:h-full min-[1200px]:min-h-0",
+      )}
     >
       <h2 id="activity-title" className="m-0 text-[15px] font-bold">
         ⚡ Activity
       </h2>
-      <div className="flex flex-col gap-3 md:max-h-[560px] md:overflow-y-auto md:pr-1">{body}</div>
+      <div
+        className={cn(
+          "flex flex-col gap-3 md:max-h-[560px] md:overflow-y-auto md:pr-1",
+          fill &&
+            "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1 min-[1200px]:overflow-y-auto",
+        )}
+      >
+        {body}
+      </div>
       {photo ? (
         <PhotoViewer
           clubId={clubId}
