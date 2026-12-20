@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMAGE_TOO_LARGE_MESSAGE, isImageTooLarge } from "@/lib/image-upload";
 import { charCount } from "@/lib/text";
 
 /** Password length is counted in code points on the API (8–72, US-1.1 AC3). */
@@ -51,7 +52,6 @@ export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 export const profileSchema = z.object({ displayName: displayNameSchema });
 export type ProfileForm = z.infer<typeof profileSchema>;
 
-export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /**
@@ -60,6 +60,6 @@ const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
  */
 export function validateAvatarFile(file: File): string | null {
   if (!AVATAR_TYPES.includes(file.type)) return "รับเฉพาะไฟล์ JPG, PNG และ WebP";
-  if (file.size > AVATAR_MAX_BYTES) return "ไฟล์ต้องมีขนาดไม่เกิน 2 MB";
+  if (isImageTooLarge(file)) return IMAGE_TOO_LARGE_MESSAGE;
   return null;
 }

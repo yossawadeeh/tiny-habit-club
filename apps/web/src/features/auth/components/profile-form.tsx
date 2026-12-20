@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
+import { IMAGE_MAX_MB } from "@/lib/image-upload";
 import { useToast } from "@/components/toast";
 import { toApiError } from "@/service/api-error";
 import type { CurrentUser } from "../api/auth-api";
@@ -104,7 +105,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
               ⚠️ {fileError}
             </span>
           ) : (
-            <span className="text-note text-muted">JPG, PNG, WebP ไม่เกิน 2 MB</span>
+            <span className="text-note text-muted">JPG, PNG, WebP ไม่เกิน {IMAGE_MAX_MB} MB</span>
           )}
         </div>
       </div>

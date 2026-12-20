@@ -1,3 +1,4 @@
+import { IMAGE_UPLOAD_TIMEOUT_MS } from "@/lib/image-upload";
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/service/envelope";
 import type { CheckIn } from "@/types/check-in";
@@ -64,7 +65,7 @@ export async function uploadCheckInPhoto(
   form.append("file", file);
   // Phones on slow networks need longer than the default 10 seconds.
   const res = await api.post<ItemEnvelope<{ id: string }>>("/files", form, {
-    timeout: 60_000,
+    timeout: IMAGE_UPLOAD_TIMEOUT_MS,
     signal,
   });
   return res.data.data.item;

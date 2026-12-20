@@ -62,8 +62,10 @@ func Start(lc fx.Lifecycle, cfg *config.Config, e *engine.Engine, log *zap.Logge
 			go func() {
 				defer close(done)
 				err := e.Serve(ctx, engine.ServerConfig{
-					Addr:        fmt.Sprintf(":%d", cfg.HTTPPort),
-					ReadTimeout: 30 * time.Second, // photo uploads on slow mobile networks
+					Addr: fmt.Sprintf(":%d", cfg.HTTPPort),
+					// 10 MB photo uploads on slow mobile networks: 60 s keeps the same
+					// ~1.4 Mbps minimum speed as 5 MB in 30 s (task 071).
+					ReadTimeout: 60 * time.Second,
 					// Negative = no write timeout: SSE and WebSocket stay open (PRD 12).
 					WriteTimeout: -1,
 				})

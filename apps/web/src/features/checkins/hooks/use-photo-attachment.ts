@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { IMAGE_TOO_LARGE_MESSAGE, isImageTooLarge } from "@/lib/image-upload";
 import { toApiError } from "@/service/api-error";
 import { uploadCheckInPhoto } from "../api/checkins-api";
-
-/** Same limit as the server (US-6.1 AC1.2): checked here to save an upload. */
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 export type PhotoAttachment =
   | { status: "none" }
@@ -90,14 +88,15 @@ export function usePhotoAttachment() {
 
   const pick = useCallback(
     (file: File) => {
-      if (file.size > MAX_PHOTO_BYTES) {
+      // Same limit as the server (US-6.1 AC1.2): checked here to save an upload.
+      if (isImageTooLarge(file)) {
         nextAttempt();
         setPreview(null);
         setPhoto({
           status: "failed",
           file,
           preview: null,
-          message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB",
+          message: IMAGE_TOO_LARGE_MESSAGE,
           next: "pick",
         });
         return;

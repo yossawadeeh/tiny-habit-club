@@ -102,10 +102,39 @@ func TestProcessAvatarRejectsNonImagesWhateverTheName(t *testing.T) {
 	}
 }
 
-func TestProcessAvatarRejectsFilesOverTwoMegabytes(t *testing.T) {
-	big := append(encodePNG(t, 10, 10), make([]byte, MaxAvatarBytes)...)
-	if _, err := ProcessAvatar(big); !errors.Is(err, ErrImageTooLarge) {
-		t.Fatalf("got %v, want ErrImageTooLarge", err)
+func TestProcessAvatarRejectsFilesOverTenMegabytes(t *testing.T) {
+	// [C #71]: one limit for every image upload, 10 MB.
+	if MaxImageBytes != 10*1024*1024 {
+		t.Fatalf("MaxImageBytes = %d, want 10 MB", MaxImageBytes)
+	}
+	png := encodePNG(t, 10, 10)
+	over := append(append([]byte{}, png...), make([]byte, MaxImageBytes-len(png)+1)...)
+	if _, err := ProcessAvatar(over); !errors.Is(err, ErrImageTooLarge) {
+		t.Fatalf("10 MB + 1: got %v, want ErrImageTooLarge", err)
+	}
+	// An old-limit-sized (2 MB, and 5 MB) real image is fine now.
+	for _, size := range []int{2 << 20, 5 << 20} {
+		ok := append(append([]byte{}, png...), make([]byte, size-len(png)+1)...)
+		if _, err := ProcessAvatar(ok); err != nil {
+			t.Fatalf("%d bytes: %v, want accepted", len(ok), err)
+		}
+	}
+}
+
+func TestProcessAvatarOfExactly10MBIsAccepted(t *testing.T) {
+	jpg := encodeJPEG(t, 300, 300)
+	padded := append(jpg, make([]byte, MaxImageBytes-len(jpg))...) // decoders ignore bytes after EOI
+	if len(padded) != MaxImageBytes {
+		t.Fatalf("test image is %d bytes", len(padded))
+	}
+	if _, err := ProcessAvatar(padded); err != nil {
+		t.Fatalf("a real 10 MB image: %v", err)
+	}
+}
+
+func TestImageTooLargeMessageNamesTheLimit(t *testing.T) {
+	if ImageTooLargeMessage != "ไฟล์ต้องมีขนาดไม่เกิน 10 MB" {
+		t.Fatalf("ImageTooLargeMessage = %q", ImageTooLargeMessage)
 	}
 }
 

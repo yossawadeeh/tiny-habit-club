@@ -112,13 +112,23 @@ describe("adding a photo", () => {
     expect(submit.hasAttribute("disabled")).toBe(true);
   });
 
-  it("rejects a file over 5 MB without uploading it", async () => {
+  it("accepts a photo of exactly 10 MB and uploads it", async () => {
     const { dialog, user } = await openSheet();
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
+    vi.mocked(checkInsApi.uploadCheckInPhoto).mockResolvedValue({ id: "f-max" });
+    const max = new File([new Uint8Array(10 * 1024 * 1024)], "max.jpg", { type: "image/jpeg" });
+
+    await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), max);
+
+    expect(checkInsApi.uploadCheckInPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a file over 10 MB without uploading it", async () => {
+    const { dialog, user } = await openSheet();
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
 
     await user.upload(within(dialog).getByLabelText("เพิ่มรูป"), big);
 
-    expect(within(dialog).getByRole("alert").textContent).toContain("ไฟล์ต้องมีขนาดไม่เกิน 5 MB");
+    expect(within(dialog).getByRole("alert").textContent).toContain("ไฟล์ต้องมีขนาดไม่เกิน 10 MB");
     expect(checkInsApi.uploadCheckInPhoto).not.toHaveBeenCalled();
   });
 });

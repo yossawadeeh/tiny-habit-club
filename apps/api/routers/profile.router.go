@@ -12,7 +12,7 @@ import (
 
 // avatarUpload documents the multipart upload.
 type avatarUpload struct {
-	File string `formData:"file" format:"binary" required:"true" description:"JPG/PNG/WebP up to 2 MB"`
+	File string `formData:"file" format:"binary" required:"true" description:"JPG/PNG/WebP up to 10 MB"`
 }
 
 // RegisterProfileRoutes mounts /api/profile (signed-in only).

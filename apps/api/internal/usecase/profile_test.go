@@ -13,6 +13,7 @@ import (
 
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
+	apperror "tiny-habit-club/api/shared/error"
 	"tiny-habit-club/api/shared/utils"
 )
 
@@ -86,9 +87,12 @@ func TestSetAvatarRejectsBadFiles(t *testing.T) {
 	e := newProfileEnv(t)
 	_, err := e.uc.SetAvatar(context.Background(), e.user.ID, []byte("not an image"))
 	wantCode(t, err, "AVATAR_TYPE")
-	big := append(pngBytes(t, 10, 10), make([]byte, 2<<20)...)
+	big := append(pngBytes(t, 10, 10), make([]byte, utils.MaxImageBytes)...)
 	_, err = e.uc.SetAvatar(context.Background(), e.user.ID, big)
 	wantCode(t, err, "AVATAR_TOO_LARGE")
+	if ae, _ := apperror.As(err); ae.Message != "ไฟล์ต้องมีขนาดไม่เกิน 10 MB" {
+		t.Fatalf("message = %q, want the 10 MB message ([C #71])", ae.Message)
+	}
 	if len(e.storage.keys()) != 0 {
 		t.Fatal("rejected files must not be stored")
 	}

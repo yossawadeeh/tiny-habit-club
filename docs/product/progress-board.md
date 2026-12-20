@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 67 | 0 | 1 |
+| Task | 67 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -18,7 +18,7 @@
 
 ## F2 · Profile — ✅ done
 
-- ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](../../tasks/007-profile-name-avatar.md)
+- ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](../../tasks/007-profile-name-avatar.md), [071](../../tasks/071-upload-limit-10mb.md) review
 
 ## F3 · Club (= Habit) — ✅ done
 
@@ -41,7 +41,7 @@
 
 ## F6 · Check-in — ✅ done
 
-- ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md), [066](../../tasks/066-checkin-today-in-calendar.md)
+- ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md), [066](../../tasks/066-checkin-today-in-calendar.md), [071](../../tasks/071-upload-limit-10mb.md) review
 - ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md), [063](../../tasks/063-check-in-backdate-in-calendar.md)
 - ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](../../tasks/012-checkin-today.md), [014](../../tasks/014-checkin-backdate.md), [016](../../tasks/016-progress-history-calendar.md), [032](../../tasks/032-storage-orphan-cleanup.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ [052](../../tasks/052-checkin-recheck-membership-in-lock.md) Check-in ตรวจสมาชิกซ้ำใต้ล็อก Club (ไม่ให้ Check-in ลงหลังออกจาก Club) — done

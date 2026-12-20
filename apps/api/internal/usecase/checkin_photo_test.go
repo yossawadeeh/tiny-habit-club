@@ -13,6 +13,8 @@ import (
 	"tiny-habit-club/api/internal/repository"
 	"tiny-habit-club/api/internal/usecase"
 	"tiny-habit-club/api/models"
+	apperror "tiny-habit-club/api/shared/error"
+	"tiny-habit-club/api/shared/utils"
 )
 
 func (e *checkInEnv) upload(t *testing.T, userID uint) string {
@@ -62,8 +64,11 @@ func TestUploadRejectsBadFiles(t *testing.T) {
 	ctx := context.Background()
 	_, err := e.fileUC.Upload(ctx, 7, models.FilePurposeCheckIn, []byte("definitely not a jpeg"))
 	wantCode(t, err, "PHOTO_TYPE")
-	_, err = e.fileUC.Upload(ctx, 7, models.FilePurposeCheckIn, make([]byte, 5<<20+1))
+	_, err = e.fileUC.Upload(ctx, 7, models.FilePurposeCheckIn, make([]byte, utils.MaxImageBytes+1))
 	wantCode(t, err, "PHOTO_TOO_LARGE")
+	if ae, _ := apperror.As(err); ae.Message != "ไฟล์ต้องมีขนาดไม่เกิน 10 MB" {
+		t.Fatalf("message = %q, want the 10 MB message ([C #71])", ae.Message)
+	}
 	_, err = e.fileUC.Upload(ctx, 7, "avatar", pngBytes(t, 10, 10))
 	wantCode(t, err, "FILE_PURPOSE_INVALID")
 	if len(e.storage.keys()) != 0 || e.files.count() != 0 {
