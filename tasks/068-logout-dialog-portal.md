@@ -3,7 +3,7 @@ id: 068
 title: กล่องยืนยันออกจากระบบถูกเมนูซ้ายและเนื้อหาหน้าทับ
 feature: ui-polish
 kind: fix
-status: review
+status: done
 week: 6
 estimate: 0.2d
 risk: low
