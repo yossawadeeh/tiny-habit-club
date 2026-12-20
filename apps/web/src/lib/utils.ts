@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 // Same for our `--radius-*` tokens, so `rounded-card` and `rounded-full` replace each other (task 051).
 // And our `--animate-*` tokens, so two animations passed through cn() replace each other (task 047).
 // Plus the landing's (task 060: bloom, sway, twinkle, flicker, float, card, reveal, cta-ring, grow-x)
-// and the entrance of login, register and home (task 064: enter).
+// and the entrance of login, register and home (task 064: enter), the club emoji bob (task 070: bob).
 // And our `--text-note` / `--text-fine` sizes (14px on phones, PRD 7.2), so `text-note` is a font size
 // that `text-sm` replaces, and not mistaken for a text colour that would drop `text-muted` (task 045).
 const twMerge = extendTailwindMerge({
@@ -33,6 +33,7 @@ const twMerge = extendTailwindMerge({
         "twinkle",
         "flicker",
         "float",
+        "bob",
         "card",
         "reveal",
         "cta-ring",

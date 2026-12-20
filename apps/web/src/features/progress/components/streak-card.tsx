@@ -23,7 +23,9 @@ export function StreakCard({ progress, className }: StreakCardProps) {
     <section
       aria-labelledby="streak-card-title"
       className={cn(
-        "flex flex-col gap-3 rounded-card bg-ink-strong p-[22px] text-white",
+        // From 1200px the card is 340px tall ([C #72]): a 30-character name and a 3-digit
+        // streak wrap to 3 lines, so the gaps and the box below are 2-4px tighter there.
+        "flex flex-col gap-3 rounded-card bg-ink-strong p-[22px] text-white min-[1200px]:gap-2.5",
         className,
       )}
     >
@@ -47,7 +49,7 @@ export function StreakCard({ progress, className }: StreakCardProps) {
         </div>
       </div>
       {best ? (
-        <div className="mt-auto flex items-center gap-2.5 rounded-[18px] bg-sage px-3.5 py-3">
+        <div className="mt-auto flex items-center gap-2.5 rounded-[18px] bg-sage px-3.5 py-3 min-[1200px]:py-2.5">
           <span aria-hidden="true" className="text-[26px]">
             😎
           </span>
@@ -59,7 +61,7 @@ export function StreakCard({ progress, className }: StreakCardProps) {
           </div>
         </div>
       ) : (
-        <div className="mt-auto flex items-center gap-2.5 rounded-input bg-ink-raised px-3.5 py-3">
+        <div className="mt-auto flex items-center gap-2.5 rounded-input bg-ink-raised px-3.5 py-3 min-[1200px]:py-2.5">
           <span aria-hidden="true" className="text-2xl">
             🌱
           </span>

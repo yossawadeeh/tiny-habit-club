@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 67 | 1 | 1 |
+| Task | 70 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -18,7 +18,7 @@
 
 ## F2 · Profile — ✅ done
 
-- ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](../../tasks/007-profile-name-avatar.md), [071](../../tasks/071-upload-limit-10mb.md) review
+- ✅ **US-2.1** ในฐานะผู้ใช้ ฉันต้องการตั้ง Display Name และรูป Profile ให้เพื่อนจำฉันได้ — done · [007](../../tasks/007-profile-name-avatar.md), [071](../../tasks/071-upload-limit-10mb.md)
 
 ## F3 · Club (= Habit) — ✅ done
 
@@ -41,14 +41,14 @@
 
 ## F6 · Check-in — ✅ done
 
-- ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md), [066](../../tasks/066-checkin-today-in-calendar.md), [071](../../tasks/071-upload-limit-10mb.md) review
+- ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md), [066](../../tasks/066-checkin-today-in-calendar.md), [071](../../tasks/071-upload-limit-10mb.md)
 - ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md), [063](../../tasks/063-check-in-backdate-in-calendar.md)
 - ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](../../tasks/012-checkin-today.md), [014](../../tasks/014-checkin-backdate.md), [016](../../tasks/016-progress-history-calendar.md), [032](../../tasks/032-storage-orphan-cleanup.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ [052](../../tasks/052-checkin-recheck-membership-in-lock.md) Check-in ตรวจสมาชิกซ้ำใต้ล็อก Club (ไม่ให้ Check-in ลงหลังออกจาก Club) — done
 
 ## F7 · Progress Tracking — ✅ done
 
-- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md)
 - ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md), [063](../../tasks/063-check-in-backdate-in-calendar.md), [066](../../tasks/066-checkin-today-in-calendar.md)
 
 ## F8 · Reaction — ✅ done
@@ -64,11 +64,11 @@
 
 ## F10 · Group Chat (WebSocket) — ✅ done
 
-- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md)
 
 ## F11 · Online Presence (WebSocket) — ✅ done
 
-- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md)
 
 ## F12 · Admin Password Reset — ✅ done
 
@@ -92,6 +92,8 @@
 - ✅ [067](../../tasks/067-sidebar-sticky.md) เมนูซ้ายค้างอยู่ในหน้าจอตอนเลื่อนหน้า — done
 - ✅ [068](../../tasks/068-logout-dialog-portal.md) กล่องยืนยันออกจากระบบถูกเมนูซ้ายและเนื้อหาหน้าทับ — done
 - ✅ [069](../../tasks/069-app-shell-fixed.md) กรอบแอปตรึงติดหน้าต่าง เลื่อนเฉพาะเนื้อหา — done
+- ✅ [070](../../tasks/070-club-emoji-bob.md) Emoji ของ Club ในการ์ด "วันนี้ของ Club" ขยับขึ้นลงเบา ๆ — done
+- ✅ [072](../../tasks/072-club-row1-height-340.md) หน้า Club Desktop แถว 1 (วันนี้ | Streak | เป้า) เตี้ยลงเป็น 340px — done
 
 ## Infrastructure — 🟡 in progress
 

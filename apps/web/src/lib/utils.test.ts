@@ -100,3 +100,13 @@ describe("cn with the enter animation (task 064)", () => {
     );
   });
 });
+
+describe("cn with the club emoji bob (task 070)", () => {
+  it("treats it as one animation that a later one replaces", () => {
+    expect(cn("animate-bob", "animate-pop")).toBe("animate-pop");
+    expect(cn("animate-float", "animate-bob")).toBe("animate-bob");
+    expect(cn("animate-bob", "motion-reduce:animate-none")).toBe(
+      "animate-bob motion-reduce:animate-none",
+    );
+  });
+});

@@ -5,6 +5,7 @@ import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { onlineCount, useJustOnline, type ClubPresence } from "@/hooks/use-club-presence";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
+import { usePageVisible } from "@/hooks/use-page-visible";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { formatThaiTime } from "@/lib/thai-date";
@@ -55,6 +56,8 @@ export function TodayCard({
   const total = progress.memberCount;
   // M3 (PRD 7.1): whoever just moved to "ทำแล้ว" pops in, with or without a live event.
   const reduced = useReducedMotion();
+  // M16 ([C #70]): the club emoji bobs; a hidden tab pauses it (data-motion-paused reaches only descendants).
+  const visible = usePageVisible();
   const justOnline = useJustOnline(presence);
   const justDone = useFreshKeys(progress.checkedIn.map((c) => c.member.id));
   const isOnline = (id: string) => presence?.members.get(id)?.online === true;
@@ -97,9 +100,10 @@ export function TodayCard({
         {emoji ? (
           <span
             aria-hidden="true"
+            data-motion-paused={visible ? undefined : "true"}
             className={cn("text-[56px] leading-none", fill && "min-[1200px]:text-[44px]")}
           >
-            {emoji}
+            <span className={cn("block", !reduced && "animate-bob")}>{emoji}</span>
           </span>
         ) : null}
       </div>

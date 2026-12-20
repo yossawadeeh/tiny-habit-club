@@ -48,12 +48,12 @@ const PINNED =
 /**
  * Desktop Layout D (PRD 7.2, [C #65]): below 1200px the same `gap-5` stack the
  * page's `<main>` gives its children. From 1200px one 3-column grid: row 1 is
- * today | streak | goal at a fixed height (their lists scroll inside), row 2 my
+ * today | streak | goal at a fixed 340px ([C #72]; their lists scroll inside), row 2 my
  * calendar and Activity across columns 2-3. The วันนี้ panel is `contents`
  * there, so its cards are the grid's items.
  */
 const DESKTOP_GRID =
-  "flex flex-col gap-5 min-[1200px]:grid min-[1200px]:grid-cols-3 min-[1200px]:grid-rows-[440px_auto] min-[1200px]:gap-[18px]";
+  "flex flex-col gap-5 min-[1200px]:grid min-[1200px]:grid-cols-3 min-[1200px]:grid-rows-[340px_auto] min-[1200px]:gap-[18px]";
 const DESKTOP_TODAY = "min-[1200px]:contents";
 /**
  * Activity fills its cell without making the row taller: the calendar beside
