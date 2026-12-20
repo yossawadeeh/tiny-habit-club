@@ -563,7 +563,8 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(grid?.className).toMatch(/(^|\s)flex flex-col(\s|$)/);
     expect(grid?.className).toContain("min-[1200px]:grid");
     expect(grid?.className).toContain("min-[1200px]:grid-cols-3");
-    expect(grid?.className).toMatch(/min-\[1200px\]:grid-rows-\[\d+px_auto\]/);
+    // Row 1 is 340px tall ([C #72]); the calendar sets row 2.
+    expect(grid?.className).toContain("min-[1200px]:grid-rows-[340px_auto]");
     // The วันนี้ panel adds no box there: its cards are the grid's items.
     expect(today?.className).toContain("min-[1200px]:contents");
     // Activity spans columns 2-3 of the second row, beside my calendar, and fills it

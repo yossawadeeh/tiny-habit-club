@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 13 | 1 | 0 |
+| Feature | 12 | 2 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 68 | 0 | 1 |
+| Task | 68 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -48,7 +48,7 @@
 
 ## F7 · Progress Tracking — ✅ done
 
-- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md) review
 - ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md), [063](../../tasks/063-check-in-backdate-in-calendar.md), [066](../../tasks/066-checkin-today-in-calendar.md)
 
 ## F8 · Reaction — ✅ done
@@ -64,17 +64,17 @@
 
 ## F10 · Group Chat (WebSocket) — ✅ done
 
-- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-10.1** ในฐานะสมาชิก ฉันต้องการส่งข้อความหาเพื่อนใน Club — done · [039](../../tasks/039-group-chat-ws-connection.md), [040](../../tasks/040-group-chat-messages.md), [041](../../tasks/041-group-chat-typing.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md) review
 
 ## F11 · Online Presence (WebSocket) — ✅ done
 
-- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md), [065](../../tasks/065-club-chat-popup-layout-d.md)
+- ✅ **US-11.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าใครออนไลน์อยู่ตอนนี้ เพื่อชวนคุยได้ทันที — done · [042](../../tasks/042-online-presence.md), [056](../../tasks/056-chat-room-presence-header.md), [065](../../tasks/065-club-chat-popup-layout-d.md), [072](../../tasks/072-club-row1-height-340.md) review
 
 ## F12 · Admin Password Reset — ✅ done
 
 - ✅ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — done · [043](../../tasks/043-admin-password-reset.md)
 
-## UI Polish (UI States, Responsive, Motion, Landing) — ✅ done
+## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
 - ✅ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — done
@@ -93,6 +93,7 @@
 - ✅ [068](../../tasks/068-logout-dialog-portal.md) กล่องยืนยันออกจากระบบถูกเมนูซ้ายและเนื้อหาหน้าทับ — done
 - ✅ [069](../../tasks/069-app-shell-fixed.md) กรอบแอปตรึงติดหน้าต่าง เลื่อนเฉพาะเนื้อหา — done
 - ✅ [070](../../tasks/070-club-emoji-bob.md) Emoji ของ Club ในการ์ด "วันนี้ของ Club" ขยับขึ้นลงเบา ๆ — done
+- 🟡 [072](../../tasks/072-club-row1-height-340.md) หน้า Club Desktop แถว 1 (วันนี้ | Streak | เป้า) เตี้ยลงเป็น 340px — review
 
 ## Infrastructure — 🟡 in progress
 
