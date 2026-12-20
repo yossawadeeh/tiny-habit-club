@@ -43,6 +43,54 @@ describe("signed-in layout", () => {
   });
 });
 
+describe("sidebar stays in view while the page scrolls (task 067)", () => {
+  async function sidebar() {
+    renderWithProviders(<AppRoutes />, { path: "/home" });
+    const nav = await screen.findByRole("navigation", { name: "เมนูหลัก" });
+    return nav;
+  }
+
+  it("sticks to the window from md up, at the height of the window", async () => {
+    const nav = await sidebar();
+    const classes = nav.className.split(/\s+/);
+    expect(classes).toContain("md:sticky");
+    expect(classes.some((c) => c.startsWith("md:top-"))).toBe(true);
+    // as tall as the window leaves room for: never cut off by it, never taller than the frame
+    // on a short page (page padding + frame padding = 50px on each side)
+    expect(classes).toContain("md:top-[50px]");
+    expect(classes.some((c) => /^md:h-\[calc\(100dvh-\d+px\)\]$/.test(c))).toBe(true);
+    // its column is the (stretched) parent, so the sticky box has the whole page to travel in
+    expect(nav.parentElement?.className).toContain("md:block");
+  });
+
+  it("does not clip the account menu: the nav itself has no overflow", async () => {
+    const nav = await sidebar();
+    expect(nav.className).not.toMatch(/overflow/);
+  });
+
+  it("scrolls only the club list, so the create and account buttons never leave the sidebar", async () => {
+    const nav = await sidebar();
+    const label = within(nav).getByText("CLUB ของฉัน");
+    const section = label.closest("div");
+    const list = within(nav).getByTestId("sidebar-club-list");
+    if (!section) throw new Error("no club section");
+    expect(section.className).toMatch(/\bflex-1\b/);
+    expect(section.className).toMatch(/\bmin-h-0\b/);
+    expect(list.className).toMatch(/\boverflow-y-auto\b/);
+    expect(list.className).toMatch(/\bflex-1\b/);
+    expect(list.className).toMatch(/\bmin-h-0\b/);
+    expect(list.className).not.toMatch(/max-h-\[/);
+
+    const create = within(nav).getByRole("link", { name: /สร้าง Club ใหม่/ });
+    const account = within(nav).getByRole("button", { name: "เมนูบัญชี" });
+    const bottom = create.closest("div");
+    if (!bottom) throw new Error("no bottom block");
+    expect(bottom.contains(account)).toBe(true);
+    expect(bottom.contains(list)).toBe(false);
+    expect(bottom.className).toMatch(/\bshrink-0\b/);
+  });
+});
+
 describe("account bottom sheet (PRD 7.2)", () => {
   it("opens from the bottom bar's account button without leaving the page", async () => {
     const user = userEvent.setup();
