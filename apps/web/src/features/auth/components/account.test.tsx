@@ -85,6 +85,11 @@ describe("change password", () => {
     await user.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
   }
 
+  it("fills the width of the page instead of stopping at a narrow box", () => {
+    const { container } = renderWithProviders(<ChangePasswordForm />);
+    expect(container.querySelector("form")?.className).not.toMatch(/max-w-/);
+  });
+
   it("shows a toast and clears the form after a successful change", async () => {
     vi.mocked(authApi.changePassword).mockResolvedValue();
     renderWithProviders(<ChangePasswordForm />);

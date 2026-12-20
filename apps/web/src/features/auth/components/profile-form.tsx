@@ -41,7 +41,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
   const avatarBusy = upload.isPending || remove.isPending;
 
   return (
-    <section className="flex max-w-[560px] flex-col gap-5 rounded-card border-[1.5px] border-dashed border-line bg-card p-7">
+    <section className="flex flex-col gap-5 rounded-card border-[1.5px] border-dashed border-line bg-card p-7">
       <div className="flex flex-wrap items-center gap-4">
         <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
         <div className="flex flex-col gap-2">
