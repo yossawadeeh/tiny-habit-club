@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 58 | 1 | 1 |
+| Task | 59 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -42,14 +42,14 @@
 ## F6 · Check-in — ✅ done
 
 - ✅ **US-6.1** ในฐานะสมาชิก ฉันต้องการกด Check-in เมื่อทำ Habit วันนี้เสร็จ — done · [012](../../tasks/012-checkin-today.md), [013](../../tasks/013-checkin-photo.md), [035](../../tasks/035-check-in-over-goal-badge.md), [038](../../tasks/038-check-in-card-layout.md)
-- ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md), [063](../../tasks/063-check-in-backdate-in-calendar.md) review
+- ✅ **US-6.2** ในฐานะสมาชิก ฉันต้องการ Check-in ย้อนหลังเมื่อลืมกด — done · [014](../../tasks/014-checkin-backdate.md), [038](../../tasks/038-check-in-card-layout.md), [063](../../tasks/063-check-in-backdate-in-calendar.md)
 - ✅ **US-6.3** ในฐานะสมาชิก ฉันต้องการยกเลิก Check-in ที่กดผิด — done · [012](../../tasks/012-checkin-today.md), [014](../../tasks/014-checkin-backdate.md), [016](../../tasks/016-progress-history-calendar.md), [032](../../tasks/032-storage-orphan-cleanup.md), [038](../../tasks/038-check-in-card-layout.md)
 - ✅ [052](../../tasks/052-checkin-recheck-membership-in-lock.md) Check-in ตรวจสมาชิกซ้ำใต้ล็อก Club (ไม่ให้ Check-in ลงหลังออกจาก Club) — done
 
 ## F7 · Progress Tracking — ✅ done
 
 - ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md)
-- ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md), [063](../../tasks/063-check-in-backdate-in-calendar.md) review
+- ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md), [063](../../tasks/063-check-in-backdate-in-calendar.md)
 
 ## F8 · Reaction — ✅ done
 
