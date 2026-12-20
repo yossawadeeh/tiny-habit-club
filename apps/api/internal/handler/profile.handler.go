@@ -40,7 +40,7 @@ func (h *ProfileHandler) UpdateName(c *engine.Context) {
 }
 
 func (h *ProfileHandler) UploadAvatar(c *engine.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, utils.MaxAvatarBytes+multipartOverhead)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, utils.MaxImageBytes+multipartOverhead)
 	fh, err := c.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -57,7 +57,7 @@ func (h *ProfileHandler) UploadAvatar(c *engine.Context) {
 		return
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, utils.MaxAvatarBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, utils.MaxImageBytes+1))
 	if err != nil {
 		response.Fail(c, errBadJSON)
 		return

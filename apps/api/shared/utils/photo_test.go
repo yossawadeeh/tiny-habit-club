@@ -72,9 +72,9 @@ func TestCheckInPhotoRejectsAFakeJPEG(t *testing.T) {
 	}
 }
 
-func TestCheckInPhotoOver5MBIsTooLarge(t *testing.T) {
-	if _, err := ProcessCheckInPhoto(make([]byte, MaxCheckInPhotoBytes+1)); !errors.Is(err, ErrImageTooLarge) {
-		t.Fatalf("5 MB + 1: err = %v, want ErrImageTooLarge", err)
+func TestCheckInPhotoOver10MBIsTooLarge(t *testing.T) {
+	if _, err := ProcessCheckInPhoto(make([]byte, MaxImageBytes+1)); !errors.Is(err, ErrImageTooLarge) {
+		t.Fatalf("10 MB + 1: err = %v, want ErrImageTooLarge", err)
 	}
 }
 
@@ -173,11 +173,29 @@ func TestImagesWithTooManyPixelsAreRejectedBeforeDecoding(t *testing.T) {
 	}
 }
 
-func TestCheckInPhotoOfExactly5MBIsAccepted(t *testing.T) {
+func TestCheckInPhotoOfExactly10MBIsAccepted(t *testing.T) {
 	jpg := encodeJPEG(t, 400, 300)
-	padded := append(jpg, make([]byte, MaxCheckInPhotoBytes-len(jpg))...) // decoders ignore bytes after EOI
+	padded := append(jpg, make([]byte, MaxImageBytes-len(jpg))...) // decoders ignore bytes after EOI
 	if _, err := ProcessCheckInPhoto(padded); err != nil {
-		t.Fatalf("a real 5 MB image: %v", err)
+		t.Fatalf("a real 10 MB image: %v", err)
+	}
+}
+
+// A file that fits the 10 MB limit can still be a decompression bomb, so the
+// pixel cap is checked from the header before any decoding (task 071).
+func TestHugeImageUnderTheByteLimitIsRejectedBeforeDecoding(t *testing.T) {
+	bomb := append(hugePNG(t, 20000, 20000), make([]byte, 9<<20)...) // 400 MP, ~9 MB on the wire
+	if len(bomb) > MaxImageBytes {
+		t.Fatalf("bomb is %d bytes, the point is that it fits the byte limit", len(bomb))
+	}
+	if _, err := ProcessCheckInPhoto(bomb); !errors.Is(err, ErrImageDimensions) {
+		t.Fatalf("check-in photo: err = %v, want ErrImageDimensions", err)
+	}
+	if _, err := ProcessAvatar(bomb); !errors.Is(err, ErrImageDimensions) {
+		t.Fatalf("avatar: err = %v, want ErrImageDimensions", err)
+	}
+	if n := len(processSlots); n != 0 {
+		t.Fatalf("%d processing slots taken: the bomb must be refused before one is used", n)
 	}
 }
 

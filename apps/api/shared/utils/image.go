@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -15,8 +16,17 @@ import (
 	_ "golang.org/x/image/webp" // register WebP decoder
 )
 
-// MaxAvatarBytes is the upload limit for profile pictures (F2 AC5).
-const MaxAvatarBytes = 2 << 20
+// MaxImageBytes is the one size limit of every image upload: profile pictures
+// (F2 AC5) and check-in photos (US-6.1 AC1.2), 10 MB since [C #71]. The
+// handlers' body limit, the checks below, the Thai message and the API docs
+// all come from it so they can't disagree.
+const MaxImageBytes = 10 << 20
+
+// MaxImageMB is MaxImageBytes in megabytes, for messages and docs.
+const MaxImageMB = MaxImageBytes >> 20
+
+// ImageTooLargeMessage is what the user reads when a file is over the limit.
+var ImageTooLargeMessage = fmt.Sprintf("ไฟล์ต้องมีขนาดไม่เกิน %d MB", MaxImageMB)
 
 // AvatarMaxSide is the largest width/height of a stored avatar (F2 AC6).
 const AvatarMaxSide = 256
@@ -71,11 +81,11 @@ func decodeImage(data []byte) (img image.Image, format string, release func(), e
 var allowedTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
 
 // ProcessAvatar validates and normalizes a profile picture:
-// JPG/PNG/WebP only (sniffed from content), ≤ 2 MB, center-cropped to a
+// JPG/PNG/WebP only (sniffed from content), ≤ 10 MB, center-cropped to a
 // square no bigger than 256×256, re-encoded as JPEG. Re-encoding from pixels
 // drops all metadata, including EXIF/GPS.
 func ProcessAvatar(data []byte) (ProcessedImage, error) {
-	if len(data) > MaxAvatarBytes {
+	if len(data) > MaxImageBytes {
 		return ProcessedImage{}, ErrImageTooLarge
 	}
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {
@@ -113,20 +123,17 @@ func centerSquare(b image.Rectangle) image.Rectangle {
 	return image.Rect(x0, y0, x0+side, y0+side)
 }
 
-// MaxCheckInPhotoBytes is the upload limit for a check-in photo (US-6.1 AC1.2).
-const MaxCheckInPhotoBytes = 5 << 20
-
 // CheckInPhotoMaxSide is the longest side of a stored check-in photo (US-6.1 AC1.2).
 const CheckInPhotoMaxSide = 1280
 
 // ProcessCheckInPhoto validates and normalizes a check-in photo (US-6.1
-// AC1.2, E15): JPG/PNG/WebP only (sniffed from content), ≤ 5 MB, turned
+// AC1.2, E15): JPG/PNG/WebP only (sniffed from content), ≤ 10 MB, turned
 // upright from the EXIF orientation, shrunk so the longest side is ≤ 1,280 px
 // (never enlarged), re-encoded as JPEG. Re-encoding from pixels drops all
 // metadata, including EXIF/GPS. HEIC is converted to JPEG by the browser
 // before upload (task 013 Notes).
 func ProcessCheckInPhoto(data []byte) (ProcessedImage, error) {
-	if len(data) > MaxCheckInPhotoBytes {
+	if len(data) > MaxImageBytes {
 		return ProcessedImage{}, ErrImageTooLarge
 	}
 	if len(data) == 0 || !allowedTypes[http.DetectContentType(data)] {

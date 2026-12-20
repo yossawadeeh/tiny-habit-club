@@ -18,7 +18,7 @@ import (
 var (
 	ErrFilePurposeInvalid = apperror.BadRequest("FILE_PURPOSE_INVALID", "ไม่รองรับไฟล์ประเภทนี้")
 	ErrPhotoType          = apperror.BadRequest("PHOTO_TYPE", "รับเฉพาะไฟล์ JPG, PNG และ WebP")
-	ErrPhotoTooLarge      = apperror.BadRequest("PHOTO_TOO_LARGE", "ไฟล์ต้องมีขนาดไม่เกิน 5 MB")
+	ErrPhotoTooLarge      = apperror.BadRequest("PHOTO_TOO_LARGE", utils.ImageTooLargeMessage)
 	ErrPhotoDimensions    = apperror.BadRequest("PHOTO_DIMENSIONS", "รูปละเอียดเกินไป (เกิน 25 ล้านพิกเซล) กรุณาย่อรูปก่อน")
 	ErrPhotoRateLimit     = apperror.TooManyRequests("PHOTO_RATE_LIMIT", "อัปโหลดรูปได้ไม่เกิน 30 ครั้งต่อวัน ลองใหม่พรุ่งนี้")
 )

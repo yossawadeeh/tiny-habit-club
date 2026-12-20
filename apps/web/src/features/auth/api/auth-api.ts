@@ -1,3 +1,4 @@
+import { IMAGE_UPLOAD_TIMEOUT_MS } from "@/lib/image-upload";
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/service/envelope";
 import type { ChangePasswordForm, LoginForm, RegisterForm } from "../utils/auth-schemas";
@@ -48,7 +49,7 @@ export async function uploadAvatar(file: File): Promise<CurrentUser> {
   const form = new FormData();
   form.append("file", file);
   const res = await api.put<ItemEnvelope<CurrentUser>>("/profile/avatar", form, {
-    timeout: 30_000,
+    timeout: IMAGE_UPLOAD_TIMEOUT_MS,
   });
   return res.data.data.item;
 }

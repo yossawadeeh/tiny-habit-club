@@ -20,7 +20,7 @@ type FileHandler struct{ uc usecase.FileUsecase }
 func NewFileHandler(uc usecase.FileUsecase) *FileHandler { return &FileHandler{uc: uc} }
 
 func (h *FileHandler) Upload(c *engine.Context) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, utils.MaxCheckInPhotoBytes+multipartOverhead)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, utils.MaxImageBytes+multipartOverhead)
 	fh, err := c.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -37,7 +37,7 @@ func (h *FileHandler) Upload(c *engine.Context) {
 		return
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, utils.MaxCheckInPhotoBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, utils.MaxImageBytes+1))
 	if err != nil {
 		response.Fail(c, errBadJSON)
 		return

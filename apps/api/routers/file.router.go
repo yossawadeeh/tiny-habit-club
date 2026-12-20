@@ -11,7 +11,7 @@ import (
 
 // fileUpload documents the multipart upload.
 type fileUpload struct {
-	File    string `formData:"file" format:"binary" required:"true" description:"JPG/PNG/WebP up to 5 MB"`
+	File    string `formData:"file" format:"binary" required:"true" description:"JPG/PNG/WebP up to 10 MB"`
 	Purpose string `formData:"purpose" required:"true" enum:"checkin" description:"What the file is for"`
 }
 

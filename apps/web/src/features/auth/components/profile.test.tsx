@@ -22,21 +22,27 @@ afterEach(() => {
 });
 
 describe("validateAvatarFile", () => {
-  it("accepts JPG, PNG and WebP up to 2 MB", () => {
-    expect(validateAvatarFile(file("a.jpg", "image/jpeg", 2 * 1024 * 1024))).toBeNull();
+  it("accepts JPG, PNG and WebP up to 10 MB", () => {
+    expect(validateAvatarFile(file("a.jpg", "image/jpeg", 10 * 1024 * 1024))).toBeNull();
+    expect(validateAvatarFile(file("a.jpg", "image/jpeg", 3 * 1024 * 1024))).toBeNull();
     expect(validateAvatarFile(file("a.png", "image/png", 10))).toBeNull();
     expect(validateAvatarFile(file("a.webp", "image/webp", 10))).toBeNull();
   });
 
-  it("rejects other types and files over 2 MB", () => {
+  it("rejects other types and files over 10 MB", () => {
     expect(validateAvatarFile(file("a.gif", "image/gif", 10))).toBe("รับเฉพาะไฟล์ JPG, PNG และ WebP");
-    expect(validateAvatarFile(file("a.jpg", "image/jpeg", 2 * 1024 * 1024 + 1))).toBe(
-      "ไฟล์ต้องมีขนาดไม่เกิน 2 MB",
+    expect(validateAvatarFile(file("a.jpg", "image/jpeg", 10 * 1024 * 1024 + 1))).toBe(
+      "ไฟล์ต้องมีขนาดไม่เกิน 10 MB",
     );
   });
 });
 
 describe("profile form", () => {
+  it("tells the 10 MB limit under the picture", () => {
+    renderWithProviders(<ProfileForm user={me} />);
+    expect(screen.getByText("JPG, PNG, WebP ไม่เกิน 10 MB")).toBeTruthy();
+  });
+
   it("fills the width of the page instead of stopping at a narrow box", () => {
     const { container } = renderWithProviders(<ProfileForm user={me} />);
     expect(container.querySelector("section")?.className).not.toMatch(/max-w-/);
@@ -80,10 +86,10 @@ describe("profile form", () => {
       .setup({ applyAccept: false })
       .upload(
         screen.getByLabelText("เลือกรูปโปรไฟล์"),
-        file("big.jpg", "image/jpeg", 3 * 1024 * 1024),
+        file("big.jpg", "image/jpeg", 10 * 1024 * 1024 + 1),
       );
 
-    expect(screen.getByRole("alert").textContent).toContain("ไฟล์ต้องมีขนาดไม่เกิน 2 MB");
+    expect(screen.getByRole("alert").textContent).toContain("ไฟล์ต้องมีขนาดไม่เกิน 10 MB");
     expect(authApi.uploadAvatar).not.toHaveBeenCalled();
   });
 
