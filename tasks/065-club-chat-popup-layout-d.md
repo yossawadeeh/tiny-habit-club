@@ -5,7 +5,7 @@ feature: group-chat
 kind: story
 covers: []
 touches: ["US-10.1", "US-7.1", "US-11.1"]
-status: review
+status: done
 week: 6
 estimate: 1d
 risk: medium
