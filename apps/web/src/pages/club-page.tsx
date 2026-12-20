@@ -44,6 +44,19 @@ const MEMBER_EVENTS = new Set(["member.left", "member.removed"]);
 const PINNED =
   "max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(57px+env(safe-area-inset-bottom))] max-md:z-30 max-md:bg-surface max-md:px-4 max-md:pt-3.5 max-md:pb-3.5 max-md:shadow-[0_-10px_24px_rgb(30_25_20/0.06)] max-md:*:w-full max-md:*:justify-center";
 
+/**
+ * Desktop Layout B (PRD 7.2, [C #57]): below 1200px the grid is the same
+ * `gap-5` stack the page's `<main>` gave its children, and the left column is
+ * `contents` (no box). From 1200px: the left column, then a 340px Chat rail.
+ */
+const DESKTOP_GRID =
+  "flex flex-col gap-5 min-[1200px]:grid min-[1200px]:grid-cols-[minmax(0,1fr)_340px] min-[1200px]:items-stretch";
+const DESKTOP_LEFT =
+  "contents min-[1200px]:flex min-[1200px]:min-w-0 min-[1200px]:flex-col min-[1200px]:gap-5";
+/** The rail stays in view while the left column scrolls, and is never taller than the screen. */
+const DESKTOP_RAIL =
+  "min-[1200px]:sticky min-[1200px]:top-3.5 min-[1200px]:h-[min(100%,calc(100dvh-28px))]";
+
 type ClubTab = "today" | "activity" | "chat";
 
 /** Phone tabs (PRD 6.1, mobile-club.dc.html). */
@@ -69,7 +82,7 @@ function ClubChat({
 }) {
   const { data } = useClubProgress(clubId);
   const members = useMemo(() => data?.members.map((m) => m.member), [data]);
-  return <ChatPanel clubId={clubId} inviteLink={inviteLink} meId={meId} members={members} />;
+  return <ChatPanel clubId={clubId} inviteLink={inviteLink} meId={meId} members={members} rail />;
 }
 
 /**
@@ -216,36 +229,52 @@ export function ClubPage() {
           <ReconnectBanner status={streamStatus} />
           <BackdateBar clubId={club.id} onChanged={refresh} />
           <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
-          <div
-            id="club-panel-today"
-            {...panelRole("club-panel-today")}
-            className={tab === "today" ? undefined : "hidden md:block"}
-          >
-            <ClubToday
-              clubId={club.id}
-              emoji={club.emoji}
-              onCancelCheckIn={cancel}
-              onEditCheckIn={setEditing}
-              openToday={openToday}
-            />
-          </div>
-          <div
-            id="club-panel-activity"
-            {...panelRole("club-panel-activity")}
-            className={tab === "activity" ? undefined : "hidden md:block"}
-          >
-            <ActivityFeed
-              clubId={club.id}
-              inviteLink={inviteUrl(club.inviteToken)}
-              me={user ? { id: user.id, displayName: user.displayName } : undefined}
-            />
-          </div>
-          <div
-            id="club-panel-chat"
-            {...panelRole("club-panel-chat")}
-            className={tab === "chat" ? undefined : "hidden md:block"}
-          >
-            <ClubChat clubId={club.id} inviteLink={inviteUrl(club.inviteToken)} meId={user?.id} />
+          {/*
+            Layout B ([C #57], PRD 7.2): from 1200px the cards and Activity are the
+            left column and Chat a 340px rail on the right. Below that this is the
+            same single stack as before (the column adds no box of its own), and on
+            a phone the panels are still the tabs.
+          */}
+          <div className={DESKTOP_GRID}>
+            <div className={DESKTOP_LEFT}>
+              <div
+                id="club-panel-today"
+                {...panelRole("club-panel-today")}
+                className={tab === "today" ? undefined : "hidden md:block"}
+              >
+                <ClubToday
+                  clubId={club.id}
+                  emoji={club.emoji}
+                  onCancelCheckIn={cancel}
+                  onEditCheckIn={setEditing}
+                  openToday={openToday}
+                />
+              </div>
+              <div
+                id="club-panel-activity"
+                {...panelRole("club-panel-activity")}
+                className={tab === "activity" ? undefined : "hidden md:block"}
+              >
+                <ActivityFeed
+                  clubId={club.id}
+                  inviteLink={inviteUrl(club.inviteToken)}
+                  me={user ? { id: user.id, displayName: user.displayName } : undefined}
+                />
+              </div>
+            </div>
+            <div
+              id="club-panel-chat"
+              {...panelRole("club-panel-chat")}
+              className={tab === "chat" ? undefined : "hidden md:block"}
+            >
+              <div className={DESKTOP_RAIL}>
+                <ClubChat
+                  clubId={club.id}
+                  inviteLink={inviteUrl(club.inviteToken)}
+                  meId={user?.id}
+                />
+              </div>
+            </div>
           </div>
           {/* Room for the pinned check-in button, so it never covers the last card. */}
           {tab === "chat" || club.myCheckIn !== null ? null : (

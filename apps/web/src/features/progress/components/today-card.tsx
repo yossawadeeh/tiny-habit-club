@@ -8,7 +8,7 @@ import { useFreshKeys } from "@/hooks/use-fresh-keys";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { formatThaiTime } from "@/lib/thai-date";
-import { progressPercent, thisPeriod } from "@/lib/progress";
+import { progressPercent } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { ClubProgress } from "../api/progress-api";
 import { memberName } from "../utils/member-name";
@@ -32,7 +32,6 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
   const [photo, setPhoto] = useState<CheckIn | null>(null);
   const done = progress.checkedIn.length;
   const total = progress.memberCount;
-  const period = thisPeriod(progress.goal.type);
   // M3 (PRD 7.1): whoever just moved to "ทำแล้ว" pops in, with or without a live event.
   const reduced = useReducedMotion();
   const justOnline = useJustOnline(presence);
@@ -162,10 +161,6 @@ export function TodayCard({ clubId, emoji, progress, presence }: TodayCardProps)
           )}
         </div>
       </div>
-      <span className="self-start rounded-full bg-card px-3 py-[5px] text-note font-bold">
-        🎯 ถึงเป้า{period} {progress.reachedCount}/{total} คน
-        {progress.goal.type === "daily" ? "" : ` · เหลือ ${String(progress.daysLeft)} วัน`}
-      </span>
       {photo ? (
         <PhotoViewer
           clubId={clubId}

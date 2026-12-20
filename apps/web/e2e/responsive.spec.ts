@@ -316,4 +316,105 @@ test.describe("responsive (PRD 7.2)", () => {
     expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
     await page.close();
   });
+
+  // Layout B (task 057, PRD 7.2, [C #57]): from 1200px the club page has the cards in pairs and
+  // Activity on the left and Chat as a 340px rail on the right; below it, one column as before.
+  const SECTIONS = {
+    today: "#today-card-title",
+    goal: "#goal-box-title",
+    calendar: "#my-calendar-title",
+    streak: "#streak-card-title",
+    activity: "#activity-title",
+    chat: "#chat-title",
+  } as const;
+
+  /** The bounding boxes of the club page's six cards, once the data is in. */
+  async function cardBoxes(page: Page) {
+    await page.goto(`/clubs/${club.id}`);
+    await expect(page.locator(SECTIONS.chat)).toBeVisible();
+    await expect(page.locator(SECTIONS.streak)).toBeVisible();
+    await expect(page.locator(SECTIONS.activity)).toBeVisible();
+    await settled(page);
+    const boxes = {} as Record<
+      keyof typeof SECTIONS,
+      { x: number; y: number; w: number; h: number }
+    >;
+    for (const [name, heading] of Object.entries(SECTIONS)) {
+      const box = await page.locator(`section:has(${heading})`).boundingBox();
+      if (!box) throw new Error(`no box for ${name}`);
+      boxes[name as keyof typeof SECTIONS] = { x: box.x, y: box.y, w: box.width, h: box.height };
+    }
+    return boxes;
+  }
+
+  for (const width of [1280, 1440]) {
+    test(`desktop (${String(width)} px): cards in pairs on the left, Chat is a rail on the right`, async () => {
+      const page = await owner.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      const b = await cardBoxes(page);
+      // Today | Goal share a row, then Calendar | Streak: no card is left alone.
+      expect(Math.abs(b.today.y - b.goal.y)).toBeLessThan(2);
+      expect(Math.abs(b.calendar.y - b.streak.y)).toBeLessThan(2);
+      expect(b.goal.x).toBeGreaterThan(b.today.x + b.today.w - 1);
+      expect(b.streak.x).toBeGreaterThan(b.calendar.x + b.calendar.w - 1);
+      expect(b.calendar.y).toBeGreaterThanOrEqual(b.today.y + b.today.h - 1);
+      // Activity under the cards, in the left column.
+      expect(b.activity.y).toBeGreaterThanOrEqual(b.calendar.y + b.calendar.h - 1);
+      expect(b.activity.x).toBeCloseTo(b.today.x, 0);
+      // Chat is a 340px rail to the right of all of them, starting at the top.
+      expect(b.chat.w).toBeCloseTo(340, 0);
+      for (const left of [b.today, b.goal, b.calendar, b.streak, b.activity]) {
+        expect(left.x + left.w).toBeLessThanOrEqual(b.chat.x + 1);
+      }
+      expect(Math.abs(b.chat.y - b.today.y)).toBeLessThan(2);
+      // It is as tall as the screen at most, and does not push the page sideways.
+      expect(b.chat.h).toBeLessThanOrEqual(900);
+      const m = await measure(page, MIN_TOUCH);
+      expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+      // The today card has no goal chip any more (the goal box has it).
+      await expect(page.locator("section:has(#today-card-title)").getByText(/ถึงเป้า/)).toHaveCount(
+        0,
+      );
+      await expect(page.locator(SECTIONS.goal)).toBeVisible();
+      await page.close();
+    });
+  }
+
+  test("desktop edge (1200 px): the rail starts, the left column is too narrow for pairs and stacks", async () => {
+    const page = await owner.newPage();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    const b = await cardBoxes(page);
+    // 1200px is the first desktop width: Chat is the 340px rail on the right ...
+    expect(b.chat.w).toBeCloseTo(340, 0);
+    expect(Math.abs(b.chat.y - b.today.y)).toBeLessThan(2);
+    // ... and the left column (about 494px) is under two 260px cards, so they stack, none cut off.
+    for (const left of [b.today, b.goal, b.calendar, b.streak, b.activity]) {
+      expect(left.x + left.w).toBeLessThanOrEqual(b.chat.x + 1);
+      expect(left.x).toBeCloseTo(b.today.x, 0);
+    }
+    expect(b.goal.y).toBeGreaterThanOrEqual(b.today.y + b.today.h - 1);
+    expect(b.calendar.y).toBeGreaterThanOrEqual(b.goal.y + b.goal.h - 1);
+    expect(b.streak.y).toBeGreaterThanOrEqual(b.calendar.y + b.calendar.h - 1);
+    const m = await measure(page, MIN_TOUCH);
+    expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+    await page.close();
+  });
+
+  for (const width of [1199, 1024, 768]) {
+    test(`below 1200px (${String(width)} px): Chat is not a rail, everything is in one stack`, async () => {
+      const page = await owner.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      const b = await cardBoxes(page);
+      // Chat sits under Activity at the same left edge, in a normal-width card.
+      expect(b.chat.y).toBeGreaterThanOrEqual(b.activity.y + b.activity.h - 1);
+      expect(b.chat.x).toBeCloseTo(b.activity.x, 0);
+      expect(b.chat.w).toBeCloseTo(b.activity.w, 0);
+      expect(b.chat.w).toBeGreaterThan(340);
+      // Activity is as wide as the cards together; the card pairs are as before.
+      expect(Math.abs(b.today.y - b.goal.y)).toBeLessThan(2);
+      const m = await measure(page, MIN_TOUCH);
+      expect(m.scrollWidth).toBeLessThanOrEqual(m.innerWidth);
+      await page.close();
+    });
+  }
 });

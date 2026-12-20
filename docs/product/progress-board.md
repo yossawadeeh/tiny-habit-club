@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 57 | 0 | 1 |
+| Task | 58 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -48,7 +48,7 @@
 
 ## F7 · Progress Tracking — ✅ done
 
-- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md)
+- ✅ **US-7.1** ในฐานะสมาชิก ฉันต้องการเห็นว่าวันนี้ใครทำแล้วบ้าง — done · [011](../../tasks/011-progress-period-engine.md), [015](../../tasks/015-club-today-and-home-progress.md), [057](../../tasks/057-club-page-desktop-layout.md)
 - ✅ **US-7.2** ในฐานะสมาชิก ฉันต้องการเห็น Streak และประวัติของตัวเองและเพื่อน — done · [011](../../tasks/011-progress-period-engine.md), [016](../../tasks/016-progress-history-calendar.md), [027](../../tasks/027-fix-review-findings-011-013.md), [034](../../tasks/034-progress-calendar-day-checkin.md), [037](../../tasks/037-progress-calendar-day-popup.md)
 
 ## F8 · Reaction — ✅ done
@@ -84,6 +84,7 @@
 - ✅ [047](../../tasks/047-ui-polish-motion-should.md) Animation M4–M7 (ถึงเป้า, Reaction, Chat/Presence, เมนู/Dialog/Toast) — done
 - ✅ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — done
 - ✅ [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — done
+- ✅ [057](../../tasks/057-club-page-desktop-layout.md) หน้า Club บน Desktop จัดแบบ Layout B (การ์ดเป็นคู่ + Chat เป็นแถบขวา) และตัดชิปเป้าในการ์ดวันนี้ — done
 - ✅ [059](../../tasks/059-home-single-club-width.md) หน้า Home: การ์ด Club ใบเดียวไม่ยืดเต็มความกว้าง — done
 - ✅ [061](../../tasks/061-account-forms-full-width.md) หน้าโปรไฟล์และเปลี่ยนรหัสผ่าน: ฟอร์มยืดเต็มความกว้าง — done
 
