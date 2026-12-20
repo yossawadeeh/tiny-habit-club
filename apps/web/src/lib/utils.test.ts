@@ -74,3 +74,19 @@ describe("cn with the custom animations (task 047)", () => {
     );
   });
 });
+
+describe("cn with the landing animations (task 060)", () => {
+  it("treats each as one animation that a later one replaces", () => {
+    expect(cn("animate-bloom", "animate-sway")).toBe("animate-sway");
+    expect(cn("animate-card", "animate-reveal")).toBe("animate-reveal");
+    expect(cn("animate-cta-ring", "animate-twinkle")).toBe("animate-twinkle");
+    expect(cn("animate-float", "animate-flicker")).toBe("animate-flicker");
+    expect(cn("animate-grow-x", "animate-spin")).toBe("animate-spin");
+  });
+
+  it("keeps a motion-reduce override apart", () => {
+    expect(cn("animate-bloom", "motion-reduce:animate-none")).toBe(
+      "animate-bloom motion-reduce:animate-none",
+    );
+  });
+});

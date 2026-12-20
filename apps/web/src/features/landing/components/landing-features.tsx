@@ -1,5 +1,7 @@
 import { type ReactNode } from "react";
+import { useReveal } from "@/hooks/use-reveal";
 import { cn } from "@/lib/utils";
+import { Decor } from "./decor";
 
 interface FeatureCardProps {
   icon: string;
@@ -7,19 +9,33 @@ interface FeatureCardProps {
   body: string;
   className: string;
   bodyClassName: string;
+  /** Place in the grid: the cards come in one after another (PRD 7.1 M10). */
+  index: number;
   /** Sample visual at the bottom of the card; decorative only. */
   extra?: ReactNode;
 }
 
-function FeatureCard({ icon, title, body, className, bodyClassName, extra }: FeatureCardProps) {
+function FeatureCard({
+  icon,
+  title,
+  body,
+  className,
+  bodyClassName,
+  index,
+  extra,
+}: FeatureCardProps) {
+  const reveal = useReveal<HTMLLIElement>(index * 90);
   return (
     <li
+      ref={reveal.ref}
+      style={reveal.style}
       className={cn(
-        "relative flex min-h-[260px] flex-col gap-2.5 overflow-hidden rounded-frame p-[26px]",
+        "hover-lift relative flex min-h-[260px] flex-col gap-2.5 overflow-hidden rounded-frame p-[26px]",
         className,
+        reveal.className,
       )}
     >
-      <span aria-hidden="true" className="text-[44px] leading-tight">
+      <span aria-hidden="true" className="hover-tilt origin-bottom-left text-[44px] leading-tight">
         {icon}
       </span>
       <h2 className="m-0 text-2xl leading-tight font-extrabold tracking-[-0.01em]">{title}</h2>
@@ -44,6 +60,7 @@ export function LandingFeatures() {
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-4 p-0">
       <FeatureCard
         icon="🎯"
+        index={0}
         title="ตั้งเป้าแบบชีวิตจริง"
         body="ทุกวัน, 3 ครั้งต่อสัปดาห์ หรือ 8 ครั้งต่อเดือน วันนี้ไม่ว่างก็ไปทำพรุ่งนี้ได้"
         className="bg-ink-strong text-white"
@@ -58,6 +75,7 @@ export function LandingFeatures() {
       />
       <FeatureCard
         icon="🔗"
+        index={1}
         title="ชวนเพื่อนด้วยลิงก์เดียว"
         body="ส่งลิงก์ทาง LINE เพื่อนกดแล้วเข้า Club ได้เลย สูงสุด 30 คน"
         className="border-[1.5px] border-dashed border-line bg-card"
@@ -81,21 +99,16 @@ export function LandingFeatures() {
       />
       <FeatureCard
         icon="📸"
+        index={2}
         title="Check-in พร้อมรูป"
         body="ถ่ายรูปหลังทำเสร็จ เพื่อนเห็นทันที กด 🔥 ให้กำลังใจกัน"
         className="bg-sage text-white"
         bodyClassName="text-white"
-        extra={
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3.5 bottom-1.5 text-[80px] leading-none"
-          >
-            🌅
-          </span>
-        }
+        extra={<Decor emoji="🌅" motion="float" className="right-3.5 bottom-1.5 text-[80px]" />}
       />
       <FeatureCard
         icon="💬"
+        index={3}
         title="คุยกันใน Club"
         body="แชตกลุ่มของ Club เห็นใครออนไลน์อยู่ ชวนกันทำได้ทันที"
         className="bg-peach"

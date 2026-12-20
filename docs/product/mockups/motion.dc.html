@@ -23,6 +23,12 @@ body{margin:0;background:#EDEDEB}
 .slidein{animation:slidein 1200ms ease-out}
 .ping{animation:ping 1200ms ease-out 2}
 .bar{transition:width 600ms cubic-bezier(.2,.8,.2,1),background-color 300ms ease-out}
+@keyframes drift{0%,100%{transform:translate(0,0)}33%{transform:translate(8px,-12px)}66%{transform:translate(-6px,-6px)}}
+@keyframes spin-slow{from{rotate:0deg}to{rotate:360deg}}
+@keyframes ring{from{transform:scale(1);opacity:.45}to{transform:scale(1.18,1.35);opacity:0}}
+.bloom{display:inline-block;animation:drift 14s ease-in-out infinite,spin-slow 36s linear infinite}
+.ring{animation:ring 2.4s ease-out infinite}
+@media (prefers-reduced-motion: reduce){.bloom,.ring{animation:none}}
 @media (prefers-reduced-motion: reduce){.pop,.rise,.bump,.slidein,.ping{animation:none}.rise{display:none}.bar{transition:none}}
 </style>
 </helmet>
@@ -86,6 +92,14 @@ body{margin:0;background:#EDEDEB}
     </section>
   </div>
   <span style="font-size: 12px; color: #6E6A64">ถ้าเครื่องเปิด "ลดการเคลื่อนไหว" ไว้ Animation จะถูกตัดออกทั้งหมด เหลือแค่การเปลี่ยนค่า (ตาม PRD 7.1) · [C #30] ในแอปจริง ปุ่มเปิดแผงแล้วกด “✓ Check-in” ในแผง และการยกเลิกใช้ปุ่ม “ยกเลิก” ที่ต้องยืนยันก่อน (กดปุ่มที่ทำแล้วซ้ำไม่ยกเลิก) · กด ↺ เล่นใหม่ เพื่อดูอีกครั้ง</span>
+  <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: #FAE7A5; border-radius: 22px; padding: 16px 20px">
+    <span class="bloom" style="font-size: 40px; line-height: 1">🌸</span>
+    <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
+      <b style="font-size: 17px">M8–M12 Landing (Task 060, [C #59])</b>
+      <span style="font-size: 14px; color: #6B4A12; line-height: 1.6">ไม่ได้ทำ Prototype เต็มในไฟล์นี้ ดูของจริงที่หน้า <code>/</code> · ดอกไม้ที่หมุนและลอยอยู่ข้างซ้ายคือจังหวะเดียวกับในหน้า Landing · การ์ดตัวอย่างลอยเข้าและลอยเบา ๆ, การ์ดฟีเจอร์เลื่อนขึ้นตอนเลื่อนถึง, ปุ่มส้มมีวงแหวนเต้น (ตัวอย่างขวา), แถบ/ตัวเลขในการ์ดนับขึ้น · เปิดลดการเคลื่อนไหวแล้วทุกอย่างอยู่นิ่งและโผล่ทันที</span>
+    </div>
+    <span style="position: relative; display: inline-flex"><span class="ring" style="position: absolute; inset: 0; border-radius: 999px; background: #D9701F; z-index: 0"></span><span style="position: relative; z-index: 1; font-size: 15px; font-weight: 800; color: #FFFFFF; background: #D9701F; border-radius: 999px; min-height: 48px; padding: 0 22px; display: inline-flex; align-items: center">🚀 เริ่มสร้าง Club</span></span>
+  </div>
 </div>
 </div>
 </x-dc>

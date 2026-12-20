@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 13 | 1 | 0 |
+| Feature | 12 | 2 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 56 | 0 | 1 |
+| Task | 56 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -74,7 +74,7 @@
 
 - ✅ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — done · [043](../../tasks/043-admin-password-reset.md)
 
-## UI Polish (UI States, Responsive, Motion, Landing) — ✅ done
+## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
 - ✅ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — done
@@ -85,6 +85,7 @@
 - ✅ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — done
 - ✅ [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — done
 - ✅ [059](../../tasks/059-home-single-club-width.md) หน้า Home: การ์ด Club ใบเดียวไม่ยืดเต็มความกว้าง — done
+- 🟡 [060](../../tasks/060-landing-animation.md) Animation หน้า Landing (ดอกไม้หมุน, การ์ดลอย, เลื่อนขึ้นตอนเลื่อนถึง, ปุ่มเต้น) — review
 
 ## Infrastructure — 🟡 in progress
 

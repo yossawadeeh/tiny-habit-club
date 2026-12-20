@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
-import { ctaPrimary, ctaSecondary } from "../utils/cta";
+import { ctaSecondary } from "../utils/cta";
 import { AppPreview } from "./app-preview";
+import { Decor } from "./decor";
+import { PrimaryCta } from "./primary-cta";
 
 /** Hero: headline + CTAs; the app preview wraps under the text on narrow screens (PRD 7.2). */
 export function LandingHero() {
@@ -9,18 +11,37 @@ export function LandingHero() {
       aria-labelledby="landing-title"
       className="relative flex flex-wrap items-center gap-10 overflow-hidden rounded-[30px] bg-sun px-6 py-10 md:min-h-[560px] md:px-12 md:py-14"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-10 -left-[30px] text-[180px] leading-none opacity-90"
-      >
-        🌻
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-[26px] left-[44%] hidden text-[40px] leading-none md:block"
-      >
-        ✨
-      </span>
+      {/* Flowers and leaves (PRD 7.1 M8): they turn and float slowly behind the content. */}
+      <Decor
+        emoji="🌻"
+        motion="bloom"
+        offset={4}
+        className="-bottom-14 -left-10 text-[180px] opacity-90"
+      />
+      <Decor
+        emoji="🌸"
+        motion="bloom"
+        offset={9}
+        reverse
+        className="top-4 right-4 text-[34px] md:top-9 md:right-12 md:text-[56px]"
+      />
+      <Decor
+        emoji="🌼"
+        motion="bloom"
+        offset={2}
+        className="top-[42%] -right-2 text-[40px] opacity-80 md:top-auto md:right-auto md:bottom-7 md:left-[46%] md:text-[46px] md:opacity-100"
+      />
+      <Decor
+        emoji="🍃"
+        motion="sway"
+        offset={1}
+        className="top-[30%] left-[45%] hidden text-[34px] md:block"
+      />
+      <Decor
+        emoji="✨"
+        motion="twinkle"
+        className="top-[26px] left-[44%] hidden text-[40px] md:block"
+      />
 
       <div className="relative flex min-w-0 flex-[1_1_460px] flex-col gap-6">
         <p className="m-0 self-start rounded-full bg-card px-4 py-2 text-sm font-extrabold">
@@ -43,9 +64,9 @@ export function LandingHero() {
           <span aria-hidden="true">😆</span>
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link to="/register" className={ctaPrimary}>
+          <PrimaryCta to="/register">
             <span aria-hidden="true">🚀</span> เริ่มสร้าง Club
-          </Link>
+          </PrimaryCta>
           <Link to="/login" className={ctaSecondary}>
             มีบัญชีแล้ว
           </Link>
