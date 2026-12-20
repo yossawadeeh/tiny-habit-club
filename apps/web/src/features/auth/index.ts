@@ -1,5 +1,6 @@
 export { LoginForm } from "./components/login-form";
 export { RegisterForm } from "./components/register-form";
+export { AuthSticker } from "./components/auth-sticker";
 export { RequireAuth } from "./components/require-auth";
 export { SET_NEW_PASSWORD_PATH, signedInPath } from "./utils/signed-in-path";
 export { useSession, useLogout, authKeys } from "./api/use-session";

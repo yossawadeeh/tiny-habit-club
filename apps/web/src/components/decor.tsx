@@ -26,8 +26,8 @@ export interface DecorProps {
 }
 
 /**
- * A decoration for the landing sections (PRD 7.1 M8): hidden from screen readers, never takes
- * a tap, and under reduced motion it stays where it is without any animation class.
+ * A decoration (landing M8, login/register M13, home M14: PRD 7.1): hidden from screen readers,
+ * never takes a tap, and under reduced motion it stays where it is without any animation class.
  */
 export function Decor({ emoji, motion, className, offset = 0, reverse = false }: DecorProps) {
   const reduced = useReducedMotion();

@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { useReveal } from "@/hooks/use-reveal";
 import { cn } from "@/lib/utils";
-import { Decor } from "./decor";
+import { Decor } from "@/components/decor";
 
 interface FeatureCardProps {
   icon: string;

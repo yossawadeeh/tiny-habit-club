@@ -1,7 +1,9 @@
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/button";
+import { useEnter } from "@/hooks/use-enter";
 import { useJustBecame } from "@/hooks/use-just-became";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { BADGES, periodUnit, progressPercent, thisPeriod } from "@/lib/progress";
 import { formatThaiTime } from "@/lib/thai-date";
 import { cn } from "@/lib/utils";
@@ -13,6 +15,8 @@ export interface ClubCardProps {
   club: Club;
   /** The check-in control, passed in by the page (features don't import each other). */
   action?: ReactNode;
+  /** Milliseconds before the card rises in (once, PRD 7.1 M14); leave out for no entrance. */
+  enterDelayMs?: number;
 }
 
 interface Status {
@@ -63,7 +67,9 @@ function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
  * Clubs still to check in today stand out in yellow, unless at risk or
  * already failed (white, as the mockup's at-risk card).
  */
-export function ClubCard({ club, action }: ClubCardProps) {
+export function ClubCard({ club, action, enterDelayMs }: ClubCardProps) {
+  const enter = useEnter(enterDelayMs, enterDelayMs !== undefined);
+  const reduced = useReducedMotion();
   const p = club.myProgress;
   // M4 (PRD 7.1): the 🎉 chip pops and the bar turns green when the goal is reached just now.
   const justReached = useJustBecame(p?.reached === true);
@@ -71,9 +77,12 @@ export function ClubCard({ club, action }: ClubCardProps) {
   const status = p ? statusOf(p, club.myCheckIn?.createdAt) : null;
   return (
     <section
+      style={enter.style}
       className={cn(
         "flex flex-col gap-[18px] rounded-card p-5",
         highlight ? "bg-sun" : "border-[1.5px] border-dashed border-line bg-card",
+        enterDelayMs !== undefined && "hover-lift",
+        enter.className,
       )}
     >
       <div className="flex items-center gap-3.5">
@@ -142,7 +151,13 @@ export function ClubCard({ club, action }: ClubCardProps) {
           <span
             className={cn("rounded-full px-2.5 py-[5px]", highlight ? "bg-sun-soft" : "bg-subtle")}
           >
-            🔥 Streak {p.streak.current} {periodUnit(p.streak.goalType)}
+            <span
+              aria-hidden="true"
+              className={cn("inline-block", !reduced && p.streak.current > 0 && "animate-flicker")}
+            >
+              🔥
+            </span>{" "}
+            Streak {p.streak.current} {periodUnit(p.streak.goalType)}
           </span>
         ) : null}
         {club.checkedInCount !== undefined ? (

@@ -90,3 +90,13 @@ describe("cn with the landing animations (task 060)", () => {
     );
   });
 });
+
+describe("cn with the enter animation (task 064)", () => {
+  it("treats it as one animation that a later one replaces", () => {
+    expect(cn("animate-enter", "animate-pop")).toBe("animate-pop");
+    expect(cn("animate-card", "animate-enter")).toBe("animate-enter");
+    expect(cn("animate-enter", "motion-reduce:animate-none")).toBe(
+      "animate-enter motion-reduce:animate-none",
+    );
+  });
+});
