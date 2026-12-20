@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
@@ -7,7 +7,8 @@ import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
 import { useChatTyping } from "../hooks/use-chat-typing";
-import { countNewFromOthers } from "../utils/unread";
+import { loadReadMarker, readMarkerKey, saveReadMarker } from "../utils/read-marker";
+import { countNewFromOthers, mayHaveOlderUnread } from "../utils/unread";
 import { ChatComposer } from "./chat-composer";
 import { MyMessage, OtherMessage, PendingMyMessage } from "./chat-message-item";
 import { RoomPresence } from "./room-presence";
@@ -30,11 +31,11 @@ export interface ChatPanelProps {
   /** ✕ in the header: closes the popup it is in (US-10.1 AC12, [C #65]). */
   onClose?: () => void;
   /**
-   * New messages from others arrived (live, or brought back by a resume or
-   * resync), never the history it opened with, mine or older pages: the
-   * launcher's red dot counts them while closed ([C #65]).
+   * Others' messages after my read marker, among what is loaded (the latest
+   * page and what came live), and whether more may be beyond the loaded page:
+   * the launcher's red dot while closed ([C #65]).
    */
-  onNewFromOthers?: (count: number) => void;
+  onUnreadChange?: (count: number, more: boolean) => void;
 }
 
 /** Within this many pixels of the bottom counts as reading the newest. */
@@ -57,7 +58,7 @@ export function ChatPanel({
   members,
   open,
   onClose,
-  onNewFromOthers,
+  onUnreadChange,
 }: ChatPanelProps) {
   const { history, messages, pending, status, send, retry } = useChatRoom(clubId, meId);
   const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
@@ -78,24 +79,54 @@ export function ChatPanel({
     void fetchNextPage({ cancelRefetch: false });
   };
 
-  // The newest seq already accounted for: what came after it from others is
-  // news for the launcher's dot. Starts once the history is in (not news).
-  const seen = useRef<number | null>(null);
-  const onNewRef = useRef(onNewFromOthers);
+  // My read marker on this device (US-10.1 AC12, [C #65]): the newest seq I
+  // have seen with the room open, kept per user and club across reloads and
+  // logins. Read again when who or which club changes.
+  const markerKey = meId ? readMarkerKey(meId, clubId) : null;
+  const [stored, setStored] = useState(() => ({
+    key: markerKey,
+    seq: meId ? loadReadMarker(meId, clubId) : null,
+  }));
+  if (stored.key !== markerKey) {
+    setStored({ key: markerKey, seq: meId ? loadReadMarker(meId, clubId) : null });
+  }
+  const marker = stored.seq;
+  const newest = messages.at(-1)?.seq ?? 0;
+  const loaded = history.data !== undefined;
+  // The first time on this device what is there counts as read; while open,
+  // everything shown is read. The marker only moves up.
   useEffect(() => {
-    onNewRef.current = onNewFromOthers;
-  }, [onNewFromOthers]);
+    if (!meId || !loaded) return;
+    if (marker !== null && (!open || newest <= marker)) return;
+    const next = saveReadMarker(meId, clubId, newest);
+    setStored({ key: readMarkerKey(meId, clubId), seq: next });
+  }, [meId, clubId, loaded, open, newest, marker]);
+  // Read in another tab of this browser: follow it.
   useEffect(() => {
-    if (history.data === undefined) return;
-    const newest = messages.at(-1)?.seq ?? 0;
-    if (seen.current === null) {
-      seen.current = newest;
-      return;
-    }
-    const news = countNewFromOthers(messages, seen.current, meId);
-    seen.current = Math.max(seen.current, newest);
-    if (news > 0) onNewRef.current?.(news);
-  }, [history.data, messages, meId]);
+    if (!meId) return;
+    const key = readMarkerKey(meId, clubId);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key) return;
+      const seq = loadReadMarker(meId, clubId);
+      if (seq !== null) setStored((s) => (s.key === key && (s.seq ?? -1) < seq ? { key, seq } : s));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [meId, clubId]);
+  // Derived from the messages themselves: a resync or a resume that brings a
+  // message again cannot count it twice.
+  const unread = marker === null || !loaded ? 0 : countNewFromOthers(messages, marker, meId);
+  const more =
+    unread > 0 && marker !== null && mayHaveOlderUnread(messages, marker, history.hasNextPage);
+  const onUnreadRef = useRef(onUnreadChange);
+  useEffect(() => {
+    onUnreadRef.current = onUnreadChange;
+  }, [onUnreadChange]);
+  useEffect(() => {
+    onUnreadRef.current?.(unread, more);
+  }, [unread, more]);
 
   // Keep the view where it was: at the bottom when it was there (new
   // messages, my own), in place when older ones arrive on top.
@@ -250,7 +281,7 @@ export function ChatPanel({
           <h2 id="chat-title" className="m-0 text-[17px] font-extrabold">
             💬 Chat
           </h2>
-          <RoomPresence clubId={clubId} members={members} />
+          <RoomPresence clubId={clubId} members={members} meId={meId} />
           {status === "reconnecting" ? (
             <span role="status" className="text-xs text-muted">
               กำลังเชื่อมต่อใหม่…

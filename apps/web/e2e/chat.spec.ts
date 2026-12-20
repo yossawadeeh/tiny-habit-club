@@ -1,5 +1,12 @@
 import { expect, test, type Page, type WebSocket, type WebSocketRoute } from "@playwright/test";
-import { ACCOUNTS, createClub, deleteE2EClubs, joinClub, signedInContext } from "./helpers";
+import {
+  ACCOUNTS,
+  createClub,
+  deleteE2EClubs,
+  joinClub,
+  signedInContext,
+  type Account,
+} from "./helpers";
 
 const messages = (page: Page) =>
   page.getByRole("list", { name: "ข้อความใน Chat" }).getByRole("listitem");
@@ -25,6 +32,28 @@ async function openChat(page: Page, clubId: string, { empty = true } = {}): Prom
   if (empty) await expect(page.getByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋")).toBeVisible();
   else await expect(messages(page).first()).toBeVisible();
   return open;
+}
+
+/** Logs out from the account menu, as a person would (the app clears its cache and tab drafts). */
+async function logOut(page: Page) {
+  await page.getByRole("button", { name: "เมนูบัญชี" }).click();
+  await page.getByRole("menuitem", { name: "🚪 ออกจากระบบ" }).click();
+  await page
+    .getByRole("dialog", { name: "ออกจากระบบไหม?" })
+    .getByRole("button", { name: "ออกจากระบบ" })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
+/** Logs in on the login page of the same browser, then opens the club (chat closed). */
+async function logInTo(page: Page, account: Account, clubId: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill(account.password);
+  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await page.goto(`/clubs/${clubId}`);
+  await expect(chatButton(page)).toHaveAttribute("aria-expanded", "false");
 }
 
 async function send(page: Page, text: string) {
@@ -111,15 +140,20 @@ test.describe("club chat (US-10.1)", () => {
   });
 
   // [C #65]: Chat is a popup from the 💬 button. Closed, the room keeps its
-  // socket: A stays online for B, B's message arrives, the button counts it,
-  // and opening shows it with the rest, the same as after a refresh.
-  test("with the popup closed: still online, a red dot counts the friend's message, opening shows it", async ({
+  // socket: A stays online for B, B's messages arrive and the button counts
+  // them. The count is kept on A's device across a reload and a logout/login
+  // (another member on the same browser has their own), and opening shows
+  // them, the same as after a refresh.
+  test("with the popup closed: still online, the red dot counts the friend's messages across reload and logout, opening reads them", async ({
     browser,
   }) => {
     const owner = await signedInContext(browser, ACCOUNTS.owner);
     const friend = await signedInContext(browser, ACCOUNTS.friend);
     const club = await createClub(owner.request);
     await joinClub(friend.request, club);
+    const member = await signedInContext(browser, ACCOUNTS.member);
+    await joinClub(member.request, club);
+    await member.close();
     const a = await owner.newPage();
     const b = await friend.newPage();
     await openChat(a, club.id);
@@ -143,23 +177,48 @@ test.describe("club chat (US-10.1)", () => {
 
     await send(b, "ไปแล้ว 06:00 🏃");
     await expect(a.getByTestId("chat-unread")).toHaveText("1");
-    await expect(chatButton(a)).toHaveAttribute("aria-label", "เปิดแชท (ข้อความใหม่ 1)");
+    await expect(chatButton(a)).toHaveAttribute("aria-label", "เปิดแชท (มีข้อความใหม่ 1 ข้อความ)");
     // Each new message from others adds one.
     await send(b, "ตามมานะ");
     await expect(a.getByTestId("chat-unread")).toHaveText("2");
 
+    // A reload keeps the count: the read marker is on this device ([C #65]),
+    // and the chat still starts closed.
+    await a.reload();
+    await expect(chatButton(a)).toHaveAttribute("aria-expanded", "false");
+    await expect(a.getByTestId("chat-unread")).toHaveText("2");
+
+    // A logs out; B goes on; another member logs in on A's browser and has
+    // their own marker (first time here: nothing counts as unread).
+    await logOut(a);
+    await send(b, "ใครมาพรุ่งนี้บ้าง");
+    await expect(messages(b)).toHaveCount(4);
+    await logInTo(a, ACCOUNTS.member, club.id);
+    await expect(a.getByText("ใครมาพรุ่งนี้บ้าง")).toBeAttached(); // history in
+    await expect(a.getByTestId("chat-unread")).toHaveCount(0);
+    await logOut(a);
+
+    // A logs back in: the dot counts all 3 that came after A last read.
+    await logInTo(a, ACCOUNTS.owner, club.id);
+    await expect(a.getByTestId("chat-unread")).toHaveText("3");
+
     await chatButton(a).click();
     await expect(a.getByTestId("chat-unread")).toHaveCount(0);
     await expect(a.getByLabel("พิมพ์ข้อความ")).toBeFocused();
-    await expect(messages(a)).toHaveText([/เช้านี้ใครไปบ้าง/, /ไปแล้ว 06:00/, /ตามมานะ/]);
-    await expect(aOnline).toBeVisible();
+    await expect(messages(a)).toHaveText([
+      /เช้านี้ใครไปบ้าง/,
+      /ไปแล้ว 06:00/,
+      /ตามมานะ/,
+      /ใครมาพรุ่งนี้บ้าง/,
+    ]);
+    await expect(a.getByTestId("chat-presence")).toContainText("คุณ");
 
-    // After a refresh the same, and the popup starts closed with no dot.
+    // Opened = read: after a refresh no dot, and the chat starts closed.
     await a.reload();
     await expect(chatButton(a)).toHaveAttribute("aria-expanded", "false");
+    // The closed (hidden) room has loaded its history before the dot is checked.
+    await expect(a.getByText("ใครมาพรุ่งนี้บ้าง")).toBeAttached();
     await expect(a.getByTestId("chat-unread")).toHaveCount(0);
-    await chatButton(a).click();
-    await expect(messages(a)).toHaveText([/เช้านี้ใครไปบ้าง/, /ไปแล้ว 06:00/, /ตามมานะ/]);
     await owner.close();
     await friend.close();
   });

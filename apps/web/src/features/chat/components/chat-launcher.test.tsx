@@ -153,6 +153,7 @@ beforeEach(() => {
     vi.fn(() => Promise.resolve(new Response(null, { status: 426 }))),
   );
   sessionStorage.clear();
+  localStorage.clear();
   screenIs(true);
 });
 
@@ -218,7 +219,7 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     socket().say({ type: "chat.message", payload: msg(42) });
     socket().say({ type: "chat.message", payload: msg(43, ME) });
     expect(screen.getByTestId("chat-unread").textContent).toBe("1");
-    expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (ข้อความใหม่ 1)");
+    expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (มีข้อความใหม่ 1 ข้อความ)");
     socket().say({ type: "chat.message", payload: msg(44) });
     expect(screen.getByTestId("chat-unread").textContent).toBe("2");
 
@@ -234,13 +235,132 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     expect(screen.getByTestId("chat-unread").textContent).toBe("1");
   });
 
-  it("shows 9+ past nine", async () => {
+  it("keeps the unread count across a reload: the read marker is stored per user and club (C #65)", async () => {
+    let history = [msg(41)];
+    fakeApi(() => history);
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 41");
+    socket().say({ type: "chat.message", payload: msg(42) });
+    socket().say({ type: "chat.message", payload: msg(43) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("2");
+    // Reload: the page starts over, the history now has both.
+    cleanup();
+    history = [msg(41), msg(42), msg(43)];
+    FakeSocket.all = [];
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 43");
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("2");
+    });
+    expect(fab().getAttribute("aria-expanded")).toBe("false"); // still starts closed
+    expect(localStorage.getItem(`thc:chat-read:${ME}:c`)).toBe("41");
+  });
+
+  it("the first time on this device the history counts as read, nothing as unread", async () => {
+    fakeApi([msg(41), msg(42)]);
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 42");
+    await waitFor(() => {
+      expect(localStorage.getItem(`thc:chat-read:${ME}:c`)).toBe("42");
+    });
+    expect(screen.queryByTestId("chat-unread")).toBeNull();
+  });
+
+  it("counts what came after the stored marker, from others only, exactly up to 99", async () => {
+    localStorage.setItem(`thc:chat-read:${ME}:c`, "40");
+    const history = [msg(39), msg(40), msg(41), msg(42, ME), msg(43)];
+    fakeApi(history);
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("2");
+    });
+    cleanup();
+    FakeSocket.all = [];
+    fakeApi(Array.from({ length: 12 }, (_, i) => msg(41 + i)));
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("12");
+    });
+    expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (มีข้อความใหม่ 12 ข้อความ)");
+  });
+
+  it("adds + when older unread may be beyond the loaded page, and loads nothing more to find out", async () => {
+    localStorage.setItem(`thc:chat-read:${ME}:c`, "10");
+    const calls = fakeApi(
+      Array.from({ length: 50 }, (_, i) => msg(41 + i)),
+      "40",
+    );
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("50+");
+    });
+    expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (มีข้อความใหม่ 50 ข้อความขึ้นไป)");
+    expect(calls.filter((u) => u === "/clubs/c/messages")).toHaveLength(1);
+  });
+
+  it("no + when the loaded page starts right after the marker", async () => {
+    localStorage.setItem(`thc:chat-read:${ME}:c`, "40");
+    fakeApi([msg(41), msg(42), msg(43)], "41");
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("3");
+    });
+  });
+
+  it("opening marks everything read, and what arrives while open is read too", async () => {
+    localStorage.setItem(`thc:chat-read:${ME}:c`, "40");
+    fakeApi([msg(41), msg(42)]);
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("2");
+    });
+    const user = userEvent.setup();
+    await user.click(fab());
+    expect(localStorage.getItem(`thc:chat-read:${ME}:c`)).toBe("42");
+    socket().say({ type: "chat.message", payload: msg(43) });
+    expect(localStorage.getItem(`thc:chat-read:${ME}:c`)).toBe("43");
+    await user.click(fab());
+    expect(screen.queryByTestId("chat-unread")).toBeNull();
+    // Closing keeps the marker; the next one from a friend counts.
+    socket().say({ type: "chat.message", payload: msg(44) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("1");
+    expect(localStorage.getItem(`thc:chat-read:${ME}:c`)).toBe("43");
+  });
+
+  it("still counts when storage is blocked, in memory", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    fakeApi([msg(41)]);
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 41");
+    socket().say({ type: "chat.message", payload: msg(42) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("1");
+    vi.restoreAllMocks();
+  });
+
+  it("shows 99+ past 99", async () => {
     fakeApi([]);
     renderWithProviders(<Page />);
     socket().open();
     await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
-    for (let seq = 1; seq <= 12; seq++) socket().say({ type: "chat.message", payload: msg(seq) });
-    expect(screen.getByTestId("chat-unread").textContent).toBe("9+");
+    for (let seq = 1; seq <= 99; seq++) socket().say({ type: "chat.message", payload: msg(seq) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("99");
+    socket().say({ type: "chat.message", payload: msg(100) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("99+");
+    expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (มีข้อความใหม่ 99 ข้อความขึ้นไป)");
   });
 
   it("never opens a socket of its own: the page's one stays open while it opens and closes (F10, US-11.1 AC1)", async () => {

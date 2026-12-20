@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { inertOutside, trapTab } from "@/lib/modal";
 import { cn } from "@/lib/utils";
-import { unreadBadge } from "../utils/unread";
+import { unreadBadge, unreadLabel } from "../utils/unread";
 import { ChatPanel, type ChatPanelProps } from "./chat-panel";
 
-export interface ChatLauncherProps extends Omit<ChatPanelProps, "onClose" | "onNewFromOthers"> {
+export interface ChatLauncherProps extends Omit<ChatPanelProps, "onClose" | "onUnreadChange"> {
   /** The phone's check-in button is pinned at the bottom: the 💬 button goes above it. */
   aboveCheckInBar?: boolean;
 }
@@ -34,25 +34,24 @@ const POPUP =
  * [C #65]). It starts closed on every load and club (the page remounts it per
  * club). The room stays mounted while closed, only hidden: it keeps receiving
  * on the page's socket (the page owns the connection and presence, task 039 /
- * 042), so the red dot can count others' messages and opening shows the room
- * as it is. From md up the box is not modal; on a phone it is a full-screen
+ * 042), so opening shows the room as it is. The red dot counts others'
+ * messages after my read marker, which is kept on this device across reloads
+ * and logins (see ChatPanel). From md up the box is not modal; on a phone it is a full-screen
  * sheet that keeps the focus (and the page behind inert) until closed. Esc,
  * ✕ or the button close it; the cursor goes to the message box on opening
  * and back to the button on closing.
  */
 export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncherProps) {
   const [open, setOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
+  const [unread, setUnread] = useState({ count: 0, more: false });
   const wide = useMediaQuery("(min-width: 48rem)");
   const sheet = open && !wide;
   const root = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const fab = useRef<HTMLButtonElement>(null);
-  const openRef = useRef(open);
   const wasOpen = useRef(false);
 
   useEffect(() => {
-    openRef.current = open;
     if (open) {
       wasOpen.current = true;
       popup.current?.querySelector<HTMLElement>("#chat-input")?.focus();
@@ -80,16 +79,17 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
   }, [sheet]);
 
   const toggle = () => {
-    if (!open) setUnread(0);
     setOpen(!open);
   };
   const close = useCallback(() => {
     setOpen(false);
   }, []);
-  const onNewFromOthers = useCallback((count: number) => {
-    if (!openRef.current) setUnread((n) => n + count);
+  const onUnreadChange = useCallback((count: number, more: boolean) => {
+    setUnread({ count, more });
   }, []);
-  const badge = unreadBadge(unread);
+  // While open everything is being read: no dot.
+  const badge = open ? null : unreadBadge(unread.count, unread.more);
+  const label = open ? "เปิดแชท" : unreadLabel(unread.count, unread.more);
 
   // In the body, like dialogs: no card or animation around it decides where
   // "fixed" is, and the phone's sheet can make the rest of the body inert.
@@ -109,7 +109,7 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
       <button
         ref={fab}
         type="button"
-        aria-label={badge ? `เปิดแชท (ข้อความใหม่ ${badge})` : "เปิดแชท"}
+        aria-label={label}
         aria-expanded={open}
         aria-controls="club-chat-popup"
         onClick={toggle}
@@ -120,7 +120,7 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
           <span
             data-testid="chat-unread"
             aria-hidden="true"
-            className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1.5 text-xs font-extrabold text-white ring-2 ring-card"
+            className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1.5 text-xs font-extrabold whitespace-nowrap text-white tabular-nums ring-2 ring-card"
           >
             {badge}
           </span>
@@ -135,7 +135,7 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
         hidden={!open}
         className={POPUP}
       >
-        <ChatPanel {...panel} open={open} onClose={close} onNewFromOthers={onNewFromOthers} />
+        <ChatPanel {...panel} open={open} onClose={close} onUnreadChange={onUnreadChange} />
       </div>
     </div>,
     document.body,
