@@ -91,6 +91,55 @@ describe("sidebar stays in view while the page scrolls (task 067)", () => {
   });
 });
 
+describe("logout confirmation sits above the whole page (task 068)", () => {
+  async function openConfirm() {
+    const user = userEvent.setup();
+    const view = renderWithProviders(<AppRoutes />, { path: "/home" });
+    const nav = await screen.findByRole("navigation", { name: "เมนูหลัก" });
+    const account = within(nav).getByRole("button", { name: "เมนูบัญชี" });
+    await user.click(account);
+    await user.click(await screen.findByRole("menuitem", { name: /ออกจากระบบ/ }));
+    const dialog = await screen.findByRole("dialog", { name: "ออกจากระบบไหม?" });
+    return { user, view, nav, account, dialog };
+  }
+
+  it("is drawn in <body>, outside the sticky sidebar that would trap its z-index", async () => {
+    const { nav, dialog } = await openConfirm();
+    expect(nav.contains(dialog)).toBe(false);
+    // the dim backdrop is a direct child of <body>, like every other Dialog
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+  });
+
+  it("moves focus into the dialog and makes the rest of the page inert", async () => {
+    const { view, dialog } = await openConfirm();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(view.container.hasAttribute("inert")).toBe(true);
+  });
+
+  it("closes with Escape, gives the page back and returns focus to the account button", async () => {
+    const { user, view, account } = await openConfirm();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(view.container.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(account);
+  });
+
+  it("closes with Cancel and returns focus to the account button too", async () => {
+    const { user, account, dialog } = await openConfirm();
+    await user.click(within(dialog).getByRole("button", { name: "ยกเลิก" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(account);
+  });
+
+  it("keeps Tab inside the dialog", async () => {
+    const { user, dialog } = await openConfirm();
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+  });
+});
+
 describe("account bottom sheet (PRD 7.2)", () => {
   it("opens from the bottom bar's account button without leaving the page", async () => {
     const user = userEvent.setup();

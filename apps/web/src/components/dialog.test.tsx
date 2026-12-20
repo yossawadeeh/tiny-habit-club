@@ -160,3 +160,28 @@ describe("Dialog focus trap and inert background (task 055)", () => {
     expect(region.hasAttribute("data-toast-region")).toBe(true);
   });
 });
+
+describe("Dialog icon and hideClose (task 068)", () => {
+  it("shows a decorative emoji above the title and can leave out the ✕", () => {
+    render(
+      <Dialog title="ออกจากระบบไหม?" icon="👋" hideClose onClose={() => undefined}>
+        <button type="button">ยกเลิก</button>
+      </Dialog>,
+    );
+    expect(screen.queryByRole("button", { name: "ปิด" })).toBeNull();
+    expect(panel().textContent).toContain("👋");
+    // the emoji is not part of the accessible name
+    expect(screen.getByRole("dialog", { name: "ออกจากระบบไหม?" })).toBeTruthy();
+    // focus still lands on the first button inside
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "ยกเลิก" }));
+  });
+
+  it("keeps the ✕ by default", () => {
+    render(
+      <Dialog title="บัญชี" onClose={() => undefined}>
+        เนื้อหา
+      </Dialog>,
+    );
+    expect(screen.getByRole("button", { name: "ปิด" })).toBeTruthy();
+  });
+});

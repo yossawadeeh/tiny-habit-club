@@ -13,6 +13,10 @@ export interface DialogProps {
   closeOnBackdrop?: boolean;
   /** An action is in flight: ✕ is disabled and Escape/backdrop are ignored, so it can finish. */
   busy?: boolean;
+  /** Big emoji above the title (confirmation popups). */
+  icon?: string;
+  /** No ✕ in the corner: the buttons inside are the only ways out besides Escape. */
+  hideClose?: boolean;
   className?: string;
 }
 
@@ -33,6 +37,8 @@ export function Dialog({
   description,
   closeOnBackdrop = false,
   busy = false,
+  icon,
+  hideClose = false,
   className,
 }: DialogProps) {
   const titleId = useId();
@@ -130,21 +136,28 @@ export function Dialog({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
+            {icon ? (
+              <span aria-hidden="true" className="mb-1 text-[40px] leading-none">
+                {icon}
+              </span>
+            ) : null}
             <h2 id={titleId} className="m-0 text-xl font-extrabold">
               {title}
             </h2>
             {description ? <div className="text-sm text-muted-strong">{description}</div> : null}
           </div>
-          <button
-            type="button"
-            data-close
-            aria-label="ปิด"
-            disabled={busy}
-            onClick={onClose}
-            className="flex size-touch shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-subtle disabled:opacity-40"
-          >
-            ✕
-          </button>
+          {hideClose ? null : (
+            <button
+              type="button"
+              data-close
+              aria-label="ปิด"
+              disabled={busy}
+              onClick={onClose}
+              className="flex size-touch shrink-0 items-center justify-center rounded-full text-lg text-muted hover:bg-subtle disabled:opacity-40"
+            >
+              ✕
+            </button>
+          )}
         </div>
         {children}
       </div>
