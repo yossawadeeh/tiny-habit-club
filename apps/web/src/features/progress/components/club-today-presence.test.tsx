@@ -161,7 +161,7 @@ describe("presence in the club page (task 042, US-11.1)", () => {
     expect(within(today).getByRole("img", { name: "มายด์ (ออนไลน์)" })).toBeTruthy();
     expect(within(today).getByRole("img", { name: "แฟน" })).toBeTruthy();
 
-    expect(row("ต้น").textContent).toContain("🟢 ออนไลน์");
+    expect(row("ต้น").textContent).not.toContain("ออนไลน์"); // no text after the name; the avatar dot says it
     expect(within(row("ต้น")).getByRole("img", { name: "ต้น (ออนไลน์)" })).toBeTruthy();
     expect(row("แฟน").textContent).toContain("ออนไลน์ล่าสุด 15 นาทีที่แล้ว");
     expect(row("จูน").textContent).toContain("ออนไลน์ล่าสุด 2 ชั่วโมงที่แล้ว");
@@ -183,7 +183,7 @@ describe("presence in the club page (task 042, US-11.1)", () => {
 
     socket().say("presence.online", { memberId: "u3" });
     expect(screen.getByTestId("online-count").textContent).toBe("🟢 ออนไลน์ 2 คน");
-    expect(row("แฟน").textContent).toContain("🟢 ออนไลน์");
+    expect(row("แฟน").textContent).not.toContain("ออนไลน์"); // online: dot only
 
     socket().say("presence.offline", { memberId: "u3", lastSeenAt: "2026-11-25T19:59:40+07:00" });
     expect(screen.getByTestId("online-count").textContent).toBe("🟢 ออนไลน์ 1 คน");

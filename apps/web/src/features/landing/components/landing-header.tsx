@@ -25,7 +25,7 @@ export function LandingHeader() {
           to="/register"
           className={cn(buttonVariants({ size: "sm" }), "px-5 text-[15px] font-extrabold")}
         >
-          สมัครฟรี
+          สมัคร
         </Link>
       </div>
     </header>

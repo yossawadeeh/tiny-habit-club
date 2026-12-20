@@ -139,3 +139,7 @@ prd: [US-11.1, RT-W7, RT-W8, RT-W9, RT-W13, E17]
   - API: `pnpm test:api` และ `pnpm test:api:integration` ผ่านทุก package (handler 24.5s) · Race `-count=3`: `shared/events`, `internal/usecase -run 'Presence|Socket|Shutdown|LastSeen|NonMember|RefusedOpen|WriteTimeout'`, `internal/repository`, `internal/handler -run 'Presence|Socket|Removed|Chat|PlainGet'` (59.8s) PASS · `pnpm lint:api` exit 0 · `go vet -tags integration ./...` ผ่าน
   - Web: `pnpm test:web` 53 files / 437 tests ผ่าน · `pnpm typecheck:web` exit 0 · `pnpm lint:web` exit 0
   - E2E: `pnpm test:e2e:web` (18042/15042) 10 passed
+
+## อัปเดต 20 ธ.ค. 2569
+
+- ผู้ใช้สั่งเอาข้อความ "🟢 ออนไลน์" หลังชื่อในกล่องเป้าออก (จุดเขียวที่รูปบอกอยู่แล้ว) · ยังคง "ออนไลน์ล่าสุด …" ของคนที่ออฟไลน์ และ "🟢 ออนไลน์ X คน" ในการ์ดวันนี้ (`presence-label.tsx`)
