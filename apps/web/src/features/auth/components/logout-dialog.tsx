@@ -52,7 +52,7 @@ export function LogoutDialog({ onClose }: LogoutDialogProps) {
             onClick={() => {
               logout.mutate(undefined, {
                 onSettled: () => {
-                  void navigate("/login", { replace: true });
+                  void navigate("/", { replace: true });
                 },
               });
             }}
