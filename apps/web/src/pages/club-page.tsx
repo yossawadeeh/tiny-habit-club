@@ -5,11 +5,12 @@ import { ActivityFeed } from "@/features/activity";
 import { ChatPanel } from "@/features/chat";
 import { authKeys, useSession } from "@/features/auth";
 import {
-  BackdateBar,
   CancelCheckInDialog,
   CheckInControl,
+  CheckInDialog,
   EditMessageDialog,
   checkInKeys,
+  useBackdateTarget,
 } from "@/features/checkins";
 import {
   ClubGoneDialog,
@@ -110,6 +111,9 @@ export function ClubPage() {
     null,
   );
   const [editing, setEditing] = useState<CheckIn | null>(null);
+  // "✓ Check-in ย้อนหลัง" in yesterday's box in my calendar ([C #63]): the day the sheet is open for.
+  const backdateTarget = useBackdateTarget(clubId);
+  const [backdating, setBackdating] = useState<string | null>(null);
   // Access to this club ended while the page was open (keyed by club: the page is reused across clubs).
   const [gone, setGone] = useState<{ clubId: string; reason: ClubGoneReason } | null>(null);
   // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
@@ -156,7 +160,7 @@ export function ClubPage() {
       }
       if (!signal.message.type.startsWith("checkin.")) return;
       // Someone's check-in changes the today card, the goal box and calendars
-      // (US-7.1 AC4); mine (from another tab, E17) also my button and backdate bar.
+      // (US-7.1 AC4); mine (from another tab, E17) also my button and the backdate offer in my calendar.
       void qc.invalidateQueries({ queryKey: progressKeys.all });
       if (memberIdOf(signal.message.data) === user?.id) {
         void qc.invalidateQueries({ queryKey: clubKeys.all });
@@ -191,6 +195,9 @@ export function ClubPage() {
   const closeDialogs = useCallback(() => {
     setCancelling(null);
     setEditing(null);
+  }, []);
+  const closeBackdate = useCallback(() => {
+    setBackdating(null);
   }, []);
   const cancel = useCallback((checkIn: CheckIn, yesterday: boolean) => {
     setCancelling({ checkIn, yesterday });
@@ -227,7 +234,6 @@ export function ClubPage() {
             }
           />
           <ReconnectBanner status={streamStatus} />
-          <BackdateBar clubId={club.id} onChanged={refresh} />
           <MobileTabs label="ส่วนของหน้า Club" tabs={TABS} value={tab} onChange={setTab} />
           {/*
             Layout B ([C #57], PRD 7.2): from 1200px the cards and Activity are the
@@ -248,6 +254,16 @@ export function ClubPage() {
                   onCancelCheckIn={cancel}
                   onEditCheckIn={setEditing}
                   openToday={openToday}
+                  backdate={
+                    backdateTarget
+                      ? {
+                          date: backdateTarget,
+                          onOpen: () => {
+                            setBackdating(backdateTarget);
+                          },
+                        }
+                      : undefined
+                  }
                 />
               </div>
               <div
@@ -286,6 +302,14 @@ export function ClubPage() {
               checkIn={cancelling.checkIn}
               yesterday={cancelling.yesterday}
               onClose={closeDialogs}
+              onChanged={refresh}
+            />
+          ) : null}
+          {backdating ? (
+            <CheckInDialog
+              clubId={club.id}
+              backdate={backdating}
+              onClose={closeBackdate}
               onChanged={refresh}
             />
           ) : null}

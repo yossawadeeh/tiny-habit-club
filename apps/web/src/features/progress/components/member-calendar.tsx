@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/skeleton";
 import { toApiError } from "@/service/api-error";
 import type { CheckIn } from "@/types/check-in";
 import { useMemberHistory } from "../api/use-progress";
-import { HistoryCalendar } from "./history-calendar";
+import { HistoryCalendar, type BackdateEntry } from "./history-calendar";
 
 export interface MemberCalendarProps {
   clubId: string;
@@ -13,6 +13,8 @@ export interface MemberCalendarProps {
   onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
   onEditCheckIn?: (checkIn: CheckIn) => void;
   openToday?: number;
+  /** My own calendar only ([C #63]). */
+  backdate?: BackdateEntry;
 }
 
 /** Loads a member's month and keeps which month is shown (starts at this month). */
@@ -22,6 +24,7 @@ export function MemberCalendar({
   onCancelCheckIn,
   onEditCheckIn,
   openToday,
+  backdate,
 }: MemberCalendarProps) {
   const [month, setMonth] = useState<string | null>(null);
   // My calendar (the one that can cancel) keeps "yesterday" current.
@@ -61,6 +64,7 @@ export function MemberCalendar({
       onCancelCheckIn={onCancelCheckIn}
       onEditCheckIn={onEditCheckIn}
       openToday={openToday}
+      backdate={backdate}
     />
   );
 }

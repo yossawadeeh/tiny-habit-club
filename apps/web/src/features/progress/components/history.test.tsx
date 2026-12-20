@@ -736,3 +736,116 @@ describe("streak card", () => {
     expect(section("🔥 Streak").textContent).toContain("ยังไม่มีใครทำ Streak ได้ เริ่มเป็นคนแรกเลย!");
   });
 });
+
+describe("backdating from my calendar's yesterday ([C #63], US-6.2)", () => {
+  /** Yesterday (the 24th) was not checked in. */
+  const forgot = (who: MemberSummary) =>
+    november(who, {
+      days: november(who).days.map((d) =>
+        d.date === "2026-11-24" ? { ...d, state: "missed", checkIn: null, overGoal: false } : d,
+      ),
+    });
+  const BACKDATE = "✓ Check-in ย้อนหลัง";
+
+  async function renderForgot(
+    onOpen = vi.fn(),
+    backdate: { date: string; onOpen: () => void } = {
+      date: "2026-11-24",
+      onOpen,
+    },
+  ) {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(forgot(mind));
+    renderWithProviders(<ClubToday clubId="c" backdate={backdate} />);
+    await screen.findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    return { calendar: section("📅 ปฏิทินของฉัน"), onOpen, user: userEvent.setup() };
+  }
+
+  it("offers the button in yesterday's small box and hands the day to the page", async () => {
+    const { calendar, onOpen, user } = await renderForgot();
+    expect(within(calendar).queryByRole("button", { name: BACKDATE })).toBeNull();
+
+    await user.click(within(calendar).getByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" }));
+    const box = within(calendar).getByRole("group", { name: "รายละเอียด อ. 24 พ.ย. 2569" });
+    expect(box.textContent).toContain("ไม่ได้ Check-in");
+    await user.click(within(box).getByRole("button", { name: BACKDATE }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    // The box makes room for the sheet the page opens.
+    expect(within(calendar).queryByRole("group", { name: /รายละเอียด/u })).toBeNull();
+  });
+
+  it("is reachable with the keyboard", async () => {
+    const { calendar, onOpen, user } = await renderForgot();
+    within(calendar).getByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" }).focus();
+    await user.keyboard("{Enter}");
+    // The box sits under the grid: Tab walks the days that follow, then reaches it.
+    for (let i = 0; i < 10 && document.activeElement?.textContent !== BACKDATE; i++) {
+      await user.tab();
+    }
+    expect(document.activeElement?.textContent).toBe(BACKDATE);
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("hints at yesterday's cell with a dashed outline, and only there", async () => {
+    const { calendar } = await renderForgot();
+    const outline = (name: string) =>
+      within(calendar).getByRole("button", { name }).firstElementChild?.className ?? "";
+    expect(outline("อ. 24 พ.ย. 2569 ไม่ได้ทำ")).toContain("border-dashed");
+    expect(outline("ศ. 20 พ.ย. 2569 ไม่ได้ทำ")).not.toContain("border-dashed");
+  });
+
+  it("has no button on other days, even ones I missed", async () => {
+    const { calendar, user } = await renderForgot();
+    for (const name of ["ศ. 20 พ.ย. 2569 ไม่ได้ทำ", "พ. 25 พ.ย. 2569 วันนี้"]) {
+      await user.click(within(calendar).getByRole("button", { name }));
+      expect(within(calendar).getByRole("group", { name: /รายละเอียด/u })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: BACKDATE })).toBeNull();
+    }
+  });
+
+  it("has no button and no hint when the page says backdating is not possible", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(forgot(mind));
+    renderWithProviders(<ClubToday clubId="c" />);
+    await screen.findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    const user = userEvent.setup();
+    const cell = within(section("📅 ปฏิทินของฉัน")).getByRole("button", {
+      name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ",
+    });
+    expect(cell.firstElementChild?.className).not.toContain("border-dashed");
+    await user.click(cell);
+    expect(screen.queryByRole("button", { name: BACKDATE })).toBeNull();
+  });
+
+  it("has no button once yesterday has a check-in, and today's and yesterday's popups stay as they were", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(november(mind));
+    renderWithProviders(
+      <ClubToday clubId="c" backdate={{ date: "2026-11-24", onOpen: vi.fn() }} />,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in แล้ว" }));
+    expect(screen.queryByRole("button", { name: BACKDATE })).toBeNull();
+  });
+
+  it("is not offered in a friend's calendar", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockImplementation((_c, memberId) =>
+      Promise.resolve(memberId === "u2" ? forgot(ton) : november(mind)),
+    );
+    renderWithProviders(
+      <ClubToday clubId="c" backdate={{ date: "2026-11-24", onOpen: vi.fn() }} />,
+    );
+    const box = await screen.findByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    const user = userEvent.setup();
+    await user.click(within(box).getByRole("button", { name: /ต้น/u }));
+    const dialog = await screen.findByRole("dialog", { name: "📅 ปฏิทินของต้น" });
+    await within(dialog).findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    const cell = within(dialog).getByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" });
+    expect(cell.firstElementChild?.className).not.toContain("border-dashed");
+    await user.click(cell);
+    expect(within(dialog).queryByRole("button", { name: BACKDATE })).toBeNull();
+  });
+});

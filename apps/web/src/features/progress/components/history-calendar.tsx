@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/button";
 import { CheckInPhotoImage } from "@/components/check-in-photo-image";
 import { Dialog } from "@/components/dialog";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,16 @@ import type { CheckIn } from "@/types/check-in";
 import type { DayState, HistoryPeriod, MemberHistory } from "../api/progress-api";
 import { addDays, addMonths, dayOfMonth, weekdayOf } from "../utils/calendar";
 import { OVER_GOAL } from "../utils/over-goal";
+
+/**
+ * Yesterday can still be checked in ([C #63], US-6.2): the server's date and
+ * what to do when the member asks for it. The page owns the sheet (it belongs
+ * to the check-ins feature).
+ */
+export interface BackdateEntry {
+  date: string;
+  onOpen: () => void;
+}
 
 export interface HistoryCalendarProps {
   clubId: string;
@@ -25,6 +36,11 @@ export interface HistoryCalendarProps {
   onEditCheckIn?: (checkIn: CheckIn) => void;
   /** Bumped to open today's popup (the page's "✅ ทำแล้ว" chip, [C #52]). */
   openToday?: number;
+  /**
+   * My own calendar only: yesterday's box gets "✓ Check-in ย้อนหลัง" while the
+   * server says it can be backdated ([C #63]). Left out when it cannot.
+   */
+  backdate?: BackdateEntry;
 }
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] as const;
@@ -79,6 +95,7 @@ export function HistoryCalendar({
   onCancelCheckIn,
   onEditCheckIn,
   openToday = 0,
+  backdate,
 }: HistoryCalendarProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const { month, firstMonth, lastMonth, days } = history;
@@ -91,6 +108,14 @@ export function HistoryCalendar({
     mine &&
     chosen?.checkIn != null &&
     (chosen.date === history.today || chosen.date === yesterday);
+  // Yesterday, not checked in, on my calendar: the page's say-so is enough to offer it ([C #63]).
+  const backdatable = (date: string) =>
+    backdate !== undefined && mine && date === backdate.date && date === yesterday;
+  const canBackdate =
+    backdate !== undefined &&
+    chosen !== null &&
+    chosen.checkIn === null &&
+    backdatable(chosen.date);
   const canEdit =
     onEditCheckIn !== undefined && mine && chosen?.checkIn != null && chosen.date === history.today;
 
@@ -168,11 +193,15 @@ export function HistoryCalendar({
           {days.map((d) => {
             const label = `${formatThaiDate(parseAppDate(d.date))} ${STATE_LABEL[d.state]}`;
             const isSelected = d.date === selected;
+            // A dashed grey ring on yesterday while it can still be backdated ([C #63]).
+            const hint = d.state === "missed" && d.checkIn === null && backdatable(d.date);
             const circle = cn(
               "flex aspect-square w-full max-w-9 items-center justify-center rounded-full text-note",
               isSelected
                 ? "border-2 border-brand bg-brand-soft font-extrabold text-brand-deep"
-                : CELL[d.state],
+                : hint
+                  ? "border-2 border-dashed border-muted font-bold text-ink"
+                  : CELL[d.state],
             );
             return (
               <li key={d.date} className="flex justify-center">
@@ -243,6 +272,17 @@ export function HistoryCalendar({
               {dayDetail(chosen.state, chosen.checkIn, chosen.overGoal)}
             </span>
           </div>
+          {canBackdate ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelected(null);
+                backdate.onOpen();
+              }}
+            >
+              ✓ Check-in ย้อนหลัง
+            </Button>
+          ) : null}
         </div>
       ) : null}
 

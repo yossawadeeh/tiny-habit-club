@@ -37,7 +37,7 @@ export function useMemberHistory(
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
     // My own calendar: "yesterday" (and its ยกเลิก, [C #42]) follows the
-    // server's day soon after midnight, like the backdate bar (BR-C4).
+    // server's day soon after midnight, like the backdate offer in my calendar (BR-C4).
     refetchInterval: everyMinute ? 60_000 : false,
   });
 }

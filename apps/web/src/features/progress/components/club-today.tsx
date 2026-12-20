@@ -8,6 +8,7 @@ import type { PeriodProgress } from "@/types/progress";
 import type { MemberSummary } from "../api/progress-api";
 import { useClubProgress } from "../api/use-progress";
 import { FriendCalendarDialog } from "./friend-calendar-dialog";
+import type { BackdateEntry } from "./history-calendar";
 import { GoalBox } from "./goal-box";
 import { MyCalendarCard } from "./my-calendar-card";
 import { StreakCard } from "./streak-card";
@@ -26,6 +27,11 @@ export interface ClubTodayProps {
   onEditCheckIn?: (checkIn: CheckIn) => void;
   /** Bump to open today's popup in my calendar ([C #52]). */
   openToday?: number;
+  /**
+   * "✓ Check-in ย้อนหลัง" in yesterday's box in my calendar, while yesterday
+   * can be backdated ([C #63]); the page owns the sheet.
+   */
+  backdate?: BackdateEntry;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]";
@@ -41,6 +47,7 @@ export function ClubToday({
   onCancelCheckIn,
   onEditCheckIn,
   openToday,
+  backdate,
 }: ClubTodayProps) {
   const progress = useClubProgress(clubId);
   const presence = useClubPresence(clubId);
@@ -89,6 +96,7 @@ export function ClubToday({
           onCancelCheckIn={onCancelCheckIn}
           onEditCheckIn={onEditCheckIn}
           openToday={openToday}
+          backdate={backdate}
         />
       ) : null}
       <StreakCard progress={progress.data} />

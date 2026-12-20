@@ -1,6 +1,7 @@
 import { periodUnit } from "@/lib/progress";
 import type { CheckIn } from "@/types/check-in";
 import type { PeriodProgress } from "@/types/progress";
+import type { BackdateEntry } from "./history-calendar";
 import { MemberCalendar } from "./member-calendar";
 
 export interface MyCalendarCardProps {
@@ -10,6 +11,7 @@ export interface MyCalendarCardProps {
   onCancelCheckIn?: (checkIn: CheckIn, yesterday: boolean) => void;
   onEditCheckIn?: (checkIn: CheckIn) => void;
   openToday?: number;
+  backdate?: BackdateEntry;
 }
 
 /** "📅 ปฏิทินของฉัน" (US-7.2 AC3, Look D club.dc.html): my month with my current streak. */
@@ -20,6 +22,7 @@ export function MyCalendarCard({
   onCancelCheckIn,
   onEditCheckIn,
   openToday,
+  backdate,
 }: MyCalendarCardProps) {
   const { streak } = myProgress;
   return (
@@ -43,6 +46,7 @@ export function MyCalendarCard({
         onCancelCheckIn={onCancelCheckIn}
         onEditCheckIn={onEditCheckIn}
         openToday={openToday}
+        backdate={backdate}
       />
     </section>
   );

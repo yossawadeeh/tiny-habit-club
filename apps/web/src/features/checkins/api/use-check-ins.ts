@@ -13,8 +13,8 @@ export const checkInKeys = {
 };
 
 /**
- * Today and yesterday for the backdate bar. Refetched on focus and every
- * minute so the bar goes away soon after the backdate window ends (BR-C3).
+ * Today and yesterday for the backdate offer in my calendar. Refetched on focus and every
+ * minute so the offer goes away soon after the backdate window ends (BR-C3).
  */
 export function useCheckInDay(clubId: string) {
   return useQuery({
