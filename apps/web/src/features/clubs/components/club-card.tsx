@@ -17,6 +17,11 @@ export interface ClubCardProps {
   action?: ReactNode;
   /** Milliseconds before the card rises in (once, PRD 7.1 M14); leave out for no entrance. */
   enterDelayMs?: number;
+  /**
+   * A sample card (the create-club preview, [C #73]): the name and "ดู Club" are plain
+   * text instead of links, so the card goes nowhere. The page also makes it inert.
+   */
+  preview?: boolean;
 }
 
 interface Status {
@@ -67,7 +72,7 @@ function statusOf(p: PeriodProgress, checkedInAt: string | undefined): Status {
  * Clubs still to check in today stand out in yellow, unless at risk or
  * already failed (white, as the mockup's at-risk card).
  */
-export function ClubCard({ club, action, enterDelayMs }: ClubCardProps) {
+export function ClubCard({ club, action, enterDelayMs, preview = false }: ClubCardProps) {
   const enter = useEnter(enterDelayMs, enterDelayMs !== undefined);
   const reduced = useReducedMotion();
   const p = club.myProgress;
@@ -97,10 +102,17 @@ export function ClubCard({ club, action, enterDelayMs }: ClubCardProps) {
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 className="m-0 truncate text-lg font-extrabold">
-            <Link to={`/clubs/${club.id}`} className="text-ink no-underline hover:text-ink">
-              <span className="sr-only">{club.emoji} </span>
-              {club.name}
-            </Link>
+            {preview ? (
+              <span className="text-ink">
+                <span className="sr-only">{club.emoji} </span>
+                {club.name}
+              </span>
+            ) : (
+              <Link to={`/clubs/${club.id}`} className="text-ink no-underline hover:text-ink">
+                <span className="sr-only">{club.emoji} </span>
+                {club.name}
+              </Link>
+            )}
           </h2>
           <span className="text-note text-muted-strong">🎯 {goalLabel(club.goal)}</span>
         </div>
@@ -181,12 +193,16 @@ export function ClubCard({ club, action, enterDelayMs }: ClubCardProps) {
       </div>
       <div className="mt-auto flex flex-col gap-2">
         {action}
-        <Link
-          to={`/clubs/${club.id}`}
-          className={buttonVariants({ intent: "secondary", block: true })}
-        >
-          ดู Club
-        </Link>
+        {preview ? (
+          <span className={buttonVariants({ intent: "secondary", block: true })}>ดู Club</span>
+        ) : (
+          <Link
+            to={`/clubs/${club.id}`}
+            className={buttonVariants({ intent: "secondary", block: true })}
+          >
+            ดู Club
+          </Link>
+        )}
       </div>
     </section>
   );
