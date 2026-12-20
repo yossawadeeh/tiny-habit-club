@@ -21,6 +21,12 @@ export interface ChatPanelProps {
   meId?: string;
   /** The club's members, to name who is typing (task 041). */
   members?: readonly { id: string; displayName: string }[];
+  /**
+   * The popup it is in is showing. Each time it opens the room shows the
+   * latest message: a hidden box loses its scroll position, and landing at
+   * the top would load older pages on its own.
+   */
+  open?: boolean;
   /** ✕ in the header: closes the popup it is in (US-10.1 AC12, [C #65]). */
   onClose?: () => void;
   /**
@@ -49,6 +55,7 @@ export function ChatPanel({
   inviteLink,
   meId,
   members,
+  open,
   onClose,
   onNewFromOthers,
 }: ChatPanelProps) {
@@ -107,6 +114,15 @@ export function ChatPanel({
     firstSeen.current = first;
     height.current = el.scrollHeight;
   }, [first, count]);
+  // Opening the popup: back to the latest, before the browser paints (and
+  // before the sentinel near the top could be seen and load an older page).
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!open || !el) return;
+    atBottom.current = true;
+    el.scrollTop = el.scrollHeight;
+    height.current = el.scrollHeight;
+  }, [open]);
   // A hidden panel (the phone's other tabs) has no height to scroll: when it
   // shows, or resizes, stay at the bottom if that is where the reader was.
   useEffect(() => {

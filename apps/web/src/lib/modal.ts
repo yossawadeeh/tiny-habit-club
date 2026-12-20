@@ -6,11 +6,19 @@ const FOCUSABLE =
  * screen readers) for a modal layer, except `keep` (the layer's own root, a
  * child of the body), the toast region, which has to stay readable above it
  * (task 055), and what is already inert. Returns the undo.
+ * `spareModals`: also leave open dialogs (`[data-modal-layer]`) alone, for a
+ * layer that can turn modal under one (the chat's phone sheet when the screen
+ * narrows while a dialog is open over it). A dialog itself does not spare
+ * them: the one below it goes inert.
  */
-export function inertOutside(keep: Element | null): () => void {
+export function inertOutside(
+  keep: Element | null,
+  { spareModals = false }: { spareModals?: boolean } = {},
+): () => void {
   const inerted: Element[] = [];
   for (const el of Array.from(document.body.children)) {
     if (el === keep || el.hasAttribute("data-toast-region") || el.hasAttribute("inert")) continue;
+    if (spareModals && el.hasAttribute("data-modal-layer")) continue;
     el.setAttribute("inert", "");
     inerted.push(el);
   }

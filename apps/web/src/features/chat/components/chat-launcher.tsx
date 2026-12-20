@@ -65,9 +65,12 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
   // The phone's sheet is modal: the page behind goes inert and Tab stays inside.
   useEffect(() => {
     if (!sheet) return;
-    const undo = inertOutside(root.current);
+    // A dialog already open above stays usable (the screen narrowed under it).
+    const undo = inertOutside(root.current, { spareModals: true });
     const onKey = (e: KeyboardEvent) => {
-      if (popup.current) trapTab(e, popup.current);
+      // A dialog over the sheet makes it inert and owns Tab until it closes.
+      if (!popup.current || root.current?.closest("[inert]")) return;
+      trapTab(e, popup.current);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -132,7 +135,7 @@ export function ChatLauncher({ aboveCheckInBar = false, ...panel }: ChatLauncher
         hidden={!open}
         className={POPUP}
       >
-        <ChatPanel {...panel} onClose={close} onNewFromOthers={onNewFromOthers} />
+        <ChatPanel {...panel} open={open} onClose={close} onNewFromOthers={onNewFromOthers} />
       </div>
     </div>,
     document.body,

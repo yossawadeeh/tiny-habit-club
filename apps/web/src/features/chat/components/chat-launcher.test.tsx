@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Dialog } from "@/components/dialog";
 import { useClubSocket } from "@/hooks/use-club-socket";
 import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
@@ -63,7 +64,8 @@ const socket = () => {
 const original = api.defaults.adapter;
 type Adapter = Extract<NonNullable<typeof original>, (...args: never[]) => unknown>;
 
-function fakeApi(items: ChatMessage[]) {
+/** The history the API answers with; `items` may be a getter, read on each request. */
+function fakeApi(items: ChatMessage[] | (() => ChatMessage[]), nextBefore: string | null = null) {
   const calls: string[] = [];
   const adapter: Adapter = (config) => {
     calls.push(config.url ?? "");
@@ -71,7 +73,7 @@ function fakeApi(items: ChatMessage[]) {
       config.url === "/today"
         ? { today: "2026-11-25" }
         : config.url === "/clubs/c/messages"
-          ? { items, nextBefore: null }
+          ? { items: typeof items === "function" ? items() : items, nextBefore }
           : undefined;
     if (item === undefined) return Promise.reject(new Error(`unexpected ${config.url ?? ""}`));
     return Promise.resolve({
@@ -86,22 +88,45 @@ function fakeApi(items: ChatMessage[]) {
   return calls;
 }
 
-/** From md up (tablet and desktop) or a phone. */
+/** From md up (tablet and desktop) or a phone; returns a function that resizes it later. */
 function screenIs(wide: boolean) {
+  let matches = wide;
+  const listeners = new Set<() => void>();
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: wide && query === "(min-width: 48rem)",
+    get matches() {
+      return matches && query === "(min-width: 48rem)";
+    },
     media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
+    addEventListener: (_: string, l: () => void) => listeners.add(l),
+    removeEventListener: (_: string, l: () => void) => listeners.delete(l),
   }));
+  return (next: boolean) => {
+    act(() => {
+      matches = next;
+      for (const l of listeners) l();
+    });
+  };
 }
 
 /** The page owns the socket (task 039); the launcher only shows the room. */
-function Page({ aboveCheckInBar = false }: { aboveCheckInBar?: boolean }) {
+function Page({
+  aboveCheckInBar = false,
+  dialog = false,
+}: {
+  aboveCheckInBar?: boolean;
+  /** Another popup of the page (a photo, a check-in sheet) opened over the chat. */
+  dialog?: boolean;
+}) {
   useClubSocket("c");
   return (
     <>
       <p>หน้า Club</p>
+      {dialog ? (
+        <Dialog title="ดูรูป Check-in" onClose={() => undefined}>
+          <button type="button">หนึ่ง</button>
+          <button type="button">สอง</button>
+        </Dialog>
+      ) : null}
       <ChatLauncher
         clubId="c"
         inviteLink="https://x/join/t"
@@ -112,7 +137,8 @@ function Page({ aboveCheckInBar = false }: { aboveCheckInBar?: boolean }) {
   );
 }
 
-const fab = () => screen.getByRole("button", { name: /^เปิดแชท/ });
+const fab = () => screen.getByRole("button", { name: /^เปิดแชท/, hidden: true });
+const tab = (shiftKey = false) => fireEvent.keyDown(window, { key: "Tab", shiftKey });
 const popup = () => {
   const el = document.getElementById("club-chat-popup");
   if (!el) throw new Error("no popup");
@@ -248,6 +274,7 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     fakeApi([]);
     renderWithProviders(<Page />);
     socket().open();
+    await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
     const user = userEvent.setup();
     await user.click(fab());
     expect(popup().getAttribute("aria-modal")).toBe("true");
@@ -255,9 +282,106 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     expect(screen.getByText("หน้า Club").closest("[inert]")).not.toBeNull();
     // The toast region stays readable above it (task 055).
     expect(document.querySelector("[data-toast-region]")?.hasAttribute("inert")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "ปิดแชท" }));
+    // Tab cycles inside: ✕, the invite button, the message box (➤ is disabled while empty).
+    const close = screen.getByRole("button", { name: "ปิดแชท" });
+    const input = screen.getByLabelText("พิมพ์ข้อความ");
+    expect(document.activeElement).toBe(input);
+    tab();
+    expect(document.activeElement).toBe(close);
+    tab(true);
+    expect(document.activeElement).toBe(input);
+    // Never out to the 💬 button or the page behind.
+    fab().focus();
+    tab();
+    expect(document.activeElement).toBe(close);
+    await user.click(close);
     expect(screen.getByText("หน้า Club").closest("[inert]")).toBeNull();
     expect(document.activeElement).toBe(fab());
+  });
+
+  it("leaves Tab to a dialog opened over the phone sheet", async () => {
+    screenIs(false);
+    fakeApi([]);
+    const { rerender } = renderWithProviders(<Page />);
+    socket().open();
+    await userEvent.setup().click(fab());
+    rerender(<Page dialog />);
+    const dialog = screen.getByRole("dialog", { name: "ดูรูป Check-in" });
+    const two = screen.getByRole("button", { name: "สอง" });
+    const close = screen.getByRole("button", { name: "ปิด" });
+    // The dialog is on top: the chat goes inert under it.
+    expect(popup().closest("[inert]")).not.toBeNull();
+    expect(dialog.closest("[inert]")).toBeNull();
+    two.focus();
+    tab();
+    expect(document.activeElement).toBe(close);
+    tab(true);
+    expect(document.activeElement).toBe(two);
+    // From a middle control Tab is the browser's: nobody pulls the focus away.
+    const one = screen.getByRole("button", { name: "หนึ่ง" });
+    one.focus();
+    expect(tab()).toBe(true); // not prevented
+    expect(document.activeElement).toBe(one);
+    expect(popup().contains(document.activeElement)).toBe(false);
+  });
+
+  it("keeps a dialog usable when the screen narrows to a phone under it", async () => {
+    const resize = screenIs(true);
+    fakeApi([]);
+    const { rerender } = renderWithProviders(<Page />);
+    socket().open();
+    await userEvent.setup().click(fab());
+    rerender(<Page dialog />);
+    const dialog = screen.getByRole("dialog", { name: "ดูรูป Check-in" });
+    resize(false);
+    expect(popup().getAttribute("aria-modal")).toBe("true");
+    // The chat's sheet must not make the dialog above it inert.
+    expect(dialog.closest("[inert]")).toBeNull();
+    expect(screen.getByText("หน้า Club").closest("[inert]")).not.toBeNull();
+  });
+
+  it("opens at the latest message again after reading older ones, without loading an older page", async () => {
+    const calls = fakeApi([msg(41), msg(42)], "41");
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 42");
+    const user = userEvent.setup();
+    await user.click(fab());
+    const list = screen.getByRole("list", { name: "ข้อความใน Chat" }).parentElement;
+    if (!list) throw new Error("no scroller");
+    Object.defineProperty(list, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: 300 });
+    // Scrolled up to read, then closed: hidden boxes lose their scroll position.
+    list.scrollTop = 0;
+    fireEvent.scroll(list);
+    await user.click(fab());
+    list.scrollTop = 0;
+    const loads = calls.filter((c) => c === "/clubs/c/messages").length;
+    await user.click(fab());
+    expect(list.scrollTop).toBe(1000);
+    expect(calls.filter((c) => c === "/clubs/c/messages")).toHaveLength(loads);
+  });
+
+  it("does not count a message twice when a resync or a resume brings it again", async () => {
+    let history = [msg(41)];
+    fakeApi(() => history);
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 41");
+    socket().say({ type: "chat.message", payload: msg(42) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("1");
+    // A resync loads the latest page again (42 is in it now) ...
+    history = [msg(41), msg(42)];
+    socket().say({ type: "chat.resync", payload: {} });
+    await waitFor(() => {
+      expect(screen.getAllByText("ข้อความ 42")).toHaveLength(1);
+    });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("1");
+    // ... and a resume replays what came after the last seq, 42 included.
+    socket().say({ type: "chat.message", payload: msg(42) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("1");
+    socket().say({ type: "chat.message", payload: msg(43) });
+    expect(screen.getByTestId("chat-unread").textContent).toBe("2");
   });
 
   it("sits above the bottom menu on a phone, and above the pinned check-in button while it shows", () => {

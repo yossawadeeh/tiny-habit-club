@@ -79,6 +79,7 @@ export function Dialog({
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       ref={backdropRef}
+      data-modal-layer
       className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-ink/50 md:items-center md:p-4"
       onClick={(e) => {
         if (closeOnBackdrop && !busy && e.target === e.currentTarget) onClose();
