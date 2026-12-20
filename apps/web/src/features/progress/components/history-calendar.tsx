@@ -41,6 +41,11 @@ export interface HistoryCalendarProps {
    * server says it can be backdated ([C #63]). Left out when it cannot.
    */
   backdate?: BackdateEntry;
+  /**
+   * My own calendar only: today's box gets "✓ Check-in วันนี้" while I have not
+   * checked in ([C #66]). The page opens the same sheet as the header button.
+   */
+  onCheckInToday?: () => void;
 }
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"] as const;
@@ -96,6 +101,7 @@ export function HistoryCalendar({
   onEditCheckIn,
   openToday = 0,
   backdate,
+  onCheckInToday,
 }: HistoryCalendarProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const { month, firstMonth, lastMonth, days } = history;
@@ -116,6 +122,14 @@ export function HistoryCalendar({
     chosen !== null &&
     chosen.checkIn === null &&
     backdatable(chosen.date);
+  // Today, not checked in, on my calendar ([C #66]). After midnight the chosen day is yesterday: no button.
+  const canCheckInToday =
+    onCheckInToday !== undefined &&
+    mine &&
+    chosen !== null &&
+    chosen.checkIn === null &&
+    chosen.date === history.today &&
+    chosen.state === "today";
   const canEdit =
     onEditCheckIn !== undefined && mine && chosen?.checkIn != null && chosen.date === history.today;
 
@@ -281,6 +295,17 @@ export function HistoryCalendar({
               }}
             >
               ✓ Check-in ย้อนหลัง
+            </Button>
+          ) : null}
+          {canCheckInToday ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelected(null);
+                onCheckInToday();
+              }}
+            >
+              ✓ Check-in วันนี้
             </Button>
           ) : null}
         </div>

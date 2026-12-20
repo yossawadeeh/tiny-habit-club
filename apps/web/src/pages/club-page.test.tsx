@@ -808,3 +808,66 @@ describe("club page: the club's WebSocket (task 039)", () => {
     },
   );
 });
+
+describe("club page: check in today from my calendar ([C #66], US-6.1 AC1.3.1)", () => {
+  const todayCheckIn: CheckIn = {
+    ...yesterday,
+    id: "ci-25",
+    date: "2026-11-25",
+    createdAt: "2026-11-25T01:00:00Z",
+  };
+  const afterCheckIn = {
+    ...history,
+    days: history.days.map((d) =>
+      d.date === "2026-11-25" ? { ...d, state: "today", checkIn: todayCheckIn } : d,
+    ),
+  };
+  const TODAY_CELL = "พ. 25 พ.ย. 2569 วันนี้";
+  const box = () => screen.getByRole("group", { name: "รายละเอียด พ. 25 พ.ย. 2569" });
+
+  it("opens today's sheet from the box, saves, reloads the calendar and the header chip", async () => {
+    let saved = false;
+    const calls = fakeApi({
+      "get /clubs/c": () => ({ ...club, myCheckIn: saved ? todayCheckIn : null }),
+      "get /clubs/c/members/u1/history": () => (saved ? afterCheckIn : history),
+      "post /clubs/c/check-ins": () => {
+        saved = true;
+        return todayCheckIn;
+      },
+    });
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: TODAY_CELL }));
+    await user.click(within(box()).getByRole("button", { name: "✓ Check-in วันนี้" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Check-in วันนี้" });
+    expect(await within(sheet).findByText("พ. 25 พ.ย. 2569")).toBeTruthy();
+    const loads = count("get /clubs/c/members/u1/history");
+    await user.click(within(sheet).getByRole("button", { name: "✓ Check-in" }));
+
+    expect(await screen.findByText("Check-in สำเร็จ")).toBeTruthy();
+    expect(count("post /clubs/c/check-ins")).toBe(1);
+    await waitFor(() => {
+      expect(count("get /clubs/c/members/u1/history")).toBeGreaterThan(loads);
+    });
+    // The header says it is done, nothing is left open, and today's cell now opens the edit/cancel popup.
+    expect(await screen.findByRole("button", { name: /✅ ทำแล้ว เมื่อ/u })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Check-in วันนี้" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /รายละเอียด/u })).toBeNull();
+    await user.click(screen.getByRole("button", { name: TODAY_CELL }));
+    expect(await screen.findByRole("button", { name: "✏️ แก้ข้อความ" })).toBeTruthy();
+  }, 15_000);
+
+  it("keeps the ✅ ทำแล้ว chip opening today's popup once I have checked in", async () => {
+    fakeApi({
+      "get /clubs/c": () => ({ ...club, myCheckIn: todayCheckIn }),
+      "get /clubs/c/members/u1/history": () => afterCheckIn,
+    });
+    renderClubPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /✅ ทำแล้ว เมื่อ/u }));
+    // No "✓ Check-in วันนี้" anywhere: the cell is already done.
+    expect(screen.queryByRole("button", { name: "✓ Check-in วันนี้" })).toBeNull();
+  });
+});

@@ -24,6 +24,11 @@ export interface CheckInControlProps {
    * calls this; the photo, message, edit and cancel live in the calendar popup.
    */
   onOpen?: () => void;
+  /**
+   * Bump to open the check-in sheet from outside, as the button does (my
+   * calendar's today box, [C #66]). Ignored once there is a check-in.
+   */
+  openRequest?: number;
 }
 
 type Open = "check-in" | "edit" | "cancel" | "photo" | null;
@@ -38,8 +43,23 @@ const CELEBRATION_WAIT_MS = 5000;
  * after (PRD 6.2, Look D error-and-special-states.dc.html). The button opens the sheet; the sheet's
  * "✓ Check-in" saves (as the mockup, chosen over a one-tap check-in).
  */
-export function CheckInControl({ clubId, checkIn, onChanged, block, onOpen }: CheckInControlProps) {
+export function CheckInControl({
+  clubId,
+  checkIn,
+  onChanged,
+  block,
+  onOpen,
+  openRequest = 0,
+}: CheckInControlProps) {
   const [open, setOpen] = useState<Open>(null);
+  // A remount must not reopen an old request.
+  const handled = useRef(openRequest);
+  useEffect(() => {
+    if (openRequest === handled.current) return;
+    handled.current = openRequest;
+    if (!checkIn) setOpen("check-in");
+    // Only a new request opens it, not a refetch: deps are just the request.
+  }, [openRequest]);
   // M1 (PRD 7.1): set when this tab saved the check-in, so the celebration
   // plays for it and not for one that was already there or came from elsewhere.
   const [celebrating, setCelebrating] = useState(false);

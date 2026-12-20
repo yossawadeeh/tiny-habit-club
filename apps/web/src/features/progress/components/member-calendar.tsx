@@ -15,6 +15,8 @@ export interface MemberCalendarProps {
   openToday?: number;
   /** My own calendar only ([C #63]). */
   backdate?: BackdateEntry;
+  /** My own calendar only ([C #66]). */
+  onCheckInToday?: () => void;
 }
 
 /** Loads a member's month and keeps which month is shown (starts at this month). */
@@ -25,6 +27,7 @@ export function MemberCalendar({
   onEditCheckIn,
   openToday,
   backdate,
+  onCheckInToday,
 }: MemberCalendarProps) {
   const [month, setMonth] = useState<string | null>(null);
   // My calendar (the one that can cancel) keeps "yesterday" current.
@@ -65,6 +68,7 @@ export function MemberCalendar({
       onEditCheckIn={onEditCheckIn}
       openToday={openToday}
       backdate={backdate}
+      onCheckInToday={onCheckInToday}
     />
   );
 }
