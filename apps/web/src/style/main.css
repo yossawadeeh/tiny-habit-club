@@ -105,6 +105,7 @@
   --animate-twinkle: twinkle 3.2s ease-in-out infinite; /* M8 ✨ */
   --animate-flicker: flicker 2.6s ease-in-out infinite; /* M8 🔥 */
   --animate-float: float 7s ease-in-out infinite; /* M9 a card bobs */
+  --animate-bob: bob 3s ease-in-out infinite; /* M16 the club emoji in the today card bobs */
   --animate-card:
     card-in 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both, float 7s ease-in-out infinite; /* M9 enters, then bobs */
   --animate-reveal: reveal 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both; /* M10 scroll reveal */
@@ -171,6 +172,15 @@
     }
     50% {
       transform: translateY(-10px);
+    }
+  }
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
     }
   }
   @keyframes card-in {

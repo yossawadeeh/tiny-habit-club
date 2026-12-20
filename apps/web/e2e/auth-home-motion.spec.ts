@@ -268,3 +268,140 @@ test.describe("home animation", () => {
     });
   }
 });
+
+// The club emoji in "วันนี้ของ Club" bobs (task 070, PRD 7.1 M16, [C #70]).
+test.describe("club emoji bob", () => {
+  let owner: BrowserContext;
+  let club: E2EClub;
+
+  test.beforeAll(async ({ browser }) => {
+    // Not ACCOUNTS.owner (its new clubs a day are used up by the other specs), as in the Home tests.
+    owner = await signedInContext(browser, ACCOUNTS.member);
+    club = await createClub(owner.request);
+  });
+
+  test.afterAll(async () => {
+    await deleteE2EClubs(owner.request);
+    await owner.close();
+  });
+
+  const EMOJI = "section[aria-labelledby=today-card-title] span.animate-bob";
+
+  /** Only the emoji box (the one aria-hidden thing in the card's top row) may be moving. */
+  async function openClub(page: Page, width: number): Promise<void> {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/clubs/${club.id}`);
+    await expect(page.getByRole("heading", { level: 2, name: "☀️ วันนี้ของ Club" })).toBeVisible();
+  }
+
+  /** How far (px) the emoji box is from the "X/Y คน" words and the card title, now. */
+  async function emojiClearance(page: Page): Promise<{ overlap: boolean; inside: boolean }> {
+    return page.evaluate((selector) => {
+      const section = document.querySelector("section[aria-labelledby=today-card-title]");
+      const emoji = document.querySelector(selector);
+      if (!section || !emoji) throw new Error("card or emoji missing");
+      const a = emoji.getBoundingClientRect();
+      const words = [
+        section.querySelector("#today-card-title"),
+        section.querySelector("[data-testid=today-checked-in-count]"),
+      ].map((el) => {
+        if (!el) throw new Error("text missing");
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect();
+      });
+      const overlap = words.some(
+        (b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom),
+      );
+      const c = section.getBoundingClientRect();
+      const inside =
+        a.top >= c.top && a.bottom <= c.bottom && a.left >= c.left && a.right <= c.right;
+      return { overlap, inside };
+    }, EMOJI);
+  }
+
+  for (const width of [360, 1280]) {
+    test(`at ${String(width)} px the emoji bobs, alone, clear of the headline and the card edge`, async () => {
+      const page = await owner.newPage();
+      await openClub(page, width);
+      const emoji = page.locator(EMOJI);
+      await expect(emoji).toHaveText("🏃");
+      expect(await emoji.evaluate((el) => el.getAnimations().map((a) => a.playState))).toEqual([
+        "running",
+      ]);
+      await expect(emoji).toHaveCSS("animation-name", "bob");
+      // Nothing else in the card moves: no running animation on any element that is not aria-hidden.
+      const stray = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            "section[aria-labelledby=today-card-title], section[aria-labelledby=today-card-title] *",
+          ),
+        ]
+          .filter(
+            (el) =>
+              el.getAnimations().some((a) => a.playState === "running") &&
+              !el.closest("[aria-hidden=true]"),
+          )
+          .map((el) => el.tagName + " " + el.textContent.slice(0, 20)),
+      );
+      expect(stray).toEqual([]);
+      await expectNoSidewaysScroll(page);
+      // Sample across the loop: the box moves, never over the words and never out of the card.
+      const tops: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const box = await emoji.boundingBox();
+        tops.push(box?.y ?? 0);
+        expect(await emojiClearance(page)).toEqual({ overlap: false, inside: true });
+        await page.waitForTimeout(600);
+      }
+      expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(1);
+      if (process.env.EMOJI_SHOTS) {
+        await page
+          .locator("section[aria-labelledby=today-card-title]")
+          .screenshot({ path: `../../docs/product/emoji-070/w${String(width)}.png` });
+      }
+      await page.close();
+    });
+  }
+
+  test("a hidden tab pauses the emoji", async () => {
+    const page = await owner.newPage();
+    await openClub(page, 1280);
+    await expect(page.locator(EMOJI)).toBeVisible();
+    await hideTab(page);
+    await expect
+      .poll(() =>
+        page
+          .locator(EMOJI)
+          .evaluate((el) => el.getAnimations().filter((a) => a.playState === "running").length),
+      )
+      .toBe(0);
+    await page.close();
+  });
+
+  test.describe("with reduce motion on", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("the emoji is still and still shown", async ({ browser }) => {
+      const context = await browser.newContext({ reducedMotion: "reduce" });
+      const login = await context.request.post("/api/auth/login", {
+        data: { email: ACCOUNTS.member.email, password: ACCOUNTS.member.password },
+      });
+      expect(login.ok()).toBe(true);
+      const page = await context.newPage();
+      await openClub(page, 1280);
+      const card = page.locator("section[aria-labelledby=today-card-title]");
+      await expect(card.getByText("🏃")).toBeVisible();
+      expect(await page.locator(EMOJI).count()).toBe(0);
+      expect(
+        await card.evaluate(
+          (el) =>
+            [el, ...el.querySelectorAll("*")].flatMap((e) =>
+              e.getAnimations().filter((a) => a.playState === "running"),
+            ).length,
+        ),
+      ).toBe(0);
+      await context.close();
+    });
+  });
+});
