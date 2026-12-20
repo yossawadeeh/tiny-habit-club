@@ -25,7 +25,7 @@ function MenuRoutes() {
   return (
     <Routes>
       <Route path="/home" element={<AccountMenu />} />
-      <Route path="/login" element={<p>login page</p>} />
+      <Route path="/" element={<p>landing page</p>} />
     </Routes>
   );
 }
@@ -44,7 +44,7 @@ describe("account menu", () => {
     expect(items).toEqual(["👤 โปรไฟล์ของฉัน", "🔑 เปลี่ยนรหัสผ่าน", "🚪 ออกจากระบบ"]);
   });
 
-  it("asks for confirmation, then logs out, clears the tab's unsent chat and goes to login", async () => {
+  it("asks for confirmation, then logs out, clears the tab's unsent chat and goes to the landing page", async () => {
     vi.mocked(authApi.logout).mockResolvedValue();
     sessionStorage.setItem(
       "thc.chat.unsent.u1.c1",
@@ -59,7 +59,7 @@ describe("account menu", () => {
     expect(authApi.logout).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "ออกจากระบบ" }));
 
-    expect(await screen.findByText("login page")).toBeTruthy();
+    expect(await screen.findByText("landing page")).toBeTruthy();
     expect(authApi.logout).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("thc.chat.unsent.u1.c1")).toBeNull();
   });
