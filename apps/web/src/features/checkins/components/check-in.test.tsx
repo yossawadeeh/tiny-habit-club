@@ -238,3 +238,42 @@ describe("after checking in", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("a sheet requested from outside, e.g. my calendar's today ([C #66])", () => {
+  const today = { today: "2026-11-25", checkIn: null, yesterday: noYesterday };
+
+  it("opens the same sheet when the request number goes up, and not before", async () => {
+    vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue(today);
+    const view = renderWithProviders(
+      <CheckInControl clubId="c1" checkIn={null} onChanged={vi.fn()} openRequest={0} />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    view.rerender(
+      <CheckInControl clubId="c1" checkIn={null} onChanged={vi.fn()} openRequest={1} />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Check-in วันนี้" });
+    expect(await within(dialog).findByText("พ. 25 พ.ย. 2569")).toBeTruthy();
+  });
+
+  it("does not reopen after the sheet is closed, and ignores a request once I have checked in", async () => {
+    vi.mocked(checkInsApi.getTodayCheckIn).mockResolvedValue(today);
+    const view = renderWithProviders(
+      <CheckInControl clubId="c1" checkIn={null} onChanged={vi.fn()} openRequest={1} />,
+    );
+    // Mounted with a request already counted (a remount): nothing opens.
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    view.rerender(
+      <CheckInControl clubId="c1" checkIn={null} onChanged={vi.fn()} openRequest={2} />,
+    );
+    await screen.findByRole("dialog", { name: "Check-in วันนี้" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "ปิด" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    view.rerender(
+      <CheckInControl clubId="c1" checkIn={done} onChanged={vi.fn()} openRequest={3} />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

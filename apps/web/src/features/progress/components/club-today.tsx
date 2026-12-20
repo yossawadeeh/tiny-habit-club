@@ -32,6 +32,11 @@ export interface ClubTodayProps {
    * can be backdated ([C #63]); the page owns the sheet.
    */
   backdate?: BackdateEntry;
+  /**
+   * "✓ Check-in วันนี้" in today's box in my calendar while I have not checked
+   * in ([C #66]); the page opens the sheet (it belongs to the check-ins feature).
+   */
+  onCheckInToday?: () => void;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]";
@@ -48,6 +53,7 @@ export function ClubToday({
   onEditCheckIn,
   openToday,
   backdate,
+  onCheckInToday,
 }: ClubTodayProps) {
   const progress = useClubProgress(clubId);
   const presence = useClubPresence(clubId);
@@ -97,6 +103,7 @@ export function ClubToday({
           onEditCheckIn={onEditCheckIn}
           openToday={openToday}
           backdate={backdate}
+          onCheckInToday={onCheckInToday}
         />
       ) : null}
       <StreakCard progress={progress.data} />
