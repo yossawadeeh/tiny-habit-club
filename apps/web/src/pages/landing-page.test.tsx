@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes } from "@/app";
@@ -118,5 +118,27 @@ describe("landing page for a signed-in user", () => {
     expect(await screen.findByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
     expect(screen.getByText("REPLACE /home")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "เริ่มสร้าง Club" })).toBeNull();
+  });
+});
+
+describe("landing page motion (task 060)", () => {
+  it("pauses the page's animations while the tab is hidden, and resumes when it is shown", async () => {
+    signedOut();
+    const { container } = await renderLanding();
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.getAttribute("data-motion-paused")).toBeNull();
+
+    const set = (state: "visible" | "hidden") => {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    act(() => {
+      set("hidden");
+    });
+    expect(root.getAttribute("data-motion-paused")).toBe("true");
+    act(() => {
+      set("visible");
+    });
+    expect(root.getAttribute("data-motion-paused")).toBeNull();
   });
 });

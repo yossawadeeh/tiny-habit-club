@@ -5,6 +5,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 // and a later `min-h-12` count as the same property and the later one wins (task 030).
 // Same for our `--radius-*` tokens, so `rounded-card` and `rounded-full` replace each other (task 051).
 // And our `--animate-*` tokens, so two animations passed through cn() replace each other (task 047).
+// Plus the landing's (task 060: bloom, sway, twinkle, flicker, float, card, reveal, cta-ring, grow-x).
 // And our `--text-note` / `--text-fine` sizes (14px on phones, PRD 7.2), so `text-note` is a font size
 // that `text-sm` replaces, and not mistaken for a text colour that would drop `text-muted` (task 045).
 const twMerge = extendTailwindMerge({
@@ -26,6 +27,15 @@ const twMerge = extendTailwindMerge({
         "sheet-in",
         "dialog-in",
         "toast-in",
+        "bloom",
+        "sway",
+        "twinkle",
+        "flicker",
+        "float",
+        "card",
+        "reveal",
+        "cta-ring",
+        "grow-x",
       ],
     },
   },

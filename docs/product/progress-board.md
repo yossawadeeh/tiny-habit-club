@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 58 | 0 | 1 |
+| Task | 59 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -86,6 +86,7 @@
 - ✅ [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — done
 - ✅ [057](../../tasks/057-club-page-desktop-layout.md) หน้า Club บน Desktop จัดแบบ Layout B (การ์ดเป็นคู่ + Chat เป็นแถบขวา) และตัดชิปเป้าในการ์ดวันนี้ — done
 - ✅ [059](../../tasks/059-home-single-club-width.md) หน้า Home: การ์ด Club ใบเดียวไม่ยืดเต็มความกว้าง — done
+- ✅ [060](../../tasks/060-landing-animation.md) Animation หน้า Landing (ดอกไม้หมุน, การ์ดลอย, เลื่อนขึ้นตอนเลื่อนถึง, ปุ่มเต้น) — done
 - ✅ [061](../../tasks/061-account-forms-full-width.md) หน้าโปรไฟล์และเปลี่ยนรหัสผ่าน: ฟอร์มยืดเต็มความกว้าง — done
 
 ## Infrastructure — 🟡 in progress
