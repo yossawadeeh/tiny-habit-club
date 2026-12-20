@@ -7,17 +7,12 @@ export interface PresenceLabelProps {
 }
 
 /**
- * "🟢 ออนไลน์", or "ออนไลน์ล่าสุด 15 นาทีที่แล้ว" from when their last tab
+ * Nothing while online (the avatar dot shows it), else "ออนไลน์ล่าสุด 15 นาทีที่แล้ว" from when their last tab
  * closed (US-11.1 AC5, Look D club.dc.html); nothing when never seen.
  */
 export function PresenceLabel({ presence, now }: PresenceLabelProps) {
-  if (presence.online) {
-    return (
-      <span className="max-w-full truncate text-fine font-bold text-success-ink">
-        <span aria-hidden="true">🟢 </span>ออนไลน์
-      </span>
-    );
-  }
+  // Online: the green dot on the avatar says it (no text after the name).
+  if (presence.online) return null;
   if (!presence.lastSeenAt) return null;
   const at = new Date(presence.lastSeenAt);
   return (

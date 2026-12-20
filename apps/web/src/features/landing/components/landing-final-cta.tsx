@@ -21,7 +21,7 @@ export function LandingFinalCta() {
         >
           ชวนคนข้าง ๆ มาเริ่มวันนี้ <span aria-hidden="true">💪</span>
         </h2>
-        <p className="m-0 text-base text-on-dark-muted">ฟรี · ไม่ต้องติดตั้งแอป · ใช้ได้ทั้งมือถือและคอม</p>
+        <p className="m-0 text-base text-on-dark-muted">ไม่ต้องติดตั้งแอป · ใช้ได้ทั้งมือถือและคอม</p>
       </div>
       <Link to="/register" className={cn(ctaPrimary, "relative focus-visible:outline-white")}>
         <span aria-hidden="true">🚀</span> สร้าง Club แรก

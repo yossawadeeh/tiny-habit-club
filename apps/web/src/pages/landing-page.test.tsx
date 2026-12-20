@@ -61,8 +61,8 @@ describe("landing page for a guest", () => {
     signedOut();
     await renderLanding();
 
-    expect(hrefOf("สมัครฟรี")).toBe("/register");
-    expect(hrefOf("เริ่มสร้าง Club ฟรี")).toBe("/register");
+    expect(hrefOf("สมัคร")).toBe("/register");
+    expect(hrefOf("เริ่มสร้าง Club")).toBe("/register");
     expect(hrefOf("สร้าง Club แรก")).toBe("/register");
     expect(hrefOf("เข้าสู่ระบบ")).toBe("/login");
     expect(hrefOf("มีบัญชีแล้ว")).toBe("/login");
@@ -74,7 +74,7 @@ describe("landing page for a guest", () => {
 
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("link", { name: "เข้าสู่ระบบ" })).toBeTruthy();
-    expect(within(header).getByRole("link", { name: "สมัครฟรี" })).toBeTruthy();
+    expect(within(header).getByRole("link", { name: "สมัคร" })).toBeTruthy();
     expect(screen.getByRole("main")).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe("landing page for a guest", () => {
     renderWithProviders(<AppRoutes />, { path: "/" });
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("มีคนเห็น");
-    expect(screen.getByRole("link", { name: "เริ่มสร้าง Club ฟรี" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "เริ่มสร้าง Club" })).toBeTruthy();
   });
 
   it("still shows the landing page when the session check fails", async () => {
@@ -117,6 +117,6 @@ describe("landing page for a signed-in user", () => {
 
     expect(await screen.findByRole("navigation", { name: "เมนูหลัก" })).toBeTruthy();
     expect(screen.getByText("REPLACE /home")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "เริ่มสร้าง Club ฟรี" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "เริ่มสร้าง Club" })).toBeNull();
   });
 });

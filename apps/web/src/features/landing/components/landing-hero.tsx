@@ -44,7 +44,7 @@ export function LandingHero() {
         </p>
         <div className="flex flex-wrap gap-3">
           <Link to="/register" className={ctaPrimary}>
-            <span aria-hidden="true">🚀</span> เริ่มสร้าง Club ฟรี
+            <span aria-hidden="true">🚀</span> เริ่มสร้าง Club
           </Link>
           <Link to="/login" className={ctaSecondary}>
             มีบัญชีแล้ว
