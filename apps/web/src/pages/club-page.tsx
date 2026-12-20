@@ -136,6 +136,8 @@ export function ClubPage() {
   const [gone, setGone] = useState<{ clubId: string; reason: ClubGoneReason } | null>(null);
   // Bumped by the "✅ ทำแล้ว" chip to open today's popup in my calendar.
   const [openToday, setOpenToday] = useState(0);
+  // Bumped by "✓ Check-in วันนี้" in today's box in my calendar to open the header button's sheet ([C #66]).
+  const [checkInRequest, setCheckInRequest] = useState(0);
   const [tab, setTab] = useState<ClubTab>("today");
   // From md up the tabs are hidden and both panels show: plain sections then.
   const wide = useMediaQuery("(min-width: 48rem)");
@@ -242,6 +244,7 @@ export function ClubPage() {
                   checkIn={club.myCheckIn}
                   onChanged={refresh}
                   onOpen={openTodayPopup}
+                  openRequest={checkInRequest}
                 />
               </div>
             }
@@ -266,6 +269,9 @@ export function ClubPage() {
                 onEditCheckIn={setEditing}
                 openToday={openToday}
                 desktopGrid
+                onCheckInToday={() => {
+                  setCheckInRequest((n) => n + 1);
+                }}
                 backdate={
                   backdateTarget
                     ? {

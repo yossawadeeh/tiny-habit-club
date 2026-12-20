@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ctaSecondary } from "../utils/cta";
 import { AppPreview } from "./app-preview";
-import { Decor } from "./decor";
+import { Decor } from "@/components/decor";
 import { PrimaryCta } from "./primary-cta";
 
 /** Hero: headline + CTAs; the app preview wraps under the text on narrow screens (PRD 7.2). */

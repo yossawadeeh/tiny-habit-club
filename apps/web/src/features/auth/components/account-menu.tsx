@@ -15,6 +15,15 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  // The "ออกจากระบบ" item that had focus is gone by the time the confirmation closes, so the
+  // shared Dialog has nothing to give focus back to: return it to the account button.
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) buttonRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +63,7 @@ export function AccountMenu() {
         </div>
       ) : null}
       <button
+        ref={buttonRef}
         type="button"
         aria-label="เมนูบัญชี"
         aria-haspopup="menu"

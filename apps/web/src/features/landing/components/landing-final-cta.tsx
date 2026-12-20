@@ -1,6 +1,6 @@
 import { useReveal } from "@/hooks/use-reveal";
 import { cn } from "@/lib/utils";
-import { Decor } from "./decor";
+import { Decor } from "@/components/decor";
 import { PrimaryCta } from "./primary-cta";
 
 export function LandingFinalCta() {

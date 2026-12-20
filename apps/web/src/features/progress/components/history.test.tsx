@@ -849,3 +849,127 @@ describe("backdating from my calendar's yesterday ([C #63], US-6.2)", () => {
     expect(within(dialog).queryByRole("button", { name: BACKDATE })).toBeNull();
   });
 });
+
+describe("checking in today from my calendar's today ([C #66], US-6.1 AC1.3.1)", () => {
+  const CHECK_IN = "✓ Check-in วันนี้";
+  const TODAY_CELL = "พ. 25 พ.ย. 2569 วันนี้";
+
+  async function renderToday(history = november(mind), onCheckInToday = vi.fn()) {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(history);
+    const view = renderWithProviders(<ClubToday clubId="c" onCheckInToday={onCheckInToday} />);
+    await screen.findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    return {
+      calendar: section("📅 ปฏิทินของฉัน"),
+      onCheckInToday,
+      user: userEvent.setup(),
+      view,
+    };
+  }
+
+  it("offers the button in today's small box and hands the request to the page", async () => {
+    const { calendar, onCheckInToday, user } = await renderToday();
+    expect(within(calendar).queryByRole("button", { name: CHECK_IN })).toBeNull();
+
+    await user.click(within(calendar).getByRole("button", { name: TODAY_CELL }));
+    const box = within(calendar).getByRole("group", { name: "รายละเอียด พ. 25 พ.ย. 2569" });
+    expect(box.textContent).toContain("วันนี้ยังไม่ได้ Check-in");
+    await user.click(within(box).getByRole("button", { name: CHECK_IN }));
+
+    expect(onCheckInToday).toHaveBeenCalledTimes(1);
+    // The box makes room for the sheet the page opens.
+    expect(within(calendar).queryByRole("group", { name: /รายละเอียด/u })).toBeNull();
+  });
+
+  it("is reachable with the keyboard", async () => {
+    const { calendar, onCheckInToday, user } = await renderToday();
+    within(calendar).getByRole("button", { name: TODAY_CELL }).focus();
+    await user.keyboard("{Enter}");
+    for (let i = 0; i < 10 && document.activeElement?.textContent !== CHECK_IN; i++) {
+      await user.tab();
+    }
+    expect(document.activeElement?.textContent).toBe(CHECK_IN);
+    await user.keyboard("{Enter}");
+    expect(onCheckInToday).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no button on other days, even ones I missed or yesterday's backdate offer", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(november(mind));
+    renderWithProviders(
+      <ClubToday
+        clubId="c"
+        onCheckInToday={vi.fn()}
+        backdate={{ date: "2026-11-24", onOpen: vi.fn() }}
+      />,
+    );
+    const user = userEvent.setup();
+    for (const name of ["ศ. 20 พ.ย. 2569 ไม่ได้ทำ", "อ. 24 พ.ย. 2569 Check-in แล้ว"]) {
+      await user.click(await screen.findByRole("button", { name }));
+      expect(screen.queryByRole("button", { name: CHECK_IN })).toBeNull();
+    }
+  });
+
+  it("has no button when the page offers none", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(november(mind));
+    renderWithProviders(<ClubToday clubId="c" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: TODAY_CELL }));
+    expect(screen.queryByRole("button", { name: CHECK_IN })).toBeNull();
+  });
+
+  it("leaves today's popup as it was once I have checked in", async () => {
+    const today = checkIn("2026-11-25", "2026-11-25T00:10:00Z");
+    const done = november(mind, {
+      days: november(mind).days.map((d) =>
+        d.date === "2026-11-25" ? { ...d, state: "today", checkIn: today } : d,
+      ),
+    });
+    const { onCheckInToday, user } = await renderToday(done);
+    await user.click(await screen.findByRole("button", { name: TODAY_CELL }));
+    expect(screen.queryByRole("button", { name: CHECK_IN })).toBeNull();
+    expect(onCheckInToday).not.toHaveBeenCalled();
+  });
+
+  it("takes the button away when midnight passes while the box is open (E19)", async () => {
+    const { calendar, user, view } = await renderToday();
+    await user.click(within(calendar).getByRole("button", { name: TODAY_CELL }));
+    expect(within(calendar).getByRole("button", { name: CHECK_IN })).toBeTruthy();
+
+    // The next load says it is the 26th: the chosen 25th is now yesterday.
+    const next = november(mind, {
+      today: "2026-11-26",
+      days: november(mind).days.map((d) =>
+        d.date === "2026-11-25"
+          ? { ...d, state: "missed" as const }
+          : d.date === "2026-11-26"
+            ? { ...d, state: "today" as const }
+            : d,
+      ),
+    });
+    vi.mocked(progressApi.getMemberHistory).mockResolvedValue(next);
+    await act(async () => {
+      await view.client.invalidateQueries();
+    });
+    await waitFor(() => {
+      expect(within(calendar).getByRole("button", { name: "พฤ. 26 พ.ย. 2569 วันนี้" })).toBeTruthy();
+    });
+    expect(within(calendar).queryByRole("button", { name: CHECK_IN })).toBeNull();
+  });
+
+  it("is not offered in a friend's calendar", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(progress);
+    vi.mocked(progressApi.getMemberHistory).mockImplementation((_c, memberId) =>
+      Promise.resolve(november(memberId === "u2" ? ton : mind)),
+    );
+    renderWithProviders(<ClubToday clubId="c" onCheckInToday={vi.fn()} />);
+    const box = await screen.findByRole("list", { name: "ความคืบหน้าสัปดาห์นี้ของสมาชิก" });
+    const user = userEvent.setup();
+    await user.click(within(box).getByRole("button", { name: /ต้น/u }));
+    const dialog = await screen.findByRole("dialog", { name: "📅 ปฏิทินของต้น" });
+    await within(dialog).findByRole("heading", { level: 3, name: "พฤศจิกายน 2569" });
+    await user.click(within(dialog).getByRole("button", { name: TODAY_CELL }));
+    expect(within(dialog).queryByRole("button", { name: CHECK_IN })).toBeNull();
+  });
+});

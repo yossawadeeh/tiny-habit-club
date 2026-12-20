@@ -40,6 +40,11 @@ export interface ClubTodayProps {
    * calendar in row 2, column 1. Below 1200px they are laid out as before.
    */
   desktopGrid?: boolean;
+  /**
+   * "✓ Check-in วันนี้" in today's box in my calendar while I have not checked
+   * in ([C #66]); the page opens the sheet (it belongs to the check-ins feature).
+   */
+  onCheckInToday?: () => void;
 }
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]";
@@ -64,6 +69,7 @@ export function ClubToday({
   openToday,
   backdate,
   desktopGrid = false,
+  onCheckInToday,
 }: ClubTodayProps) {
   const progress = useClubProgress(clubId);
   const presence = useClubPresence(clubId);
@@ -133,6 +139,7 @@ export function ClubToday({
           openToday={openToday}
           backdate={backdate}
           className={desktopGrid ? PLACE.calendar : undefined}
+          onCheckInToday={onCheckInToday}
         />
       ) : null}
       <StreakCard progress={progress.data} className={desktopGrid ? PLACE.streak : undefined} />

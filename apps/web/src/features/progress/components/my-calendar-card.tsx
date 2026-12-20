@@ -14,6 +14,7 @@ export interface MyCalendarCardProps {
   openToday?: number;
   backdate?: BackdateEntry;
   className?: string;
+  onCheckInToday?: () => void;
 }
 
 /** "📅 ปฏิทินของฉัน" (US-7.2 AC3, Look D club.dc.html): my month with my current streak. */
@@ -26,6 +27,7 @@ export function MyCalendarCard({
   openToday,
   backdate,
   className,
+  onCheckInToday,
 }: MyCalendarCardProps) {
   const { streak } = myProgress;
   return (
@@ -53,6 +55,7 @@ export function MyCalendarCard({
         onEditCheckIn={onEditCheckIn}
         openToday={openToday}
         backdate={backdate}
+        onCheckInToday={onCheckInToday}
       />
     </section>
   );

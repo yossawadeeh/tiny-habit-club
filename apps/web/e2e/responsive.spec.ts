@@ -419,6 +419,16 @@ test.describe("responsive (PRD 7.2)", () => {
     expect(p.height).toBeCloseTo(520, 0);
     expect(p.x + p.width).toBeLessThanOrEqual(f.x);
     expect(p.y + p.height).toBeCloseTo(f.y + f.height, 0);
+    // Fixed to the window, not the app frame ([C #69]: <main> scrolls): after
+    // scrolling the content to its end the button and the box have not moved.
+    expect(f.x + f.width).toBeCloseTo(1280 - 40, 0);
+    expect(f.y + f.height).toBeCloseTo(900 - 40, 0);
+    await page.locator("main").evaluate((main) => {
+      main.scrollTop = main.scrollHeight;
+    });
+    await expect.poll(() => page.locator("main").evaluate((m) => m.scrollTop)).toBeGreaterThan(0);
+    expect(await fab.boundingBox()).toEqual(f);
+    expect(await popup.boundingBox()).toEqual(p);
     // Not modal: the tabs of the page behind still work.
     await page
       .getByRole("link", { name: /หน้าแรก/ })
