@@ -5,7 +5,8 @@
  * localStorage per user and club, so it survives a reload, a logout (which
  * only clears the tab's drafts in sessionStorage) and another user on the
  * same browser has their own. Where storage is blocked (private mode, quota)
- * it lives in memory for this page.
+ * it lives in memory for this page; when only writing is blocked, loading
+ * takes the higher of the stored one and the one in memory.
  */
 const memory = new Map<string, number>();
 
@@ -16,14 +17,22 @@ export function readMarkerKey(userId: string, clubId: string): string {
 /** The stored marker, or null the first time on this device. */
 export function loadReadMarker(userId: string, clubId: string): number | null {
   const key = readMarkerKey(userId, clubId);
+  const kept = memory.get(key) ?? null;
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(key);
   } catch {
-    return memory.get(key) ?? null;
+    return kept;
   }
-  const seq = raw === null ? NaN : Number(raw);
-  return Number.isInteger(seq) && seq >= 0 ? seq : null;
+  const n = raw === null ? NaN : Number(raw);
+  const stored = Number.isInteger(n) && n >= 0 ? n : null;
+  if (stored === null) return kept;
+  return kept === null ? stored : Math.max(stored, kept);
+}
+
+/** Tests only: forget what was kept in memory (it lasts as long as the page). */
+export function forgetReadMarkersInMemory(): void {
+  memory.clear();
 }
 
 /** Moves the marker up to seq (never down); returns the marker now. */

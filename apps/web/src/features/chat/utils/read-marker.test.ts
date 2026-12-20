@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearTabDrafts } from "@/lib/tab-drafts";
-import { loadReadMarker, readMarkerKey, saveReadMarker } from "./read-marker";
+import {
+  forgetReadMarkersInMemory,
+  loadReadMarker,
+  readMarkerKey,
+  saveReadMarker,
+} from "./read-marker";
 
 afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  forgetReadMarkersInMemory();
 });
 
 describe("chat read marker (US-10.1 AC12, C #65)", () => {
@@ -44,5 +50,19 @@ describe("chat read marker (US-10.1 AC12, C #65)", () => {
     expect(loadReadMarker("u9", "c")).toBeNull();
     saveReadMarker("u9", "c", 5);
     expect(loadReadMarker("u9", "c")).toBe(5);
+  });
+
+  it("keeps what could not be written when only writing is blocked (quota), for the next load", () => {
+    localStorage.setItem("thc:chat-read:u8:c", "3");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(saveReadMarker("u8", "c", 9)).toBe(9);
+    // Reading still works and says 3: the newer one in memory wins.
+    expect(loadReadMarker("u8", "c")).toBe(9);
+    vi.restoreAllMocks();
+    // Stored later by another tab past it: that one wins.
+    localStorage.setItem("thc:chat-read:u8:c", "12");
+    expect(loadReadMarker("u8", "c")).toBe(12);
   });
 });

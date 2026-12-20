@@ -7,6 +7,7 @@ import { useClubSocket } from "@/hooks/use-club-socket";
 import { api } from "@/service/api";
 import { renderWithProviders } from "@/test-utils";
 import type { ChatMessage } from "../api/chat-api";
+import { forgetReadMarkersInMemory } from "../utils/read-marker";
 import { ChatLauncher } from "./chat-launcher";
 
 const ME = "u1";
@@ -161,6 +162,8 @@ afterEach(() => {
   cleanup();
   api.defaults.adapter = original;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks(); // Storage.prototype spies, even when a test failed
+  forgetReadMarkersInMemory();
 });
 
 describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => {
@@ -348,7 +351,28 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     await screen.findByText("ข้อความ 41");
     socket().say({ type: "chat.message", payload: msg(42) });
     expect(screen.getByTestId("chat-unread").textContent).toBe("1");
-    vi.restoreAllMocks();
+  });
+
+  it("when only writing is blocked (quota), what was read stays read after a remount", async () => {
+    localStorage.setItem(`thc:chat-read:${ME}:c`, "40");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    fakeApi([msg(41), msg(42)]);
+    renderWithProviders(<Page />);
+    socket().open();
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("2");
+    });
+    const user = userEvent.setup();
+    await user.click(fab()); // read 41 and 42
+    await user.click(fab());
+    cleanup();
+    FakeSocket.all = [];
+    renderWithProviders(<Page />);
+    socket().open();
+    await screen.findByText("ข้อความ 42");
+    expect(screen.queryByTestId("chat-unread")).toBeNull();
   });
 
   it("shows 99+ past 99", async () => {

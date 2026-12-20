@@ -111,6 +111,11 @@ function PopupHarness({ onClose }: { onClose?: () => void }) {
   return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} onClose={onClose} />;
 }
 
+function UnreadHarness({ onUnread }: { onUnread: (count: number, more: boolean) => void }) {
+  useClubSocket("c");
+  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} onUnreadChange={onUnread} />;
+}
+
 function renderChat() {
   return renderWithProviders(<Harness />);
 }
@@ -641,6 +646,39 @@ describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     await user.type(screen.getByLabelText("พิมพ์ข้อความ"), "ก");
     expect(socket().of("chat.typing")).toEqual([]);
+  });
+});
+
+describe("read marker from another tab (US-10.1 AC12, C #65)", () => {
+  const KEY = `thc:chat-read:${ME}:c`;
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("follows a higher marker stored by another tab, ignores other keys and never goes down", async () => {
+    localStorage.setItem(KEY, "40");
+    fakeApi({ "": { items: [msg(41), msg(42), msg(43)], nextBefore: null } });
+    const onUnread = vi.fn();
+    renderWithProviders(<UnreadHarness onUnread={onUnread} />);
+    socket().open();
+    await waitFor(() => {
+      expect(onUnread).toHaveBeenLastCalledWith(3, false);
+    });
+    const otherTab = (key: string, value: string) => {
+      localStorage.setItem(key, value);
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
+      });
+    };
+    otherTab(`thc:chat-read:${ME}:d`, "99"); // another club
+    otherTab(`thc:chat-read:u2:c`, "99"); // another member on this browser
+    expect(onUnread).toHaveBeenLastCalledWith(3, false);
+    otherTab(KEY, "42");
+    expect(onUnread).toHaveBeenLastCalledWith(1, false);
+    otherTab(KEY, "41"); // lower: stays at 42
+    expect(onUnread).toHaveBeenLastCalledWith(1, false);
+    otherTab(KEY, "43");
+    expect(onUnread).toHaveBeenLastCalledWith(0, false);
   });
 });
 
