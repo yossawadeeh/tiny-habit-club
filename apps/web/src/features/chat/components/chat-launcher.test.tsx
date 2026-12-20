@@ -380,12 +380,19 @@ describe("chat launcher: the floating 💬 button (US-10.1 AC12, C #65)", () => 
     renderWithProviders(<Page />);
     socket().open();
     await screen.findByText("ทักทายเพื่อนใน Club เป็นคนแรก 👋");
-    for (let seq = 1; seq <= 99; seq++) socket().say({ type: "chat.message", payload: msg(seq) });
-    expect(screen.getByTestId("chat-unread").textContent).toBe("99");
+    // One batch (one render pass), not 99 renders: the page is heavy and parallel runs timed out at 5s.
+    act(() => {
+      for (let seq = 1; seq <= 99; seq++) socket().say({ type: "chat.message", payload: msg(seq) });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("99");
+    });
     socket().say({ type: "chat.message", payload: msg(100) });
-    expect(screen.getByTestId("chat-unread").textContent).toBe("99+");
+    await waitFor(() => {
+      expect(screen.getByTestId("chat-unread").textContent).toBe("99+");
+    });
     expect(fab().getAttribute("aria-label")).toBe("เปิดแชท (มีข้อความใหม่ 99 ข้อความขึ้นไป)");
-  });
+  }, 20_000);
 
   it("never opens a socket of its own: the page's one stays open while it opens and closes (F10, US-11.1 AC1)", async () => {
     fakeApi([]);
