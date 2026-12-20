@@ -7,6 +7,7 @@ export { ClubGoneDialog, type ClubGoneReason } from "./components/club-gone-dial
 export type { Club } from "./api/clubs-api";
 export { goalLabel, periodUnit } from "./utils/goal";
 export { inviteUrl } from "./utils/invite";
+export { JoinByLinkForm } from "./components/join-by-link-form";
 export { ClubHeader } from "./components/club-header";
 export { ClubLoader } from "./components/club-loader";
 export { ClubSettings } from "./components/club-settings";

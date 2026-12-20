@@ -5,6 +5,8 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
   error?: string;
+  /** `alert` makes a screen reader read the error as soon as it appears (a form with one field). */
+  errorRole?: "alert";
 };
 
 /**
@@ -12,7 +14,7 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
  * A `type="password"` field gets an eye button to show or hide what was typed.
  */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hint, error, id, className, type, ...props },
+  { label, hint, error, errorRole, id, className, type, ...props },
   ref,
 ) {
   const autoId = useId();
@@ -65,7 +67,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         ) : null}
       </div>
       {error ? (
-        <span id={errorId} className="text-note text-danger-ink">
+        <span id={errorId} role={errorRole} className="text-note text-danger-ink">
           ⚠️ {error}
         </span>
       ) : null}
