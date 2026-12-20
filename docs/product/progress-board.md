@@ -4,9 +4,9 @@
 
 | | done | in progress | todo |
 |---|---|---|---|
-| Feature | 13 | 1 | 0 |
+| Feature | 12 | 2 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 61 | 0 | 1 |
+| Task | 61 | 1 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -74,7 +74,7 @@
 
 - ✅ **US-12.1** ในฐานะผู้ดูแลระบบ ฉันต้องการรีเซ็ตรหัสผ่านให้ผู้ใช้ที่ลืม — done · [043](../../tasks/043-admin-password-reset.md)
 
-## UI Polish (UI States, Responsive, Motion, Landing) — ✅ done
+## UI Polish (UI States, Responsive, Motion, Landing) — 🟡 in progress
 
 - ✅ [028](../../tasks/028-client-landing-page.md) หน้า Landing สาธารณะที่ `/` — done
 - ✅ [030](../../tasks/030-client-button-size-tailwind-merge.md) ขนาดปุ่ม md/lg ไม่มีผล เพราะ tailwind-merge ไม่รู้จัก spacing `touch` — done
@@ -88,6 +88,7 @@
 - ✅ [059](../../tasks/059-home-single-club-width.md) หน้า Home: การ์ด Club ใบเดียวไม่ยืดเต็มความกว้าง — done
 - ✅ [060](../../tasks/060-landing-animation.md) Animation หน้า Landing (ดอกไม้หมุน, การ์ดลอย, เลื่อนขึ้นตอนเลื่อนถึง, ปุ่มเต้น) — done
 - ✅ [061](../../tasks/061-account-forms-full-width.md) หน้าโปรไฟล์และเปลี่ยนรหัสผ่าน: ฟอร์มยืดเต็มความกว้าง — done
+- 🟡 [067](../../tasks/067-sidebar-sticky.md) เมนูซ้ายค้างอยู่ในหน้าจอตอนเลื่อนหน้า — review
 
 ## Infrastructure — 🟡 in progress
 

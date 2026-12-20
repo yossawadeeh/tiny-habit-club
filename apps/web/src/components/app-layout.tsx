@@ -18,11 +18,12 @@ export interface AppLayoutProps {
 }
 
 const navItem =
-  "flex min-h-touch items-center gap-2.5 rounded-[14px] px-3 py-2.5 text-[15px] text-ink-strong no-underline hover:bg-subtle hover:text-ink-strong max-[1199px]:justify-center max-[1199px]:px-0";
+  "flex min-h-touch shrink-0 items-center gap-2.5 rounded-[14px] px-3 py-2.5 text-[15px] text-ink-strong no-underline hover:bg-subtle hover:text-ink-strong max-[1199px]:justify-center max-[1199px]:px-0";
 
 /**
  * Signed-in app frame (PRD 6.1, 7.2):
- * - Desktop (≥1200px): fixed left sidebar — logo, home, "CLUB ของฉัน", create + account pinned at bottom.
+ * - Desktop (≥1200px): left sidebar that stays in view while the page scrolls — logo, home,
+ *   "CLUB ของฉัน" (scrolls by itself), create + account always pinned at its bottom.
  * - Tablet (768–1199px): the same sidebar collapsed to icons and emoji.
  * - Mobile (<768px): no sidebar; bottom bar with 3 buttons — home / create club / account.
  */
@@ -32,51 +33,59 @@ export function AppLayout({ children, clubNav, accountSlot, accountSheet }: AppL
   return (
     <div className="min-h-dvh bg-canvas md:px-6 md:py-9">
       <div className="mx-auto flex min-h-dvh max-w-[1360px] gap-5 bg-surface md:min-h-[calc(100dvh-72px)] md:rounded-frame md:p-3.5 md:shadow-frame">
-        <nav
-          aria-label="เมนูหลัก"
-          className="hidden w-[76px] shrink-0 flex-col gap-7 rounded-[20px] bg-card px-2.5 py-6 md:flex min-[1200px]:w-[230px] min-[1200px]:px-4"
-        >
-          <Link
-            to="/home"
-            className="flex min-h-touch items-center gap-2.5 px-2 text-ink no-underline hover:text-ink max-[1199px]:justify-center max-[1199px]:px-0"
+        {/* The column stretches to the page; the nav inside sticks to the window (task 067).
+            50px = the page padding (md:py-9) + the frame padding (md:p-3.5) and 100px is twice that,
+            so the menu is as tall as the window leaves room for, never taller than the frame on a short page. */}
+        <div className="hidden w-[76px] shrink-0 md:block min-[1200px]:w-[230px]">
+          <nav
+            aria-label="เมนูหลัก"
+            className="flex flex-col gap-7 rounded-[20px] bg-card px-2.5 py-6 md:sticky md:top-[50px] md:h-[calc(100dvh-100px)] min-[1200px]:px-4"
           >
-            <span
-              aria-hidden="true"
-              className="flex size-[34px] items-center justify-center rounded-[11px] bg-sun text-lg"
-            >
-              🌱
-            </span>
-            <span className={cn("text-lg font-extrabold", NAV_LABEL)}>Tiny Habit</span>
-          </Link>
-          <NavLink
-            to="/home"
-            className={({ isActive }) => cn(navItem, isActive && "bg-brand-soft font-bold")}
-          >
-            <span aria-hidden="true">🏠</span>
-            <span className={NAV_LABEL}>หน้าแรก</span>
-          </NavLink>
-          <div className="flex min-h-0 flex-col gap-1.5">
-            <span className={cn("px-3 text-xs tracking-[0.06em] text-muted", NAV_LABEL)}>
-              CLUB ของฉัน
-            </span>
-            <div className="flex max-h-[236px] flex-col gap-1.5 overflow-y-auto pr-1">
-              {clubNav}
-            </div>
-          </div>
-          <div className="mt-auto flex flex-col gap-2.5 border-t-[1.5px] border-dashed border-line pt-3.5">
             <Link
-              to="/clubs/new"
-              className={cn(
-                buttonVariants({ intent: "primary", size: "md", block: true }),
-                "max-[1199px]:px-0",
-              )}
+              to="/home"
+              className="flex min-h-touch shrink-0 items-center gap-2.5 px-2 text-ink no-underline hover:text-ink max-[1199px]:justify-center max-[1199px]:px-0"
             >
-              <span aria-hidden="true">＋</span>
-              <span className={NAV_LABEL}>สร้าง Club ใหม่</span>
+              <span
+                aria-hidden="true"
+                className="flex size-[34px] items-center justify-center rounded-[11px] bg-sun text-lg"
+              >
+                🌱
+              </span>
+              <span className={cn("text-lg font-extrabold", NAV_LABEL)}>Tiny Habit</span>
             </Link>
-            {accountSlot}
-          </div>
-        </nav>
+            <NavLink
+              to="/home"
+              className={({ isActive }) => cn(navItem, isActive && "bg-brand-soft font-bold")}
+            >
+              <span aria-hidden="true">🏠</span>
+              <span className={NAV_LABEL}>หน้าแรก</span>
+            </NavLink>
+            <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+              <span className={cn("px-3 text-xs tracking-[0.06em] text-muted", NAV_LABEL)}>
+                CLUB ของฉัน
+              </span>
+              <div
+                data-testid="sidebar-club-list"
+                className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1"
+              >
+                {clubNav}
+              </div>
+            </div>
+            <div className="mt-auto flex shrink-0 flex-col gap-2.5 border-t-[1.5px] border-dashed border-line pt-3.5">
+              <Link
+                to="/clubs/new"
+                className={cn(
+                  buttonVariants({ intent: "primary", size: "md", block: true }),
+                  "max-[1199px]:px-0",
+                )}
+              >
+                <span aria-hidden="true">＋</span>
+                <span className={NAV_LABEL}>สร้าง Club ใหม่</span>
+              </Link>
+              {accountSlot}
+            </div>
+          </nav>
+        </div>
 
         <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pt-5 pb-28 md:px-2.5 md:pt-[18px] md:pb-2.5">
           {children}
