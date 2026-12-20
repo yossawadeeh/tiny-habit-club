@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Feature | 13 | 1 | 0 |
 | User Story | 24 | 0 | 0 |
-| Task | 56 | 0 | 1 |
+| Task | 57 | 0 | 1 |
 
 วิธีนับ: Story เป็น **done** เมื่อมี Task ที่ done ระบุไว้ใน `covers:` และไม่มี Task อื่นที่ระบุ `covers:` ค้างอยู่ (requirement ใหม่ → สร้าง Task ที่ `covers:` Story นั้น Story จะกลับเป็น in progress) · เป็น **in progress** เมื่อมี Task ที่ทำไปบางส่วน (`touches:`) หรือ Task ที่อยู่ในสถานะ review / in-progress · นอกนั้นเป็น **todo**
 
@@ -85,6 +85,7 @@
 - ✅ [051](../../tasks/051-ui-polish-tailwind-merge-theme-tokens.md) สอน tailwind-merge ให้รู้จัก token อื่นที่เราเพิ่มเอง (radius, shadow) — done
 - ✅ [055](../../tasks/055-ui-dialog-focus-trap.md) Dialog/Bottom Sheet ติด Focus trap + inert พื้นหลัง และ Toast ไม่ถูกบัง — done
 - ✅ [059](../../tasks/059-home-single-club-width.md) หน้า Home: การ์ด Club ใบเดียวไม่ยืดเต็มความกว้าง — done
+- ✅ [061](../../tasks/061-account-forms-full-width.md) หน้าโปรไฟล์และเปลี่ยนรหัสผ่าน: ฟอร์มยืดเต็มความกว้าง — done
 
 ## Infrastructure — 🟡 in progress
 
