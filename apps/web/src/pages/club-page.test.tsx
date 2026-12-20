@@ -281,6 +281,83 @@ function renderClubPage() {
   );
 }
 
+describe("club page: backdate from my calendar ([C #63], US-6.2)", () => {
+  /** Yesterday (24th) was forgotten; the club started before it. */
+  const forgot = {
+    ...history,
+    days: history.days.map((d) =>
+      d.date === "2026-11-24" ? { ...d, state: "missed", checkIn: null } : d,
+    ),
+  };
+  const backdated: CheckIn = { ...yesterday, isBackdated: true, createdAt: "2026-11-25T01:00:00Z" };
+  const afterBackdate = {
+    ...history,
+    days: history.days.map((d) =>
+      d.date === "2026-11-24" ? { ...d, state: "backdated", checkIn: backdated } : d,
+    ),
+  };
+  const open = (canBackdate = true) => ({
+    "get /clubs/c/check-ins/today": () => ({
+      today: "2026-11-25",
+      checkIn: null,
+      yesterday: { date: "2026-11-24", canBackdate, checkIn: null },
+    }),
+    "get /clubs/c/members/u1/history": () => forgot,
+  });
+
+  it("shows no always-on bar, only the button in yesterday's box", async () => {
+    fakeApi(open());
+    renderClubPage();
+    const user = userEvent.setup();
+    const cell = await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" });
+    expect(screen.queryByText(/ย้อนหลังได้ถึงเที่ยงคืนนี้/u)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Check-in ย้อนหลัง/u })).toBeNull();
+    await user.click(cell);
+    expect(screen.getByRole("button", { name: "✓ Check-in ย้อนหลัง" })).toBeTruthy();
+  });
+
+  it("offers nothing when yesterday is out of reach", async () => {
+    fakeApi(open(false));
+    renderClubPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" }));
+    expect(screen.queryByRole("button", { name: /Check-in ย้อนหลัง/u })).toBeNull();
+  });
+
+  it("opens the backdate sheet, saves yesterday and reloads the calendar", async () => {
+    let saved = false;
+    const calls = fakeApi({
+      ...open(),
+      "get /clubs/c/members/u1/history": () => (saved ? afterBackdate : forgot),
+      "post /clubs/c/check-ins": () => {
+        saved = true;
+        return backdated;
+      },
+    });
+    const count = (key: string) => calls.filter((c) => c === key).length;
+    renderClubPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 ไม่ได้ทำ" }));
+    await user.click(screen.getByRole("button", { name: "✓ Check-in ย้อนหลัง" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Check-in ย้อนหลัง" });
+    expect(await within(sheet).findByText("อ. 24 พ.ย. 2569")).toBeTruthy();
+    const loads = count("get /clubs/c/members/u1/history");
+    await user.click(within(sheet).getByRole("button", { name: "✓ Check-in" }));
+
+    expect(await screen.findByText("Check-in ย้อนหลังสำเร็จ")).toBeTruthy();
+    expect(count("post /clubs/c/check-ins")).toBe(1);
+    await waitFor(() => {
+      expect(count("get /clubs/c/members/u1/history")).toBeGreaterThan(loads);
+    });
+    // Yesterday's cell is now filled with the dashed "ย้อนหลัง" ring, and no offer is left.
+    expect(
+      await screen.findByRole("button", { name: "อ. 24 พ.ย. 2569 Check-in ย้อนหลัง" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Check-in ย้อนหลัง" })).toBeNull();
+  }, 15_000);
+});
+
 describe("club page: live updates (US-7.1 AC4, US-9.1 AC4)", () => {
   it("refetches the today card when a friend checks in, without reloading the club", async () => {
     const calls = fakeApi();

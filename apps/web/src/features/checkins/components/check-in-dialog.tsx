@@ -21,7 +21,7 @@ export interface CheckInDialogProps {
   onCreated?: () => void;
   /**
    * Check in for this day instead of today (US-6.2, BR-C3): yesterday as the
-   * backdate bar showed it. If the server's yesterday is another day by the
+   * calendar offered it ([C #63]). If the server's yesterday is another day by the
    * time the sheet opens, the window has passed and the sheet closes.
    */
   backdate?: string;

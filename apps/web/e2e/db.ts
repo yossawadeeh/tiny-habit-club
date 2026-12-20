@@ -54,3 +54,28 @@ export function clearE2ERateLimits(): void {
     { env: { ...process.env, ...dbSettings() }, stdio: "pipe" },
   );
 }
+
+/**
+ * Test-only: makes a club 3 days older (its start date, its first goal and
+ * every member's join), so yesterday is inside the club and can be backdated
+ * (US-6.2 AC2, BR-C2). A club created by the E2E starts today, where there is
+ * no yesterday to backdate. `publicId` is the club's id as the API shows it.
+ */
+export function ageClubByDays(publicId: string, days = 3): void {
+  if (!/^[0-9A-Za-z]+$/.test(publicId) || !Number.isInteger(days)) {
+    throw new Error("unexpected club id");
+  }
+  const where = `club_id = (SELECT id FROM clubs WHERE public_id = '${publicId}')`;
+  execFileSync(
+    "psql",
+    [
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-qc",
+      `UPDATE clubs SET start_date = start_date - ${String(days)} WHERE public_id = '${publicId}';
+       UPDATE club_goals SET effective_from = effective_from - ${String(days)} WHERE ${where};
+       UPDATE club_members SET joined_at = joined_at - interval '${String(days)} days' WHERE ${where};`,
+    ],
+    { env: { ...process.env, ...dbSettings() }, stdio: "pipe" },
+  );
+}

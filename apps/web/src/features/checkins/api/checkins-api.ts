@@ -6,7 +6,7 @@ export interface TodayCheckIn {
   /** The server's today (BR-T), "YYYY-MM-DD". */
   today: string;
   checkIn: CheckIn | null;
-  /** Drives the backdate bar (PRD 6.2). */
+  /** Drives the backdate offer in my calendar (PRD 6.2, [C #63]). */
   yesterday: {
     date: string;
     /** Yesterday is on or after the club's start and my latest join (US-6.2 AC2). */
