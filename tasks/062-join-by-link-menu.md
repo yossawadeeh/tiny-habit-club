@@ -3,7 +3,7 @@ id: 062
 title: เมนูบัญชี: เข้าร่วม Club ด้วยการวางลิงก์เชิญ
 feature: invite-link
 kind: story
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low
