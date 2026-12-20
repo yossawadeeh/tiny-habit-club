@@ -5,7 +5,7 @@ feature: ui-polish
 kind: story
 covers: []
 touches: []
-status: review
+status: done
 week: 6
 estimate: 0.5d
 risk: low
