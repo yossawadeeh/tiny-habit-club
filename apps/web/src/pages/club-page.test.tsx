@@ -465,6 +465,32 @@ describe("club page: activity feed and phone tabs (task 021, PRD 6.1)", () => {
     expect(document.querySelector(".h-24.md\\:hidden")).toBeNull();
   });
 
+  it("groups the cards and Activity in a left column and puts Chat in a rail from 1200px up (Layout B, C #57)", async () => {
+    fakeApi();
+    renderClubPage();
+    await screen.findByText("ยังไม่มีใคร Check-in — เริ่มเป็นคนแรกเลย!");
+    const today = document.getElementById("club-panel-today");
+    const activity = document.getElementById("club-panel-activity");
+    const chat = document.getElementById("club-panel-chat");
+    const grid = chat?.parentElement;
+    const left = today?.parentElement;
+    // Both panels share one column; Chat is the other child of the grid, after it.
+    expect(activity?.parentElement).toBe(left);
+    expect(left?.parentElement).toBe(grid);
+    expect([...(grid?.children ?? [])]).toEqual([left, chat]);
+    expect([...(left?.children ?? [])]).toEqual([today, activity]);
+    // The grid is two columns only from 1200px (PRD 7.2): 1fr and a 340px rail.
+    expect(grid?.className).toContain("min-[1200px]:grid-cols-[minmax(0,1fr)_340px]");
+    // Below that the column adds no box of its own: everything stacks as before.
+    expect(left?.className).toMatch(/(^|\s)contents(\s|$)/);
+    expect(grid?.className).toMatch(/(^|\s)flex flex-col(\s|$)/);
+    // The rail pins to the screen and fills the column's height.
+    expect(chat?.firstElementChild?.className).toContain("min-[1200px]:sticky");
+    expect(
+      screen.getByRole("heading", { name: "💬 Chat" }).closest("section")?.className,
+    ).toContain("min-[1200px]:h-full");
+  });
+
   it("shows both panels as plain sections from md up, where the tabs are hidden", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(min-width: 48rem)",

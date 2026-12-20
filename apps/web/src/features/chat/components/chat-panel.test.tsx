@@ -106,6 +106,11 @@ function Harness() {
   return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} />;
 }
 
+function RailHarness({ rail }: { rail: boolean }) {
+  useClubSocket("c");
+  return <ChatPanel clubId="c" inviteLink="https://x/join/t" meId={ME} rail={rail} />;
+}
+
 function renderChat() {
   return renderWithProviders(<Harness />);
 }
@@ -168,6 +173,21 @@ describe("chat panel (task 040, US-10.1)", () => {
       .getAllByRole("listitem")
       .map((li) => li.querySelector("p")?.textContent);
     expect(bodies).toEqual(["ดู https://example.com", "ไปวิ่งกัน", "ข้อความ 43", "ข้อความ 44"]);
+  });
+
+  it("fills the height of the desktop rail when asked, and stays as it was otherwise (C #57)", async () => {
+    fakeApi({ "": { items: [msg(41)], nextBefore: null } });
+    const { rerender } = renderWithProviders(<RailHarness rail={false} />);
+    socket().open();
+    await screen.findByText("ข้อความ 41");
+    const section = screen.getByRole("heading", { name: "💬 Chat" }).closest("section");
+    expect(section?.className).not.toContain("min-[1200px]:h-full");
+    expect(list().parentElement?.className).toContain("md:max-h-[420px]");
+    expect(list().parentElement?.className).not.toContain("min-[1200px]:max-h-none");
+    rerender(<RailHarness rail />);
+    expect(section?.className).toContain("min-[1200px]:h-full");
+    expect(list().parentElement?.className).toContain("min-[1200px]:max-h-none");
+    expect(list().parentElement?.className).toContain("min-[1200px]:flex-1");
   });
 
   it("fades in only the messages that arrive live, not the history or older pages (PRD 7.1 M6)", async () => {
@@ -617,12 +637,14 @@ describe("typing indicator (task 041, US-10.1 AC10, RT-W12)", () => {
 
 describe("room header presence (task 056, US-11.1)", () => {
   const header = () => screen.queryByTestId("chat-presence")?.textContent.trim() ?? "";
-  const snapshot = (...online: string[]) => { socket().say({
+  const snapshot = (...online: string[]) => {
+    socket().say({
       type: "presence.snapshot",
       payload: {
         members: online.map((memberId) => ({ memberId, online: true, lastSeenAt: null })),
       },
-    }); };
+    });
+  };
 
   it("shows nothing before anyone is known to be online", async () => {
     await openTypingRoom();

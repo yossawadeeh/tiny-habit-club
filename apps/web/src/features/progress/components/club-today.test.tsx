@@ -110,7 +110,23 @@ describe("club today", () => {
     expect(today.textContent.match(/เกินเป้า/g)).toHaveLength(1);
     expect(within(today).getByRole("img", { name: "จูน" })).toBeTruthy();
     expect(within(today).getByRole("img", { name: "มายด์" })).toBeTruthy();
-    expect(today.textContent).toContain("🎯 ถึงเป้าสัปดาห์นี้ 1/4 คน · เหลือ 4 วัน");
+    // [C #57]: no goal chip at the bottom of the card; the goal box has it all.
+    expect(today.textContent).not.toContain("ถึงเป้า");
+    expect(today.textContent).not.toContain("เหลือ");
+    expect(card("🎯 เป้าสัปดาห์นี้").textContent).toContain("เหลือ 4 วัน");
+  });
+
+  it("lays the four cards out in the order today, goal, calendar, streak (Layout B pairs, C #57)", async () => {
+    vi.mocked(progressApi.getClubProgress).mockResolvedValue(base);
+    renderWithProviders(<ClubToday clubId="c" />);
+    await screen.findByRole("heading", { name: "🎯 เป้าสัปดาห์นี้" });
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "☀️ วันนี้ของ Club",
+      "🎯 เป้าสัปดาห์นี้",
+      expect.stringContaining("ปฏิทินของฉัน"),
+      expect.stringContaining("Streak"),
+    ]);
   });
 
   it("opens the full photo from a thumbnail", async () => {
@@ -153,7 +169,9 @@ describe("club today", () => {
     });
     renderWithProviders(<ClubToday clubId="c" />);
     expect(await screen.findByRole("heading", { name: "🎯 เป้าวันนี้" })).toBeTruthy();
-    expect(card("☀️ วันนี้ของ Club").textContent).toContain("🎯 ถึงเป้าวันนี้ 1/4 คน");
+    // [C #57]: the goal box stays for a daily goal, the today card has no goal chip.
+    expect(card("🎯 เป้าวันนี้").textContent).toContain("1/4คนถึงเป้าแล้ว");
+    expect(card("☀️ วันนี้ของ Club").textContent).not.toContain("ถึงเป้า");
     expect(card("☀️ วันนี้ของ Club").textContent).not.toContain("เหลือ");
   });
 

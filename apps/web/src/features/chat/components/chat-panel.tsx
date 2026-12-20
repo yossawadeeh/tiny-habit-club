@@ -3,6 +3,7 @@ import { Button } from "@/components/button";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { useFreshKeys } from "@/hooks/use-fresh-keys";
+import { cn } from "@/lib/utils";
 import { useServerToday } from "@/hooks/use-server-today";
 import { toApiError } from "@/service/api-error";
 import { useChatRoom } from "../api/use-chat-room";
@@ -20,6 +21,12 @@ export interface ChatPanelProps {
   meId?: string;
   /** The club's members, to name who is typing (task 041). */
   members?: readonly { id: string; displayName: string }[];
+  /**
+   * The desktop rail (Layout B, [C #57]): from 1200px up the panel fills the
+   * height its parent gives it and the messages scroll inside, instead of the
+   * fixed 420px box. Below that it is exactly as before.
+   */
+  rail?: boolean;
 }
 
 /** Within this many pixels of the bottom counts as reading the newest. */
@@ -35,7 +42,7 @@ const NEAR_BOTTOM = 80;
  * "ต้นกำลังพิมพ์…" while others type, and my own typing goes out as I type
  * (task 041, AC10).
  */
-export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps) {
+export function ChatPanel({ clubId, inviteLink, meId, members, rail }: ChatPanelProps) {
   const { history, messages, pending, status, send, retry } = useChatRoom(clubId, meId);
   const { typing, notifyTyping, stopTyping } = useChatTyping(clubId, meId);
   const { data: today } = useServerToday();
@@ -193,7 +200,10 @@ export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps)
   return (
     <section
       aria-labelledby="chat-title"
-      className="flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]"
+      className={cn(
+        "flex flex-col gap-3 rounded-card border-[1.5px] border-dashed border-line bg-card p-[22px]",
+        rail && "min-[1200px]:h-full",
+      )}
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="chat-title" className="m-0 text-[15px] font-bold">
@@ -212,7 +222,10 @@ export function ChatPanel({ clubId, inviteLink, meId, members }: ChatPanelProps)
           const el = e.currentTarget;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
         }}
-        className="flex max-h-[60vh] min-h-40 flex-col gap-3 overflow-y-auto pr-1 md:max-h-[420px]"
+        className={cn(
+          "flex max-h-[60vh] min-h-40 flex-col gap-3 overflow-y-auto pr-1 md:max-h-[420px]",
+          rail && "min-[1200px]:max-h-none min-[1200px]:min-h-0 min-[1200px]:flex-1",
+        )}
       >
         {body}
       </div>
